@@ -18,6 +18,10 @@ Create a branch with a descriptive name, keep changes focused, and explain the u
 
 Use readable Python, descriptive names, type hints where they clarify interfaces, and small functions. Follow existing formatting. Preserve `LanguageDetector` API behavior and compatibility with checkpoint configuration defaults. Do not commit source archives, prepared corpora, feature caches, credentials, or machine-specific files. Avoid replacing the release checkpoint casually: a new model needs a documented provenance and benchmark.
 
+## Documentation
+
+Documentation is part of the release. When behavior, results or limits change, update the README, model card and relevant guide together. Keep benchmark claims tied to recorded evaluations and machine-readable results, link new documents from [docs/README.md](docs/README.md), and do not add unsourced numbers or production guarantees.
+
 ## Issues
 
 Include expected and actual behavior, Python/numpy versions (and PyTorch for training issues), operating system, the API or command used, and a minimal synthetic text that reproduces the issue. Do not include personal information or confidential input text. Feature requests should explain a concrete use case and the desired behavior.
