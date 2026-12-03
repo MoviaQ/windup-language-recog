@@ -3,6 +3,7 @@
 <h1 align="center">Wind-Up Language Recognition</h1>
 <p align="center">A small numpy model. One text in, one language code out.</p>
 <p align="center">
+  <a href="https://github.com/MoviaQ/windup-language-recog/actions/workflows/ci.yml"><img alt="CI: tests" src="https://github.com/MoviaQ/windup-language-recog/actions/workflows/ci.yml/badge.svg"></a>
   <img alt="Software license: MIT" src="https://img.shields.io/badge/software-MIT-blue">
   <img alt="100 languages" src="https://img.shields.io/badge/languages-100-green">
   <img alt="Offline inference" src="https://img.shields.io/badge/inference-offline-orange">
@@ -11,11 +12,34 @@
 
 Wind-Up recognizes the language of short messages and longer text using hashed character fragments, whole words, and a compact neural network. Load the included weights once and run inference locally on your CPU. No API key or remote inference service is required.
 
-The bundled v22 model (`model.npz`, 8.7 MB) is one network trained on a 15-million-row multidomain corpus, with a validation-fitted acceptance policy. Inference needs only numpy and ftfy. See the [model card](docs/model-card.md) for provenance, results and limits.
+The bundled v22 model (`model.npz`, 8.7 MB) is one network trained on a ~15M-row (14,922,860) multidomain corpus, with a validation-fitted acceptance policy. Inference needs only numpy and ftfy. See the [model card](docs/model-card.md) for provenance, results and limits.
 
 On FLORES-200 devtest (100 codes), raw accuracy is 99.27% on full sentences and 91.24% on texts of 20 characters or fewer. Against Meta's NLLB lid218e, restricted to the same codes, the paired differences are +0.14 pp and +1.86 pp, both significant. These are public-benchmark results, not a guarantee for your data.
 
 Training uses PyTorch, so the code also works as a practical introduction to it.
+
+## Why Wind-Up
+
+- **Offline and private.** Inference runs on the local CPU with numpy and ftfy. There is no API key, no remote inference service, and input text stays in the calling process.
+- **Small footprint.** The int8 checkpoint is 8.7 MB; in one measured run the loaded process used about 56 MB of RSS and a median of about 0.43 ms per text on one CPU thread.
+- **Strong on short text.** Raw accuracy is 99.27% on full FLORES-200 devtest sentences and 91.24% at 20 characters or fewer, ahead of NLLB lid218e restricted to the same 100 codes on both slices.
+- **100 languages, one model.** Coverage spans large languages and wider geographic reach; codes are listed in [data/languages.json](data/languages.json) and are a coverage choice, not a popularity ranking.
+- **Honest uncertainty.** A fitted acceptance policy can withhold a prediction as `und`; the API also exposes confidence and margin. The optional [ticket guard](docs/ticket-guard.md) adds a sentence-level veto for support tickets.
+- **Practical API surface.** Single-text, batch, ticket-field, confidence-detail and guarded-ticket inference, plus a small CLI.
+- **Reproducible and documented.** The [model card](docs/model-card.md), [experiments](docs/experiments.md), [training guide](docs/training.md) and tests record data provenance, split separation, selection rules and measured results.
+- **Clear licensing.** Software, authored examples and the logo are MIT; the released weights are CC BY-SA 4.0 with upstream attribution in [third-party notices](THIRD_PARTY_NOTICES.md).
+
+## At a glance
+
+| | |
+|---|---|
+| Model | Wind-Up Language Recognition v22 (2026-11-13) |
+| Checkpoint | `model.npz`, 8.7 MB, row-wise int8 embedding |
+| Languages | 100 language codes |
+| Runtime | Python 3.10+, numpy + ftfy; no PyTorch |
+| Measured footprint | about 56 MB RSS; about 0.43 ms median per text |
+| FLORES-200 devtest | 99.27% raw accuracy (full), 91.24% (≤20 characters) |
+| Code / weights | MIT / CC BY-SA 4.0 |
 
 ## Quick start
 
@@ -60,7 +84,7 @@ Text → local cleanup → hashed character n-grams + words
      → optional language/length confidence cutoffs → language code or und
 ```
 
-The release uses 131,072 hash buckets, 64-dimensional embeddings stored as int8, character n-grams of lengths 1–5, and weighted whole-word features. No vocabulary download or transformer runtime is needed. In one measured run, a process using the model needed about 56 MB of RAM, and median latency was about 0.4 ms per text on one CPU thread. See [architecture](docs/architecture.md) for the design and [the PyTorch tutorial](docs/pytorch-tutorial.md) for tensors, gradients, and a small training exercise.
+The release uses 131,072 hash buckets, 64-dimensional embeddings stored as int8, character n-grams of lengths 1–5, and weighted whole-word features. No vocabulary download or transformer runtime is needed. In one measured run, a process using the model needed about 56 MB of RAM, and median latency was about 0.43 ms per text on one CPU thread. See [architecture](docs/architecture.md) for the design and [the PyTorch tutorial](docs/pytorch-tutorial.md) for tensors, gradients, and a small training exercise.
 
 ## Quality and limitations
 
@@ -70,17 +94,21 @@ Known weak spots: Bosnian and Croatian are usually withheld (`und`), English and
 
 ## Documentation
 
+- [Documentation index](docs/README.md) — reading order and record map
 - [Getting started and API behavior](docs/getting-started.md)
-- [Ticket guard (optional support-ticket veto)](docs/ticket-guard.md)
-- [Architecture and preprocessing](docs/architecture.md)
-- [Learn PyTorch with this model](docs/pytorch-tutorial.md)
-- [Reproduce public-data training](docs/training.md)
 - [Model card](docs/model-card.md)
+- [Architecture and preprocessing](docs/architecture.md)
+- [Ticket guard (optional support-ticket veto)](docs/ticket-guard.md)
+- [FLORES-200 benchmark method](docs/flores-benchmark.md)
+- [Experiments and selection records](docs/experiments.md)
+- [Reproduce public-data training](docs/training.md)
+- [Learn PyTorch with this model](docs/pytorch-tutorial.md)
+- [Historical v21 diagnostics](docs/benchmark.md)
 - [Contributing](CONTRIBUTING.md) and [security reporting](SECURITY.md)
 
-## Using with Codex
+## Working with AI coding agents
 
-Open the repository in Codex. [AGENTS.md](AGENTS.md) provides verified commands, file ownership context, and architecture notes so changes start from the actual implementation.
+Open the repository in Codex or another coding agent. [AGENTS.md](AGENTS.md) provides verified commands, file ownership context, and architecture notes so changes start from the actual implementation.
 
 ## Licenses
 

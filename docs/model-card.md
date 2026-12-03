@@ -1,4 +1,31 @@
-# Model card — bundled v22
+# Model card — Wind-Up Language Recognition v22
+
+## Model details
+
+| | |
+| --- | --- |
+| Model | Wind-Up Language Recognition, model v22 |
+| Release | 2026-11-13 |
+| Checkpoint | `model.npz` (8.7 MB, row-wise int8 embedding) |
+| Checkpoint SHA-256 | `a0c4a89779d28372021ca784e432ca9cba31f468a613bb2663dc233827c8b5db` |
+| Languages | 100 codes ([data/languages.json](../data/languages.json)) |
+| Parameters | about 8.4 million (99.7% in the embedding table) |
+| Training rows | 14,922,860 (at most 150,000 per language) |
+| Runtime | Python 3.10+, numpy + ftfy; no PyTorch |
+| Software license | MIT ([LICENSE](../LICENSE)) |
+| Weight license | CC BY-SA 4.0 ([MODEL_LICENSE.md](../MODEL_LICENSE.md)) |
+
+## Quick use
+
+```python
+from language_detector import LanguageDetector
+
+detector = LanguageDetector("model.npz")
+print(detector.predict("Nie mogę zalogować się do konta."))
+print(detector.predict_details("Non riesco ad accedere al mio account."))
+```
+
+See [getting started](getting-started.md) for installation, batching, ticket APIs and uncertainty modes.
 
 ## Intended use
 
@@ -94,3 +121,14 @@ v22 has no support-domain adaptation.
 Inference is offline, and cleanup is not a personal-data anonymizer. Software and authored examples use MIT. Weight contributions use CC BY-SA 4.0, subject to the upstream rights and attribution in [MODEL_LICENSE.md](../MODEL_LICENSE.md) and [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
 
 Some training rows come from the MT560 compilation, which includes JW300. Its terms are unclear, and the project owner accepted that risk for this release. Source corpora are not distributed.
+
+## Citation and maintenance
+
+If you reference this release:
+
+```text
+Wind-Up Language Recognition, model v22 (2026).
+https://github.com/MoviaQ/windup-language-recog
+```
+
+[CHANGELOG.md](../CHANGELOG.md) records releases and version history. [Experiments](experiments.md) records the evaluation and selection history behind this checkpoint.
