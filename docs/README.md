@@ -18,7 +18,9 @@ This directory holds the user guides, model card, architecture notes and evaluat
 
 ## Records and policies
 
-- `evaluation.json`, `evaluation-v20.json`, `evaluation-v21.json`: machine-readable summaries for the corresponding releases.
+- `evaluation.json`: original public-base measurements for the original base hash; do not attribute them to a later release (see [benchmark](benchmark.md)).
+- `evaluation-v20.json`, `evaluation-v21.json`: machine-readable summaries for the v20 and v21 checkpoints.
+- v22 has no separate machine-readable JSON; results are in [model card](model-card.md) and [experiments](experiments.md).
 - [CHANGELOG.md](../CHANGELOG.md): release notes and version history.
 - [CONTRIBUTING.md](../CONTRIBUTING.md): development setup, pull-request guidance and licensing.
 - [SECURITY.md](../SECURITY.md): security reporting and deployment cautions.

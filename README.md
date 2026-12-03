@@ -12,7 +12,7 @@
 
 Wind-Up recognizes the language of short messages and longer text using hashed character fragments, whole words, and a compact neural network. Load the included weights once and run inference locally on your CPU. No API key or remote inference service is required.
 
-The bundled v22 model (`model.npz`, 8.7 MB) is one network trained on a 15-million-row multidomain corpus, with a validation-fitted acceptance policy. Inference needs only numpy and ftfy. See the [model card](docs/model-card.md) for provenance, results and limits.
+The bundled v22 model (`model.npz`, 8.7 MB) is one network trained on a ~15M-row (14,922,860) multidomain corpus, with a validation-fitted acceptance policy. Inference needs only numpy and ftfy. See the [model card](docs/model-card.md) for provenance, results and limits.
 
 On FLORES-200 devtest (100 codes), raw accuracy is 99.27% on full sentences and 91.24% on texts of 20 characters or fewer. Against Meta's NLLB lid218e, restricted to the same codes, the paired differences are +0.14 pp and +1.86 pp, both significant. These are public-benchmark results, not a guarantee for your data.
 
