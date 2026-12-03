@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased (documentation)
+
+- Add a documentation index, a "Why Wind-Up" summary and an "At a glance" table to the README.
+- Expand the model card with release metadata, a quick-use example and citation guidance.
+- Add documentation expectations to CONTRIBUTING.
+
 ## v22 — 2026-11-13
 
 Weights, runtime and acceptance policy all change. Numbers are from reporting-only data (FLORES-200 devtest, public test split, authored tickets); nothing was selected or fitted on them. Details: [experiments](docs/experiments.md) (Exp D, Exp E and the v22 release section).
