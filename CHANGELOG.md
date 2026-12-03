@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased (documentation)
+
+- Add a documentation index, a "Why Wind-Up" summary and an "At a glance" table to the README.
+- Expand the model card with release metadata, a quick-use example and citation guidance.
+- Add documentation expectations to CONTRIBUTING.
+
+## Unreleased (software only)
+
+- Add opt-in `predict_guarded_ticket(title, description, cutoff=0.65)`: a frozen sentence-level veto for support tickets that can return `und` on confident foreign-sentence evidence. Default APIs, CLI, weights, and checkpoints are unchanged; no new training.
+- Add runtime `ticket_guard.py` (shared input selection, 2,000-character prefix, >=3-word sentence filter) plus mocked and real-model regression tests.
+- Add the 84-row AI-authored, human-unverified fixture (`tests/fixtures/authored_tickets.jsonl`, MIT) with an offline non-fitting benchmark (`tools/benchmark_ticket_guard.py`); confirmed guard 70 C / 0 E vs fastText-0.65 68 C / 0 E, exact-matched tie 68/68 on the conservative 82 rows. See `docs/ticket-guard.md`. Benchmark-only `requirements-benchmark.txt` pins the fastText wheel; runtime stays numpy + ftfy.
+
 ## v22 — 2026-11-13
 
 Weights, runtime and acceptance policy all change. Numbers are from reporting-only data (FLORES-200 devtest, public test split, authored tickets); nothing was selected or fitted on them. Details: [experiments](docs/experiments.md) (Exp D, Exp E and the v22 release section).
@@ -28,12 +40,6 @@ Weights, runtime and acceptance policy all change. Numbers are from reporting-on
   - `tools/fit_acceptance.py` and `tools/evaluate_acceptance.py` fit and report acceptance policies.
   - `tools/benchmark_ticket_guard.py` drops `--threads` (it only set PyTorch threads).
   - `prepare_multidomain_data.py` records the OpenLID licence tag in each row's source, so later manifests count `mt560` rows.
-
-## Unreleased (software only)
-
-- Add opt-in `predict_guarded_ticket(title, description, cutoff=0.65)`: a frozen sentence-level veto for support tickets that can return `und` on confident foreign-sentence evidence. Default APIs, CLI, weights, and checkpoints are unchanged; no new training.
-- Add runtime `ticket_guard.py` (shared input selection, 2,000-character prefix, >=3-word sentence filter) plus mocked and real-model regression tests.
-- Add the 84-row AI-authored, human-unverified fixture (`tests/fixtures/authored_tickets.jsonl`, MIT) with an offline non-fitting benchmark (`tools/benchmark_ticket_guard.py`); confirmed guard 70 C / 0 E vs fastText-0.65 68 C / 0 E, exact-matched tie 68/68 on the conservative 82 rows. See `docs/ticket-guard.md`. Benchmark-only `requirements-benchmark.txt` pins the fastText wheel; runtime stays torch + ftfy.
 
 ## v21 checkpoint — 2026-10-10
 
