@@ -14,6 +14,7 @@ This directory holds the user guides, model card, architecture notes and evaluat
 | [FLORES benchmark](flores-benchmark.md) | How the public FLORES-200 evaluation is produced |
 | [Experiments](experiments.md) | Experimental checkpoints, selection rules and recorded results |
 | [Label-noise audit](label-noise-audit.md) | Teacher-based check of stored training labels (research E0.1) |
+| [Evaluation validity](evaluation-validity.md) | Seeds, test-set reuse, short-text proxies, label definitions and the reporting checklist |
 | [PyTorch tutorial](pytorch-tutorial.md) | Tensors, gradients and a small training exercise |
 | [v21 benchmark](benchmark.md) | Historical v21 diagnostics for the previous release |
 
