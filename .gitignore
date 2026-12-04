@@ -14,6 +14,8 @@ build/
 *.egg-info/
 data/prepared_v*/
 data/raw_multidomain/
+data/prepared_audit/
+data/raw_audit/
 
 # Agent worktrees (temporary checkouts)
 .claude/worktrees/
