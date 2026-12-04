@@ -100,6 +100,8 @@ Paired against v22 on the same items (bootstrap over sentences, McNemar):
 | 51–100 | +0.08 pp | +0.03..+0.12 | 0.0013 |
 | >100 | +0.07 pp | +0.03..+0.11 | 0.0041 |
 
+**Attribution.** The +0.07 pp full-sentence difference over v22 also appears when the same recipe is retrained without word rows on the rebuilt corpus: control vs v22 is +0.07 pp, and v23 vs control is −0.01 pp (p=0.72). The short-text gain is the part attributable to E1.0: v23 is +2.28 pp over the control at ≤20 characters (p=3e-206), while the control is −0.22 pp below v22 there. Read the full-sentence row as release-to-release, not as an effect of the augmentation.
+
 Against NLLB lid218e (restricted to these 100 codes), the v22 comparison is +0.14 pp on full sentences and +1.86 pp at ≤20 characters; v23 adds its measured gain over v22 on top.
 
 **Public test** (189,599 WiLI/MASSIVE texts):

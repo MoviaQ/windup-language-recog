@@ -575,6 +575,8 @@ Per-language coverage on FLORES devtest full sentences, v22 / v21 (%):
 | 51–100 | +0.02 (−0.02..+0.06), p=0.28 | +0.08 (+0.03..+0.12), p=0.001 |
 | >100 | −0.01 (−0.05..+0.03), p=0.69 | +0.07 (+0.03..+0.11), p=0.004 |
 
+**Attribution.** A (control, no word rows) versus v22 on the same items: full +0.07 pp (+0.03..+0.12), ≤20 −0.22 pp (−0.36..−0.09). The +0.07 pp full-sentence difference between v23 and v22 is therefore the rebuilt corpus, not the augmentation; the short-text gain is B − A (+2.28 pp at ≤20).
+
 **Public test.** Neither training checkpoint carries an acceptance policy, so every text is answered. Values are raw accuracy at 100% coverage, not accepted precision.
 
 | Model | Raw accuracy | Errors / 189,599 |

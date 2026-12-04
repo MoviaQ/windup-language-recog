@@ -14,7 +14,7 @@ Wind-Up recognizes the language of short messages and longer text using hashed c
 
 The bundled v23 model (`model.npz`, 8.3 MB) is one network trained on a ~15M-row (14,922,863) multidomain corpus plus isolated-word rows, with a validation-fitted acceptance policy. Inference needs only numpy and ftfy. See the [model card](docs/model-card.md) for provenance, results and limits.
 
-On FLORES-200 devtest (100 codes), raw accuracy is 99.33% on full sentences and 93.30% on texts of 20 characters or fewer. Against v22 on the same items, the paired differences are +0.07 pp and +2.06 pp, both significant; against Meta's NLLB lid218e, v22 was +0.14 pp and +1.86 pp, and v23 adds its measured gain on top. These are public-benchmark results, not a guarantee for your data.
+On FLORES-200 devtest (100 codes), raw accuracy is 99.33% on full sentences and 93.30% on texts of 20 characters or fewer. Against v22 on the same items, the paired difference is +2.06 pp at 20 characters or fewer; the full-sentence +0.07 pp also appears in a control retrained without the augmentation, so it reflects the corpus rebuild, not E1.0; against Meta's NLLB lid218e, v22 was +0.14 pp and +1.86 pp, and v23 adds its measured gain on top. These are public-benchmark results, not a guarantee for your data.
 
 Training uses PyTorch, so the code also works as a practical introduction to it.
 
