@@ -33,10 +33,20 @@ validation performance as a function of the tuning budget.
 
 **What we have.** Every experiment A–G is one seed. McNemar and the bootstrap
 interval measure sampling noise on the test items, not variation between
-trainings. We measured that variation once by accident: Exp F's control A, trained
-with the v22 recipe on the rebuilt corpus, is **+0.07 pp** above v22 on FLORES
-devtest full sentences — the same difference v23 shows. The word-row gain is the
-part that survives the control: **+2.28 pp at ≤20 characters** over A.
+trainings. Two measurements of that variation:
+
+- Exp F's control A, trained with the v22 recipe on the rebuilt corpus, is
+  **+0.07 pp** above v22 on FLORES devtest full sentences — the same difference
+  v23 shows. The word-row gain is the part that survives the control:
+  **+2.28 pp at ≤20 characters** over A.
+- A deliberate second seed of the v23 recipe (`--seed 43`) is worse than seed 42
+  on **every** devtest slice: −0.10 pp full, −0.14 at ≤20, −0.06 at 21–50,
+  −0.09 at 51–100, −0.11 above 100. The run-to-run spread is therefore about
+  0.1–0.15 pp, and it can be systematic rather than random.
+
+That second result changes how small wins are read: in
+[v23 versus GlotLID](glotlid-comparison.md), the +1.33 pp short-text lead
+survives a bad seed, while the +0.16 pp full-sentence lead does not.
 
 **Rule.** From 2026-12-04, an effect smaller than 0.3 pp on a slice needs either
 two seeds of the variant or one seed plus a second-seed control of the recipe it
