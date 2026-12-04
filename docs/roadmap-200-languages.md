@@ -111,7 +111,7 @@ ship a label that is always withheld.
 
 | Milestone | Work | Exit criterion |
 |---|---|---|
-| **M0** | label set, FLORES-200 map, data inventory, licence decision | 200 labels with per-language row counts and a go/no-go per language |
+| **M0** | label set, FLORES-200 map, data inventory, licence decision | 190 clean labels identified; 6 FLORES languages have no training source. See [M0 inventory](m0-language-inventory.md) |
 | **M1** | build at 20k rows/language, train baseline, evaluate | 200-language FLORES-200 devtest measured against GlotLID restricted |
 | **M2** | raise the cap to 100k where data exists; word rows; optional E2.1 | M1 result holds or improves; seed control run |
 | **M3** | acceptance calibration, int8 export, release candidate | calibrated coverage/precision reported; `.npz` verified against `.pt` |
