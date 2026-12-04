@@ -8,6 +8,7 @@
 
 ## Unreleased (software only)
 
+- Add opt-in supervised-contrastive training (`--scl-weight`, `--scl-temperature`, `--scl-memory`) with a memory bank. Measured at weight 1.0 (Exp G): −0.12 pp on FLORES devtest and −0.17 pp on the public test against the v23 recipe, so it stays off by default and is not used by v23.
 - Add opt-in `predict_guarded_ticket(title, description, cutoff=0.65)`: a frozen sentence-level veto for support tickets that can return `und` on confident foreign-sentence evidence. Default APIs, CLI, weights, and checkpoints are unchanged; no new training.
 - Add runtime `ticket_guard.py` (shared input selection, 2,000-character prefix, >=3-word sentence filter) plus mocked and real-model regression tests.
 - Add the 84-row AI-authored, human-unverified fixture (`tests/fixtures/authored_tickets.jsonl`, MIT) with an offline non-fitting benchmark (`tools/benchmark_ticket_guard.py`); confirmed guard 70 C / 0 E vs fastText-0.65 68 C / 0 E, exact-matched tie 68/68 on the conservative 82 rows. See `docs/ticket-guard.md`. Benchmark-only `requirements-benchmark.txt` pins the fastText wheel; runtime stays numpy + ftfy.

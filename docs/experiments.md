@@ -632,3 +632,62 @@ The B checkpoint was compressed to int8 and fitted with `tools/fit_acceptance.py
 **Caveats.** One fit, one seed, λ fixed at v22's 25. Nynorsk is not penalised during fitting (negative scale 0), so 10,096 of 13,684 fitting negatives are still answered, as in v22. The policy is fitted on the int8 network, so it matches the exported `.npz`.
 
 **Release.** The calibrated B checkpoint is the v23 release: `model.npz`, 8,703,439 bytes, SHA-256 `72ddac8df3bf4fe7f46b9e96f2ec60f74274525f0d1941ce1d7f26f51273d423`. Runtime, API and feature pipeline are unchanged from v22; only the weights and the acceptance policy differ.
+
+## Exp G: supervised contrastive term (research E1.3)
+
+**Question.** ConLID (Foroutan et al., EACL 2026) adds a supervised-contrastive term to cross-entropy and reports +3.2 pp out-of-domain for low-resource languages. Does it improve the v23 recipe?
+
+**Setup.** The v23 recipe (Exp F, `--word-row-share 1.0`) plus `--scl-weight 1.0`, `--scl-temperature 0.1`, `--scl-memory 2048`. The contrastive term acts on the 64-dimensional pooled embedding; the classifier head and every other setting are unchanged. Six epochs maximum, patience 2, epoch chosen on FLORES dev. One seed, one weight, one temperature.
+
+| Epoch | C (B + SCL) dev macro F1 | SCL loss | B (control) dev macro F1 |
+|---:|---:|---:|---:|
+| 1 | 97.07 | 0.98 | 97.25 |
+| 2 | 97.09 | 0.80 | 97.24 |
+| 3 | 97.17 | 0.82 | 97.29 |
+| 4 | 97.35 | 0.86 | 97.43 |
+| 5 | **97.43 (selected)** | 0.91 | **97.48 (selected)** |
+| 6 | 97.30 | 0.97 | 97.36 |
+
+The contrastive loss fell while the cross-entropy component rose: at epoch 5 the total training loss is 1.35 and SCL 0.91, so CE is about 0.44 against B's 0.40. The two objectives compete for the same 64 dimensions.
+
+**FLORES-200 devtest.** Raw accuracy / macro F1 in percent. C has no acceptance policy, so coverage is 100%.
+
+| Slice | B (v23 weights) | C (B + SCL) |
+|---|---|---|
+| full | 99.34 / 99.33 | 99.22 / 99.21 |
+| ≤20 | 93.30 / 93.31 | 93.24 / 93.23 |
+| 21–50 | 98.57 / 98.56 | 98.50 / 98.49 |
+| 51–100 | 99.22 / 99.23 | 99.10 / 99.10 |
+| >100 | 99.44 / 99.43 | 99.33 / 99.31 |
+| extra variants | 100.00 | 100.00 |
+
+**Paired difference, C − B** (bootstrap over sentences, McNemar):
+
+| Slice | Difference | 95% CI | p |
+|---|---|---|---|
+| full | **−0.12 pp** | −0.16..−0.08 | 6e-08 |
+| ≤20 | −0.06 pp | −0.17..+0.05 | 0.31 |
+| 21–50 | −0.07 pp | −0.13..−0.01 | 0.036 |
+| 51–100 | −0.12 pp | −0.17..−0.08 | 1.4e-07 |
+| >100 | −0.11 pp | −0.16..−0.07 | 5.4e-07 |
+
+**Public test** (189,599 texts, all answered):
+
+| Model | Raw accuracy | Errors |
+|---|---:|---:|
+| B (v23 weights) | **98.24%** | 3,332 |
+| C (B + SCL) | 98.07% | 3,662 |
+
+**Reading.**
+
+- E1.3 as configured **does not help**: it loses 0.12 pp on FLORES devtest and 0.17 pp on the public test, and no slice improves significantly. The ≤20 slice is a tie, so the E1.0 gain survives.
+- This is not a data-volume problem. The corpus already mixes web, Wikipedia, short sentences and parallel text at 150k rows per language; ConLID's headline gain comes from languages limited to one domain (often the Bible), where domain invariance has headroom. Here it does not.
+- The likely causes are capacity and weighting, not the idea itself: ConLID trains a 256-dimensional fastText encoder, while our pooled embedding has 64 dimensions for 100 classes; and `weight 1.0` at `lr 0.003` lets the contrastive gradient compete with cross-entropy (the CE component rises while SCL falls). ConLID also used learning rate 1e-3 and hard negatives by script and domain; this run used soft negatives only.
+- Selecting on FLORES dev was not the problem: C is worse on every slice, including the public test.
+- If the method is revisited, change one variable at a time: `--embedding-dim 128` (ConLID uses 256) or `--scl-weight 0.1`, not both. The cheaper next lever is E1.2 distillation: E1.0 returned +2.28 pp, E1.3 returned −0.12.
+
+**Caveats.**
+
+- One seed, one weight, one temperature, one embedding width. The result rules out this configuration, not the method.
+- No hard-negative mining by script/domain, and no warm-up schedule; either could change the trade-off.
+- The SCL implementation is committed but off by default (`--scl-weight 0.0`); v23 does not use it.
