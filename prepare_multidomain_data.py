@@ -709,6 +709,13 @@ class RangeFile(io.RawIOBase):
                 if self.resolved == self.url or attempt == 2:
                     raise
                 self.resolved = self.url  # signed CDN URL expired: resolve again
+            except OSError as error:
+                # A stalled range read must not kill the whole corpus build.
+                if attempt == 2:
+                    raise RuntimeError(
+                        f"range read failed {self.url} at {self.position}: {error!r}"
+                    ) from error
+                time.sleep(2 * (attempt + 1))
         if len(data) != count:
             raise RuntimeError(f"short range read {self.url}: {len(data)} != {count}")
         buffer[:count] = data
