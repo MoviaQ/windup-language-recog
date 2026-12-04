@@ -130,7 +130,7 @@ Against NLLB lid218e (restricted to these 100 codes), the v22 comparison is +0.1
 
 ## Limitations and tradeoffs
 
-- **Bosnian and Croatian.** Raw devtest accuracy is 71.3% for `bs` and 73.0% for `hr` (v22: 60.4% and 80.4%); accepted coverage is 2.6% and 5.6%. The pair is not separable from the available data; together they improved, but the split between them moved.
+- **Bosnian and Croatian.** Raw devtest accuracy is 71.3% for `bs` and 73.0% for `hr` (v22: 60.4% and 80.4%); accepted coverage is 2.6% and 5.6%. The pair is not separable from the available data; together they improved, but the split between them moved. **Product decision (2026-12-04):** the product does not need to distinguish the two, so a `bs`↔`hr` swap is a group-level result, not two independent errors. The API still returns both codes; the label set is unchanged.
 - **English.** Accepted coverage is 65.6% on FLORES full sentences (v22: 64.7%). Its confidence remains lower than most languages because other labels' data contains English text; a corpus audit measured 0.16% confidently English rows.
 - **Malay and Indonesian.** Accepted coverage is 69.7% for `ms` and 70.6% for `id`; raw accuracy improved for `ms` (95.1% against 91.4%) and fell slightly for `id` (97.8% against 99.0%). The pair is mutually intelligible and remains the largest accepted confusion.
 - **Nynorsk.** Nynorsk is not a label; 74.8% of FLORES devtest `nno_Latn` is accepted, almost all as `nb` (owner decision, as in v22).

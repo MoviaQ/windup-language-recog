@@ -91,11 +91,11 @@ annotated data for the group, not in a hierarchical model.
 Our v23 raw accuracy is 71.3% for `bs` and 73.0% for `hr`, with accepted coverage
 of 2.6% and 5.6%: the product effectively withholds both unless it is sure.
 
-**Decision needed (product, not modelling).** Does the product have to return
-`bs` and `hr` separately, or is one group label, or a top-2 answer, acceptable?
-Only if they must be separate is buying curated BCMS data (E2.3) worth its
-licensing and annotation cost. The same question applies to `ms`/`id`, which are
-mutually intelligible and remain our largest accepted confusion.
+**Decision (2026-12-04, product).** The product does not need to distinguish
+`bs` from `hr`. A swap between them is therefore a group-level result, not two
+independent errors, and buying curated BCMS data (E2.3) is off the queue. The API
+still returns both codes. The same question is still open for `ms`/`id`, which
+are mutually intelligible and remain our largest accepted confusion.
 
 ## 5. Capacity and hash collisions
 
