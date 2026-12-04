@@ -139,7 +139,7 @@ Risks, in order:
 
 ## Open questions
 
-- Which 100 languages to add: the next FLORES+ languages by product interest, or
+- Which 100 languages to add: the next FLORES-200 languages by product interest, or
   by data availability? M0 should answer with counts, not preference.
 - Whether to keep the current 100 acceptance thresholds or refit all 200 from the
   start. Refitting is cheaper before the release than after.
