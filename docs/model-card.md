@@ -1,16 +1,16 @@
-# Model card — Wind-Up Language Recognition v22
+# Model card — Wind-Up Language Recognition v23
 
 ## Model details
 
 | | |
 | --- | --- |
-| Model | Wind-Up Language Recognition, model v22 |
-| Release | 2026-11-13 |
-| Checkpoint | `model.npz` (8.7 MB, row-wise int8 embedding) |
-| Checkpoint SHA-256 | `a0c4a89779d28372021ca784e432ca9cba31f468a613bb2663dc233827c8b5db` |
+| Model | Wind-Up Language Recognition, model v23 |
+| Release | 2026-12-04 |
+| Checkpoint | `model.npz` (8.3 MB, row-wise int8 embedding) |
+| Checkpoint SHA-256 | `72ddac8df3bf4fe7f46b9e96f2ec60f74274525f0d1941ce1d7f26f51273d423` |
 | Languages | 100 codes ([data/languages.json](../data/languages.json)) |
 | Parameters | about 8.4 million (99.7% in the embedding table) |
-| Training rows | 14,922,860 (at most 150,000 per language) |
+| Training rows | 14,922,863 sentences, plus 14,302,857 isolated-word rows |
 | Runtime | Python 3.10+, numpy + ftfy; no PyTorch |
 | Software license | MIT ([LICENSE](../LICENSE)) |
 | Weight license | CC BY-SA 4.0 ([MODEL_LICENSE.md](../MODEL_LICENSE.md)) |
@@ -39,32 +39,33 @@ A local CPU classifier for application messages and general text, with explorato
 
 The network is one mean EmbeddingBag: 131,072 buckets, 64 dimensions, character n-grams 1–5, and whole-word hashes repeated four times. It is followed by a 128-unit ReLU hidden layer and 100 logits. Cleanup uses ftfy and local regexes and keeps at most 2,000 cleaned characters.
 
-- **Storage.** `model.npz` is 8.7 MB. The embedding table is row-wise int8 (one float32 scale per row); the small layers are float32. The int8 table stays int8 in memory, and only the rows a text uses are converted.
-- **Runtime.** Inference uses numpy only (`numpy_runtime.py`); PyTorch is not needed.
-- **Measured in one run** (single process, single thread, 2,000 FLORES texts):
-  - process RSS after loading: 56 MB;
-  - import: 0.06 s; model load: 0.07 s;
-  - median latency: 0.43 ms per text.
+Training adds one isolated word for each training sentence that has one (research E1.0, [experiments](experiments.md) Exp F). That changes the training distribution only: the inference model and feature pipeline are identical to v22.
 
-  Latency depends on hardware and text length, and most of it is feature hashing in Python.
+- **Storage.** `model.npz` is 8.3 MB. The embedding table is row-wise int8 (one float32 scale per row); the small layers are float32. The int8 table stays int8 in memory, and only the rows a text uses are converted.
+- **Runtime.** Inference uses numpy only (`numpy_runtime.py`); PyTorch is not needed.
+- **Measured for v23** (single process, single thread, 2,000 FLORES texts, cache cleared before every call, idle machine):
+  - model load: 0.031 s;
+  - median `predict`: 0.19 ms; p95: 0.58 ms.
+
+  The v22 card reported 0.43 ms under a busier machine; architecture and feature pipeline are unchanged, so read the difference as measurement conditions, not speed-up.
 
 **Acceptance.** A text is accepted when its temperature-scaled softmax top-1 probability reaches the cutoff for the predicted language and the text's length group. Length groups come from `evidence_profile`: more than three words, or at least eight CJK/kana/Hangul characters, counts as long. Otherwise the per-language cutoff applies, then the global one.
 
-- There is no ensemble agreement gate, margin floor or single-word table. Cross-fitting on fitting data showed no gain from them for this network (see Exp E in [experiments](experiments.md)).
+- v23 uses a global confidence cutoff plus a per-length top-2 margin floor, selected by two-fold cross-fitting. Unlike Exp E/v22, the margin component helped here.
+- There is no ensemble agreement gate and no single-word table: cross-fitting showed no gain from them.
 - A high score is not a guarantee of correctness, and abstention is not an out-of-distribution detector.
 
 ## Provenance and model selection
 
-**Training data.** 14,922,860 rows, at most 150,000 per language, from the multidomain corpus (`prepare_multidomain_data.py --cap 150000`; sources in [third-party notices](../THIRD_PARTY_NOTICES.md)).
+**Training data.** 14,922,863 rows, at most 150,000 per language, from the multidomain corpus (`prepare_multidomain_data.py --cap 150000`; sources in [third-party notices](../THIRD_PARTY_NOTICES.md)). This is a rebuild of the v22 corpus; it has three rows more than the Exp D build.
 
 - Domain mix: web 40%, Wikipedia 30%, short sentences 15%, other 15%. 30% of rows are short crops.
 - Three labels have fewer rows: bo 107,756, gn 123,237, tn 141,867.
-- Removed from the corpus:
-  - every FLORES-200 dev and devtest sentence (exact match or at least 50% shingle overlap);
-  - the public WiLI/MASSIVE evaluation splits;
-  - the project's authored test sets.
+- Removed from the corpus: every FLORES-200 dev and devtest sentence (exact match or at least 50% shingle overlap); the public WiLI/MASSIVE evaluation splits; the project's authored test sets.
 
-**Training and selection.** Adam, learning rate 0.003, batch 512, dropout 0.05. The epoch (2 of 4) was selected by macro F1 on FLORES dev. No test data selected anything.
+**Augmentation.** 14,302,857 isolated-word rows (`--word-row-share 1.0`): one randomly chosen word, at least three characters, from each training sentence that has one. A word must survive `ticket_v2`, so mojibake that ftfy turns into symbols never becomes a row. Validation is never augmented.
+
+**Training and selection.** Adam, learning rate 0.003, batch 512, dropout 0.05. Six epochs maximum with patience 2; epoch 5 was selected by macro F1 on FLORES dev. No test data selected anything.
 
 **Acceptance policy.** Fitted by `tools/fit_acceptance.py` on the int8 network, using:
 
@@ -73,7 +74,7 @@ The network is one mean EmbeddingBag: 131,072 buckets, 64 dimensions, character 
 - public validation (`valid_short.csv`);
 - one half of the Nynorsk negatives (`nn` is not a label).
 
-Thresholds maximise correct − 25 × wrong among accepted texts. Fitting texts that also occur in reporting data were dropped (2,427 rows, recorded). Owner decision: Bokmål answers are kept, so Nynorsk is not penalised during fitting (negative scale 0).
+Thresholds maximise correct − 25 × wrong among accepted texts. Fitting texts that also occur in reporting data were dropped (2,429 rows, recorded). Owner decision: Bokmål answers are kept, so Nynorsk is not penalised during fitting (negative scale 0). Temperature 0.9436; cross-fitting selected global + margin.
 
 Provenance (data hashes, counts, the cross-fit table, the tool's git commit) is stored in the release file's `source_metadata.acceptance_fit`.
 
@@ -81,39 +82,57 @@ Provenance (data hashes, counts, the cross-fit table, the tool's git commit) is 
 
 **FLORES-200 devtest** (100 codes; prefixes are word-truncated at 20/50/100 characters):
 
-| Slice | Raw accuracy, v22 | Raw accuracy, v21 | Coverage, v22 | Accepted precision, v22 | Accepted errors, v22 (v21) |
+| Slice | Raw accuracy, v23 | Raw accuracy, v22 | Coverage, v23 | Accepted precision, v23 | Accepted errors, v23 (v22) |
 |---|---|---|---|---|---|
-| full | 99.27% | 98.51% | 96.57% | 99.99% | 5 (38) |
-| ≤20 chars | 91.24% | 84.08% | 77.01% | 99.50% | 388 (2,252) |
-| 21–50 | 98.32% | 96.22% | 94.02% | 99.94% | 56 (398) |
-| >100 | 99.37% | 98.69% | 96.81% | 100.00% | 3 (18) |
+| full | **99.33%** | 99.27% | 96.70% | 99.99% | 5 (5) |
+| ≤20 chars | **93.30%** | 91.24% | **81.64%** | 99.66% | **280** (388) |
+| 21–50 | 98.57% | 98.32% | 93.87% | 99.95% | **49** (56) |
+| 51–100 | 99.22% | 99.14% | 96.29% | 99.99% | 11 (8) |
+| >100 | 99.44% | 99.37% | 96.93% | 100.00% | 2 (3) |
 
-Against NLLB lid218e restricted to these 100 codes, raw accuracy is +0.14 pp on full sentences (95% CI +0.09..+0.20) and +1.86 pp at ≤20 characters (+1.67..+2.04), both from a paired bootstrap and McNemar's test.
+Paired against v22 on the same items (bootstrap over sentences, McNemar):
+
+| Slice | Difference | 95% CI | p |
+|---|---|---|---|
+| full | +0.07 pp | +0.02..+0.11 | 0.0024 |
+| ≤20 | +2.06 pp | +1.92..+2.21 | 2.5e-169 |
+| 21–50 | +0.25 pp | +0.18..+0.31 | 6.5e-13 |
+| 51–100 | +0.08 pp | +0.03..+0.12 | 0.0013 |
+| >100 | +0.07 pp | +0.03..+0.11 | 0.0041 |
+
+Against NLLB lid218e (restricted to these 100 codes), the v22 comparison is +0.14 pp on full sentences and +1.86 pp at ≤20 characters; v23 adds its measured gain over v22 on top.
 
 **Public test** (189,599 WiLI/MASSIVE texts):
 
-| | Coverage | Accepted precision | Accepted errors |
-|---|---|---|---|
-| v22 | 93.10% | 99.77% | 409 |
-| v21 | 95.39% | 99.68% | 586 |
-
-Texts of three words or fewer are answered less often: 74.4% coverage against 88.6% for v21.
-
-**Authored tickets** (84, AI-authored and not human-verified):
-
-| API | v22 correct / wrong / withheld | v21 |
+| | v23 | v22 |
 |---|---|---|
-| whole-ticket policy | 68 / 6 / 10 | 70 / 5 / 9 |
-| guarded | 68 / 1 / 15 | 70 / 0 / 14 |
+| Raw accuracy | **98.24%** | 98.00% |
+| Coverage | 93.06% | 93.10% |
+| Accepted precision | **99.776%** | 99.768% |
+| Accepted errors | **395** | 409 |
+| ≤3 words: raw / coverage / errors | **95.86% / 81.18% / 17** | 94.05% / 74.45% / 27 |
 
-v22 has no support-domain adaptation.
+**Nynorsk** (not a label). Accepted means answered as some label:
+
+| Set | v23 accepted | v22 accepted |
+|---|---|---|
+| Reporting half of `nn.csv` (10,015) | 73.3% (7,242 as nb) | 68.2% (6,691 as nb) |
+| FLORES devtest `nno_Latn` (3,777) | 74.8% (2,798 as nb) | 70.9% (2,650 as nb) |
+
+**Authored tickets** (84, AI-authored and not human-verified). C = correct, E = accepted wrong, U = withheld:
+
+| API | v23 | v22 |
+|---|---|---|
+| whole-ticket `predict_details` | 67 C / 6 E / 11 U | 68 C / 6 E / 10 U |
+| `predict_guarded_ticket` | 67 C / 1 E / 16 U | 68 C / 1 E / 15 U |
 
 ## Limitations and tradeoffs
 
-- **Bosnian and Croatian.** On FLORES devtest full sentences, `bs` and `hr` are almost always withheld (accepted coverage 1.5% and 1.1%). Their raw F1 is 0.67 and 0.74. Serbian is accepted 99.5% of the time.
-- **English.** English is withheld more often than most languages (64.7% coverage on FLORES full sentences, v21 45.6%). The model's English confidence is lower because other labels' training data contains English text.
-- **Malay and Indonesian.** Accepted coverage is 68.0% for `ms` and 59.5% for `id`.
-- **Nynorsk.** Nynorsk is not a label and is mostly answered as `nb` (70.9% of FLORES devtest `nno_Latn` accepted, almost all as `nb`).
+- **Bosnian and Croatian.** Raw devtest accuracy is 71.3% for `bs` and 73.0% for `hr` (v22: 60.4% and 80.4%); accepted coverage is 2.6% and 5.6%. The pair is not separable from the available data; together they improved, but the split between them moved.
+- **English.** Accepted coverage is 65.6% on FLORES full sentences (v22: 64.7%). Its confidence remains lower than most languages because other labels' data contains English text; a corpus audit measured 0.16% confidently English rows.
+- **Malay and Indonesian.** Accepted coverage is 69.7% for `ms` and 70.6% for `id`; raw accuracy improved for `ms` (95.1% against 91.4%) and fell slightly for `id` (97.8% against 99.0%). The pair is mutually intelligible and remains the largest accepted confusion.
+- **Nynorsk.** Nynorsk is not a label; 74.8% of FLORES devtest `nno_Latn` is accepted, almost all as `nb` (owner decision, as in v22).
+- **Short text.** The ≤20-character slice is much better than v22 but still the weakest: 93.30% raw, 81.64% accepted coverage.
 - **Hard input in general.** Very short text, names, identifiers, code, transliteration, unsupported languages and mixed languages remain difficult. Evaluate accepted accuracy together with coverage on your own data; public benchmarks do not establish accuracy for your application.
 
 ## Privacy and licenses
@@ -127,8 +146,8 @@ Some training rows come from the MT560 compilation, which includes JW300. Its te
 If you reference this release:
 
 ```text
-Wind-Up Language Recognition, model v22 (2026).
+Wind-Up Language Recognition, model v23 (2026).
 https://github.com/MoviaQ/windup-language-recog
 ```
 
-[CHANGELOG.md](../CHANGELOG.md) records releases and version history. [Experiments](experiments.md) records the evaluation and selection history behind this checkpoint.
+[CHANGELOG.md](../CHANGELOG.md) records releases and version history. [Experiments](experiments.md) records the evaluation and selection history behind this checkpoint (Exp F for v23).

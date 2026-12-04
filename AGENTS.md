@@ -1,10 +1,10 @@
 # Wind-Up Language Recognition
 
-**Version:** 0.1.0 (model v22) | **Port:** none (local CLI/library) | **Stack:** Python 3.10+, numpy, ftfy (PyTorch for training)
+**Version:** 0.1.0 (model v23) | **Port:** none (local CLI/library) | **Stack:** Python 3.10+, numpy, ftfy (PyTorch for training)
 
 ## What
 
-A CPU language classifier for 100 language codes. It hashes character n-grams and whole words into a mean-pooled embedding, followed by an MLP. The v22 release (`model.npz`) is one int8 network trained on the multidomain corpus. Its acceptance policy is fitted per language and length group. Inference runs on numpy; PyTorch is used only for training and for reading legacy `.pt` checkpoints.
+A CPU language classifier for 100 language codes. It hashes character n-grams and whole words into a mean-pooled embedding, followed by an MLP. The v23 release (`model.npz`) is one int8 network trained on the multidomain corpus. Its acceptance policy is a global confidence cutoff plus a per-length margin floor. Inference runs on numpy; PyTorch is used only for training and for reading legacy `.pt` checkpoints.
 
 ## Quick start
 
@@ -27,7 +27,7 @@ A CPU language classifier for 100 language codes. It hashes character n-grams an
 .venv/bin/python evaluate_public.py --model model-retrained.pt
 # Small educational exercise; do not overwrite release weights
 .venv/bin/python language_detector.py train --data data/demo.csv --epochs 120 --model model-demo.pt
-# v22 release pipeline (hours of CPU; see docs/experiments.md, Exp D/E and "v22 release")
+# Release pipeline (hours of CPU; see docs/experiments.md, Exp D/E/F and the release sections)
 .venv/bin/python prepare_multidomain_data.py --cap 150000 --workers 3 --out data/prepared_v3
 .venv/bin/python train_model.py --data-dir data/prepared_v3 --valid-csv reports/flores_dev.csv --stream-workers 3 ...  # full flags in docs/experiments.md
 .venv/bin/python tools/compress_checkpoint.py --input <trained.pt> --output <int8.pt> --storage int8_rowwise
@@ -48,9 +48,9 @@ prepare_public_data.py    Public downloads, split handling, short-text preparati
 evaluate_public.py        Validation temperature fit, public evaluation, latency
 dataset_utils.py          CSV helpers and normalized duplicate keys
 data/languages.json       Supported code-to-name map
-prepare_multidomain_data.py  Multidomain corpus build (v22 training data)
+prepare_multidomain_data.py  Multidomain corpus build (training data)
 tools/                    FLORES evaluation, acceptance fit/report, .npz export, compression
-model.npz                 Bundled release model (v22, int8)
+model.npz                 Bundled release model (v23, int8)
 docs/                     User guides, tutorial, provenance, evaluation
 assets/logo.png           Project logo
 ```

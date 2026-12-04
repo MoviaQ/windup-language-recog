@@ -22,9 +22,9 @@ WiLI text originates from Wikipedia. Database licensing does not replace the und
 
 The preparation script extracts utterances, maps locale prefixes to supported language codes, cleans text, removes exact normalized duplicate/conflicting examples, and crops long text. Those are project modifications. The official train/dev/test assignments are retained before duplicate exclusion. Multiple locales can map to one output language code.
 
-## Multidomain training data (bundled v22 weights)
+## Multidomain training data (bundled v23 weights)
 
-`prepare_multidomain_data.py` downloads or streams the sources below into `data/prepared_v2/` or `data/prepared_v3/`. The bundled `model.npz` (v22) was trained on the `--cap 150000` build (`data/prepared_v3`, 14,922,860 training rows). The prepared records are not redistributed. The script pins dataset revisions and writes, for every remote file, the URL, the upstream sha256 (when the host publishes one) and the sha256 of the bytes read to the build's `manifest.json` (`sources_lock`). The licences below are taken from each source's own card or licence page. They were not reviewed by a lawyer.
+`prepare_multidomain_data.py` downloads or streams the sources below into `data/prepared_v2/` or `data/prepared_v3/`. The bundled `model.npz` (v23) was trained on the `--cap 150000` build (`data/prepared_v3`, 14,922,863 training rows plus 14,302,857 isolated-word rows). The prepared records are not redistributed. The script pins dataset revisions and writes, for every remote file, the URL, the upstream sha256 (when the host publishes one) and the sha256 of the bytes read to the build's `manifest.json` (`sources_lock`). The licences below are taken from each source's own card or licence page. They were not reviewed by a lawyer.
 
 | Source | What is used | Licence stated by the source |
 |---|---|---|
@@ -41,8 +41,8 @@ The preparation script extracts utterances, maps locale prefixes to supported la
 
 **Owner-accepted risk: MT560 / JW300.** OpenLID-v3 rows tagged `mt560` come from the MT560 compilation, which is Apache-2.0 as a compilation. It includes JW300 and other OPUS subsets whose upstream terms are narrower or unclear; JW300 was withdrawn from OPUS over its terms of use.
 
-- The project owner accepted this risk for the experiment and, again, for distributing the v22 weights.
-- OpenLID-v3 supplies 2,653,854 of the 14,922,860 v22 training rows (17.8%). The `data/prepared_v3` build did not record the tag per row, so the share of `mt560` among those rows is unknown. Later builds record it as the row source `openlid:<tag>`.
+- The project owner accepted this risk for the experiment and, again, for distributing the v23 weights.
+- In the Exp D build, OpenLID-v3 supplied 2,653,854 of 14,922,860 training rows (17.8%); the v23 rebuild is three rows larger. That build did not record the tag per row, so the share of `mt560` among those rows is unknown. Later builds record it as the row source `openlid:<tag>`.
 - Remove `mt560` from `OPENLID_ALLOWED_TAGS` before building a corpus for future distributed weights, unless the risk is accepted again for that release.
 
 Excluded on purpose: non-commercial sources (Leipzig, XL-Sum, TIL, AfriQA, BLTR, EM corpus, the OpenLID `wiki`/HFWikipedia tag), LTI, TEP, MADAR and other Arabic-dialect or custom-licence sources, UD and GlotStoryBook rows (per-row licence not resolvable), sources without a stated licence, and GlotLID-C (contains FLORES dev). The excluded OpenLID tags and their reasons are listed in the manifest.

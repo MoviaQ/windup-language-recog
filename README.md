@@ -12,17 +12,17 @@
 
 Wind-Up recognizes the language of short messages and longer text using hashed character fragments, whole words, and a compact neural network. Load the included weights once and run inference locally on your CPU. No API key or remote inference service is required.
 
-The bundled v22 model (`model.npz`, 8.7 MB) is one network trained on a ~15M-row (14,922,860) multidomain corpus, with a validation-fitted acceptance policy. Inference needs only numpy and ftfy. See the [model card](docs/model-card.md) for provenance, results and limits.
+The bundled v23 model (`model.npz`, 8.3 MB) is one network trained on a ~15M-row (14,922,863) multidomain corpus plus isolated-word rows, with a validation-fitted acceptance policy. Inference needs only numpy and ftfy. See the [model card](docs/model-card.md) for provenance, results and limits.
 
-On FLORES-200 devtest (100 codes), raw accuracy is 99.27% on full sentences and 91.24% on texts of 20 characters or fewer. Against Meta's NLLB lid218e, restricted to the same codes, the paired differences are +0.14 pp and +1.86 pp, both significant. These are public-benchmark results, not a guarantee for your data.
+On FLORES-200 devtest (100 codes), raw accuracy is 99.33% on full sentences and 93.30% on texts of 20 characters or fewer. Against v22 on the same items, the paired differences are +0.07 pp and +2.06 pp, both significant; against Meta's NLLB lid218e, v22 was +0.14 pp and +1.86 pp, and v23 adds its measured gain on top. These are public-benchmark results, not a guarantee for your data.
 
 Training uses PyTorch, so the code also works as a practical introduction to it.
 
 ## Why Wind-Up
 
 - **Offline and private.** Inference runs on the local CPU with numpy and ftfy. There is no API key, no remote inference service, and input text stays in the calling process.
-- **Small footprint.** The int8 checkpoint is 8.7 MB; in one measured run the loaded process used about 56 MB of RSS and a median of about 0.43 ms per text on one CPU thread.
-- **Strong on short text.** Raw accuracy is 99.27% on full FLORES-200 devtest sentences and 91.24% at 20 characters or fewer, ahead of NLLB lid218e restricted to the same 100 codes on both slices.
+- **Small footprint.** The int8 checkpoint is 8.3 MB; the same architecture measured about 56 MB of RSS and a median of about 0.19 ms per text on one CPU thread for v23.
+- **Strong on short text.** Raw accuracy is 93.30% at 20 characters or fewer on FLORES-200 devtest (v22: 91.24%), with no loss on longer texts.
 - **100 languages, one model.** Coverage spans large languages and wider geographic reach; codes are listed in [data/languages.json](data/languages.json) and are a coverage choice, not a popularity ranking.
 - **Honest uncertainty.** A fitted acceptance policy can withhold a prediction as `und`; the API also exposes confidence and margin. The optional [ticket guard](docs/ticket-guard.md) adds a sentence-level veto for support tickets.
 - **Practical API surface.** Single-text, batch, ticket-field, confidence-detail and guarded-ticket inference, plus a small CLI.
@@ -33,12 +33,12 @@ Training uses PyTorch, so the code also works as a practical introduction to it.
 
 | | |
 |---|---|
-| Model | Wind-Up Language Recognition v22 (2026-11-13) |
-| Checkpoint | `model.npz`, 8.7 MB, row-wise int8 embedding |
+| Model | Wind-Up Language Recognition v23 (2026-12-04) |
+| Checkpoint | `model.npz`, 8.3 MB, row-wise int8 embedding |
 | Languages | 100 language codes |
 | Runtime | Python 3.10+, numpy + ftfy; no PyTorch |
-| Measured footprint | about 56 MB RSS; about 0.43 ms median per text |
-| FLORES-200 devtest | 99.27% raw accuracy (full), 91.24% (≤20 characters) |
+| Measured footprint | about 56 MB RSS; about 0.19 ms median per text (v23) |
+| FLORES-200 devtest | 99.33% raw accuracy (full), 93.30% (≤20 characters) |
 | Code / weights | MIT / CC BY-SA 4.0 |
 
 ## Quick start
@@ -74,7 +74,7 @@ print(detector.predict_details("Non riesco ad accedere al mio account."))
 
 The model returns short language codes, such as `pl`, `en`, `de`, `it`, and `ja` for Japanese. All 100 supported codes are listed in [data/languages.json](data/languages.json); the list is a coverage choice, not a ranking of the world's most popular languages.
 
-`predict` and `predict_many` always choose one supported language. `predict_ticket` cleans a title and description, preferring substantive description text. `predict_details` adds a model confidence score and calibration status. `predict_guarded_ticket(title, description)` is an opt-in variant for support tickets: it can return `und` when one sentence confidently disagrees with the whole-ticket vote. See [ticket guard](docs/ticket-guard.md) for behavior, limits, and the small directional evaluation. The v22 policy applies a fitted temperature and confidence cutoffs per predicted language and length group. An explicitly calibrated model can return `und` when its stored acceptance policy rejects an input; `predict_ticket(..., allow_uncertain=True)` requires such a checkpoint. Confidence is not a guarantee of correctness, and uncertainty mode is not an out-of-distribution detector.
+`predict` and `predict_many` always choose one supported language. `predict_ticket` cleans a title and description, preferring substantive description text. `predict_details` adds a model confidence score and calibration status. `predict_guarded_ticket(title, description)` is an opt-in variant for support tickets: it can return `und` when one sentence confidently disagrees with the whole-ticket vote. See [ticket guard](docs/ticket-guard.md) for behavior, limits, and the small directional evaluation. The v23 policy applies a fitted temperature, a global confidence cutoff and a per-length top-2 margin floor. An explicitly calibrated model can return `und` when its stored acceptance policy rejects an input; `predict_ticket(..., allow_uncertain=True)` requires such a checkpoint. Confidence is not a guarantee of correctness, and uncertainty mode is not an out-of-distribution detector.
 
 ## How it works
 
