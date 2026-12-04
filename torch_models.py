@@ -28,8 +28,12 @@ class LanguageModel(nn.Module):
         self.embedding = nn.EmbeddingBag(buckets, embedding_dim, mode="mean")
         self.classifier = nn.Linear(embedding_dim, languages)
 
-    def forward(self, ids: torch.Tensor, offsets: torch.Tensor) -> torch.Tensor:
-        return self.classifier(self.embedding(ids, offsets))
+    def forward(
+        self, ids: torch.Tensor, offsets: torch.Tensor, return_embedding: bool = False
+    ):
+        embedding = self.embedding(ids, offsets)
+        logits = self.classifier(embedding)
+        return (logits, embedding) if return_embedding else logits
 
 
 class LanguageModelMLP(nn.Module):
@@ -48,10 +52,13 @@ class LanguageModelMLP(nn.Module):
         self.activation = nn.ReLU()
         self.classifier = nn.Linear(hidden_dim, languages)
 
-    def forward(self, ids: torch.Tensor, offsets: torch.Tensor) -> torch.Tensor:
-        x = self.embedding(ids, offsets)
-        x = self.activation(self.hidden(x))
-        return self.classifier(x)
+    def forward(
+        self, ids: torch.Tensor, offsets: torch.Tensor, return_embedding: bool = False
+    ):
+        embedding = self.embedding(ids, offsets)
+        hidden = self.activation(self.hidden(embedding))
+        logits = self.classifier(hidden)
+        return (logits, embedding) if return_embedding else logits
 
 
 def build_model(

@@ -13,8 +13,9 @@ import numpy as np
 import torch
 from torch import nn
 
-from dataset_utils import read_csv
+from dataset_utils import add_word_rows, read_csv
 from language_detector import build_model, encode
+from scl_loss import supcon_loss, update_bank
 
 ROOT = Path(__file__).resolve().parent
 
@@ -62,7 +63,17 @@ class StreamingDataset:
     EncodedDataset.
     """
 
-    def __init__(self, files: list[Path], languages: list[str], config: dict, cap: int, workers: int):
+    def __init__(
+        self,
+        files: list[Path],
+        languages: list[str],
+        config: dict,
+        cap: int,
+        workers: int,
+        word_row_share: float = 0.0,
+        word_row_min_chars: int = 3,
+        word_row_seed: int = 42,
+    ):
         lookup = {language: index for index, language in enumerate(languages)}
         self.texts: list[str] = []
         targets: list[int] = []
@@ -81,6 +92,16 @@ class StreamingDataset:
             raise ValueError(f"Labels outside the language list: {dict(unknown)}")
         if not self.texts:
             raise ValueError("Dataset is empty.")
+        before = len(targets)
+        self.texts, targets = add_word_rows(
+            self.texts,
+            targets,
+            share=word_row_share,
+            min_chars=word_row_min_chars,
+            seed=word_row_seed,
+            preprocessing=config.get("preprocessing", "none"),
+        )
+        self.word_rows_added = len(targets) - before
         self.targets = torch.tensor(targets, dtype=torch.long)
         self.counts = Counter({languages[i]: c for i, c in Counter(targets).items()})
         self.config, self.cap, self.workers = config, cap, workers
@@ -132,10 +153,21 @@ class EncodedDataset:
         config: dict,
         cap: int,
         workers: int = 1,
+        word_row_share: float = 0.0,
+        word_row_min_chars: int = 3,
+        word_row_seed: int = 42,
     ):
         signature = hashlib.sha256(
             json.dumps(
-                {"encoding": encoding_config(config), "cap": cap, "languages": languages},
+                {
+                    "encoding": encoding_config(config),
+                    "cap": cap,
+                    "languages": languages,
+                    "word_rows": {
+                        "share": word_row_share,
+                        "min_chars": word_row_min_chars,
+                    },
+                },
                 sort_keys=True,
             ).encode()
         )
@@ -149,17 +181,27 @@ class EncodedDataset:
         unknown = Counter(row["language"] for row in rows if row["language"] not in lookup)
         if unknown:
             raise ValueError(f"Labels outside the language list: {dict(unknown)}")
-        self.targets = torch.tensor(
-            [lookup[row["language"]] for row in rows], dtype=torch.long
+        texts = [row["text"] for row in rows]
+        targets = [lookup[row["language"]] for row in rows]
+        before = len(targets)
+        texts, targets = add_word_rows(
+            texts,
+            targets,
+            share=word_row_share,
+            min_chars=word_row_min_chars,
+            seed=word_row_seed,
+            preprocessing=config.get("preprocessing", "none"),
         )
-        self.counts = Counter(row["language"] for row in rows)
+        self.word_rows_added = len(targets) - before
+        self.targets = torch.tensor(targets, dtype=torch.long)
+        self.counts = Counter(languages[target] for target in targets)
         prefix = ROOT / "data" / "cache" / signature.hexdigest()[:24]
         prefix.parent.mkdir(parents=True, exist_ok=True)
         ids_path, offsets_path = prefix.with_suffix(".bin"), prefix.with_suffix(".npy")
         if not ids_path.exists() or not offsets_path.exists():
             temporary = ids_path.with_suffix(".tmp")
             offsets = [0]
-            jobs = ((row["text"], config, cap) for row in rows)
+            jobs = ((text, config, cap) for text in texts)
             pool = None
             if workers > 1:
                 import multiprocessing
@@ -175,7 +217,7 @@ class EncodedDataset:
                         stream.write(data)
                         offsets.append(offsets[-1] + len(data) // 4)
                         if (index + 1) % 100000 == 0:
-                            print(f"Encoding: {index + 1}/{len(rows)}", flush=True)
+                            print(f"Encoding: {index + 1}/{len(texts)}", flush=True)
             finally:
                 if pool is not None:
                     pool.close()
@@ -184,7 +226,7 @@ class EncodedDataset:
             np.save(offsets_path, np.asarray(offsets, dtype=np.int64))
         self.offsets = np.load(offsets_path)
         self.ids = np.memmap(ids_path, mode="r", dtype=np.int32)
-        if len(self.offsets) != len(rows) + 1 or self.offsets[-1] != len(self.ids):
+        if len(self.offsets) != len(self.targets) + 1 or self.offsets[-1] != len(self.ids):
             raise ValueError(f"Invalid feature cache: {prefix}")
 
     def __len__(self) -> int:
@@ -293,6 +335,27 @@ def main() -> None:
     )
     parser.add_argument("--uniform-loss", action="store_true")
     parser.add_argument("--dropout", type=float, default=0.0)
+    parser.add_argument(
+        "--word-row-share",
+        type=float,
+        default=0.0,
+        help="Append one isolated word for this share of training rows (experiment E1.0). "
+        "0 disables. Validation is never augmented.",
+    )
+    parser.add_argument("--word-row-min-chars", type=int, default=3)
+    parser.add_argument(
+        "--scl-weight",
+        type=float,
+        default=0.0,
+        help="Weight of the supervised-contrastive term (research E1.3). 0 disables.",
+    )
+    parser.add_argument("--scl-temperature", type=float, default=0.1)
+    parser.add_argument(
+        "--scl-memory",
+        type=int,
+        default=2048,
+        help="Embeddings kept in the contrastive memory bank.",
+    )
     parser.add_argument("--short-only", action="store_true")
     parser.add_argument(
         "--valid-csv",
@@ -322,6 +385,16 @@ def main() -> None:
         "Requires --uniform-loss so classes are not rebalanced twice.",
     )
     args = parser.parse_args()
+    if not 0.0 <= args.word_row_share <= 1.0:
+        parser.error("--word-row-share must be in [0, 1].")
+    if args.word_row_min_chars < 1:
+        parser.error("--word-row-min-chars must be positive.")
+    if args.scl_weight < 0:
+        parser.error("--scl-weight must be non-negative.")
+    if args.scl_weight and args.scl_temperature <= 0:
+        parser.error("--scl-temperature must be positive.")
+    if args.scl_weight and args.scl_memory < 1:
+        parser.error("--scl-memory must be positive.")
     if args.sampling_alpha is not None:
         if not 0 < args.sampling_alpha <= 1:
             parser.error("--sampling-alpha must be in (0, 1].")
@@ -387,12 +460,28 @@ def main() -> None:
     print(f"Languages: {len(languages)}; preparing feature caches...", flush=True)
     if args.stream_workers:
         training = StreamingDataset(
-            train_files, languages, config, args.train_length, args.stream_workers
+            train_files,
+            languages,
+            config,
+            args.train_length,
+            args.stream_workers,
+            word_row_share=args.word_row_share,
+            word_row_min_chars=args.word_row_min_chars,
+            word_row_seed=args.seed,
         )
     else:
         training = EncodedDataset(
-            train_files, languages, config, args.train_length, args.encode_workers
+            train_files,
+            languages,
+            config,
+            args.train_length,
+            args.encode_workers,
+            word_row_share=args.word_row_share,
+            word_row_min_chars=args.word_row_min_chars,
+            word_row_seed=args.seed,
         )
+    if training.word_rows_added:
+        print(f"Word rows added: {training.word_rows_added}", flush=True)
     validation = EncodedDataset(
         valid_files, languages, config, args.train_length, args.encode_workers
     )
@@ -420,6 +509,8 @@ def main() -> None:
         epoch_start = time.perf_counter()
         model.train()
         total_loss = 0.0
+        total_scl = 0.0
+        bank_embeddings = bank_labels = None
         if row_probabilities is None:
             order = torch.randperm(len(training))
         else:
@@ -432,8 +523,25 @@ def main() -> None:
                 keep[inputs[1]] = True
                 cumulative = keep.long().cumsum(0)
                 inputs = (inputs[0][keep], cumulative[inputs[1]] - 1)
-            logits = model(*inputs)
-            loss = criterion(logits, training.targets[indices])
+            targets = training.targets[indices]
+            if args.scl_weight:
+                logits, embeddings = model(*inputs, return_embedding=True)
+            else:
+                logits = model(*inputs)
+            loss = criterion(logits, targets)
+            if args.scl_weight:
+                contrastive = supcon_loss(
+                    embeddings,
+                    targets,
+                    bank_embeddings=bank_embeddings,
+                    bank_labels=bank_labels,
+                    temperature=args.scl_temperature,
+                )
+                loss = loss + args.scl_weight * contrastive
+                total_scl += float(contrastive.detach()) * len(indices)
+                bank_embeddings, bank_labels = update_bank(
+                    bank_embeddings, bank_labels, embeddings, targets, args.scl_memory
+                )
             loss.backward()
             optimizer.step()
             total_loss += loss.item() * len(indices)
@@ -448,6 +556,8 @@ def main() -> None:
             "seconds": time.perf_counter() - epoch_start,
             "lr": optimizer.param_groups[0]["lr"],
         }
+        if args.scl_weight:
+            record["scl_loss"] = total_scl / len(training)
         history.append(record)
         print(json.dumps(record), flush=True)
         if selection_score > best + 1e-5:
