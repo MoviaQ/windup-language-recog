@@ -20,7 +20,7 @@ Weights and acceptance policy change; runtime, API and feature pipeline are unch
 
 - **New bundled `model.npz` (8.3 MB, SHA-256 `72ddac8df3bf4fe7f46b9e96f2ec60f74274525f0d1941ce1d7f26f51273d423`), replacing v22.**
   - Trained on the rebuilt multidomain corpus (14,922,863 rows) plus 14,302,857 isolated-word rows (`--word-row-share 1.0`, research E1.0).
-  - FLORES-200 devtest raw accuracy: 99.33% on full sentences, 93.30% at ≤20 characters, 98.57% at 21–50 (v22: 99.27 / 91.24 / 98.32). Paired against v22: +0.07 pp on full (p=0.0024), +2.06 pp at ≤20 (p=2.5e-169), +0.25 pp at 21–50, no loss at 51–100 or above 100.
+  - FLORES-200 devtest raw accuracy: 99.33% on full sentences, 93.30% at ≤20 characters, 98.57% at 21–50 (v22: 99.27 / 91.24 / 98.32). Paired against v22: +2.06 pp at ≤20 (p=2.5e-169), +0.25 pp at 21–50, no loss at 51–100 or above 100. The full-sentence +0.07 pp also appears in a control retrained without the augmentation (control vs v22: +0.07 pp), so it reflects the corpus rebuild, not E1.0.
   - Public test (189,599 texts): raw 98.24%, coverage 93.06%, accepted precision 99.776%, 395 accepted errors (v22: 98.00 / 93.10 / 99.768 / 409). Texts of three words or fewer: coverage 81.18%, 17 errors (v22: 74.45%, 27).
   - Acceptance policy refitted on the int8 network: temperature 0.9436, a global cutoff plus a per-length margin floor (v22 used language + length). On FLORES ≤20 characters it answers 81.64% at 99.66% accepted precision (v22: 77.01% / 99.50%).
   - Known trade-off: the Bosnian/Croatian split moved (raw 71.3% / 73.0%; v22: 60.4% / 80.4%); together the pair improved. Malay improved, Indonesian fell slightly, and English accepted coverage is 65.6%.
