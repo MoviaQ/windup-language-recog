@@ -5,6 +5,7 @@ import random
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 
@@ -304,6 +305,55 @@ class SourceTagTest(unittest.TestCase):
         self.assertEqual(list(document), ["Zdanie po polsku."])
         self.assertEqual(prep.document_source("openlid", document), "openlid:mt560")
         self.assertEqual(prep.document_source("madlad:pl", ["plain document"]), "madlad:pl")
+
+
+class RangeFileRetryTests(unittest.TestCase):
+    """A stalled HTTP range read must be retried, not kill the corpus build."""
+
+    class Response:
+        def __init__(self, data: bytes):
+            self.data = data
+
+        def read(self):
+            return self.data
+
+        def geturl(self):
+            return "https://example.invalid/file"
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    def test_timeout_is_retried(self):
+        calls = []
+
+        def request(url, start=0, end=None, timeout=180):
+            calls.append((start, end))
+            if len(calls) == 1:
+                raise TimeoutError("read timed out")
+            return self.Response(b"abcd")
+
+        source = prep.RangeFile("https://example.invalid/file", 4)
+        buffer = bytearray(4)
+        with mock.patch.object(prep, "_request", request), mock.patch.object(
+            prep.time, "sleep", lambda _seconds: None
+        ):
+            self.assertEqual(source.readinto(buffer), 4)
+        self.assertEqual(bytes(buffer), b"abcd")
+        self.assertEqual(len(calls), 2)
+
+    def test_persistent_timeout_fails_the_range(self):
+        def request(url, start=0, end=None, timeout=180):
+            raise TimeoutError("read timed out")
+
+        source = prep.RangeFile("https://example.invalid/file", 4)
+        with mock.patch.object(prep, "_request", request), mock.patch.object(
+            prep.time, "sleep", lambda _seconds: None
+        ):
+            with self.assertRaisesRegex(RuntimeError, "range read failed"):
+                source.readinto(bytearray(4))
 
 
 if __name__ == "__main__":
