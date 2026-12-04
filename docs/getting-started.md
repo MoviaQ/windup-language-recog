@@ -55,7 +55,7 @@ code_or_und = model.predict_ticket("Access problem", "Please help me sign in.", 
 
 Results contain `language`, `best_language`, `confidence`, `margin`, `uncertain`, and `calibrated`. Confidence is the largest softmax score and margin is the difference between the top two softmax scores, both optionally temperature-scaled. With no checkpoint calibration, `calibrated` is false and the method always returns its best supported code.
 
-The v22 model applies a fitted temperature and confidence cutoffs per predicted language and length group. Length groups follow `evidence_profile`: more than three words, or at least eight CJK/kana/Hangul characters, counts as long. Older checkpoints can additionally store model-agreement gates, per-length top-2 margin floors and single-word evidence tables, and the runtime still applies them. These rules are not a correctness guarantee.
+The v23 model applies a fitted temperature, a global confidence cutoff and a per-length top-2 margin floor. Length groups follow `evidence_profile`: more than three words, or at least eight CJK/kana/Hangul characters, counts as long. Older checkpoints can additionally store model-agreement gates, per-length top-2 margin floors and single-word evidence tables, and the runtime still applies them. These rules are not a correctness guarantee.
 
 Older calibrated checkpoints storing only `temperature` and `min_confidence` still use their single threshold. `predict_ticket(..., allow_uncertain=True)` requires calibration and can return `und` for empty cleaned text. This reduces accepted predictions; it does not guarantee an accuracy level or reliably identify unsupported languages. Fit calibration on validation data, and evaluate accuracy together with acceptance coverage on held-out data.
 

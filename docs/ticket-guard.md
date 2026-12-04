@@ -65,10 +65,11 @@ weights plus `numpy` and `ftfy`.
 ## Measured check (small, not production proof)
 
 The measurements in this section were made with the v21 weights (`model.pt`,
-now only in git history). For v22 on the same 84-ticket fixture, the guarded
-API gives 68 correct / 1 wrong / 15 withheld and the whole-ticket policy
-68 / 6 / 10 (v21: 70 / 0 / 14 and 70 / 5 / 9); see the
-[model card](model-card.md). The fastText columns were not rerun for v22.
+now only in git history). For v23 on the same 84-ticket fixture, the guarded
+API gives 67 correct / 1 wrong / 16 withheld and the whole-ticket policy
+67 / 6 / 11 (v22: 68 / 1 / 15 and 68 / 6 / 10; v21: 70 / 0 / 14 and
+70 / 5 / 9); see the [model card](model-card.md). The fastText columns were
+not rerun for v22 or v23.
 
 The committed fixture `tests/fixtures/authored_tickets.jsonl` holds 84
 AI-authored support tickets with distinct family identifiers and own,
@@ -168,4 +169,4 @@ Notes on the commands above:
   fastText file fingerprint, Python 3.12.3 / torch 2.14.1+cpu as run,
   sentence cutoff 0.65, and `fitted_on_input: false`.
 - At the time of that run the guard changed no checkpoint (bundled v21
-  weights). It ships unchanged with v22.
+  weights). It ships unchanged with v23.

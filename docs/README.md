@@ -7,12 +7,13 @@ This directory holds the user guides, model card, architecture notes and evaluat
 | Document | What it covers |
 | --- | --- |
 | [Getting started](getting-started.md) | Install, Python API, ticket fields, uncertainty, errors and performance |
-| [Model card](model-card.md) | Bundled v22 model: intended use, architecture, provenance, evaluation and limits |
+| [Model card](model-card.md) | Bundled v23 model: intended use, architecture, provenance, evaluation and limits |
 | [Architecture](architecture.md) | Feature pipeline, numpy runtime, checkpoint formats and the optional ticket guard |
 | [Ticket guard](ticket-guard.md) | Opt-in sentence-level veto for support tickets |
 | [Training](training.md) | Public-data preparation, training and checkpoint selection |
 | [FLORES benchmark](flores-benchmark.md) | How the public FLORES-200 evaluation is produced |
 | [Experiments](experiments.md) | Experimental checkpoints, selection rules and recorded results |
+| [Label-noise audit](label-noise-audit.md) | Teacher-based check of stored training labels (research E0.1) |
 | [PyTorch tutorial](pytorch-tutorial.md) | Tensors, gradients and a small training exercise |
 | [v21 benchmark](benchmark.md) | Historical v21 diagnostics for the previous release |
 
@@ -20,7 +21,7 @@ This directory holds the user guides, model card, architecture notes and evaluat
 
 - `evaluation.json`: original public-base measurements for the original base hash; do not attribute them to a later release (see [benchmark](benchmark.md)).
 - `evaluation-v20.json`, `evaluation-v21.json`: machine-readable summaries for the v20 and v21 checkpoints.
-- v22 has no separate machine-readable JSON; results are in [model card](model-card.md) and [experiments](experiments.md).
+- v23 has no separate machine-readable JSON; results are in [model card](model-card.md) and [experiments](experiments.md).
 - [CHANGELOG.md](../CHANGELOG.md): release notes and version history.
 - [CONTRIBUTING.md](../CONTRIBUTING.md): development setup, pull-request guidance and licensing.
 - [SECURITY.md](../SECURITY.md): security reporting and deployment cautions.

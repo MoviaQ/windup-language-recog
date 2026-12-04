@@ -12,6 +12,21 @@
 - Add runtime `ticket_guard.py` (shared input selection, 2,000-character prefix, >=3-word sentence filter) plus mocked and real-model regression tests.
 - Add the 84-row AI-authored, human-unverified fixture (`tests/fixtures/authored_tickets.jsonl`, MIT) with an offline non-fitting benchmark (`tools/benchmark_ticket_guard.py`); confirmed guard 70 C / 0 E vs fastText-0.65 68 C / 0 E, exact-matched tie 68/68 on the conservative 82 rows. See `docs/ticket-guard.md`. Benchmark-only `requirements-benchmark.txt` pins the fastText wheel; runtime stays numpy + ftfy.
 
+
+## v23 — 2026-12-04
+
+Weights and acceptance policy change; runtime, API and feature pipeline are unchanged. Numbers come from reporting-only data (FLORES-200 devtest, public test, authored tickets); nothing was selected on them. Details: [experiments](docs/experiments.md), Exp F and "Exp F, calibrated candidate".
+
+- **New bundled `model.npz` (8.3 MB, SHA-256 `72ddac8df3bf4fe7f46b9e96f2ec60f74274525f0d1941ce1d7f26f51273d423`), replacing v22.**
+  - Trained on the rebuilt multidomain corpus (14,922,863 rows) plus 14,302,857 isolated-word rows (`--word-row-share 1.0`, research E1.0).
+  - FLORES-200 devtest raw accuracy: 99.33% on full sentences, 93.30% at ≤20 characters, 98.57% at 21–50 (v22: 99.27 / 91.24 / 98.32). Paired against v22: +0.07 pp on full (p=0.0024), +2.06 pp at ≤20 (p=2.5e-169), +0.25 pp at 21–50, no loss at 51–100 or above 100.
+  - Public test (189,599 texts): raw 98.24%, coverage 93.06%, accepted precision 99.776%, 395 accepted errors (v22: 98.00 / 93.10 / 99.768 / 409). Texts of three words or fewer: coverage 81.18%, 17 errors (v22: 74.45%, 27).
+  - Acceptance policy refitted on the int8 network: temperature 0.9436, a global cutoff plus a per-length margin floor (v22 used language + length). On FLORES ≤20 characters it answers 81.64% at 99.66% accepted precision (v22: 77.01% / 99.50%).
+  - Known trade-off: the Bosnian/Croatian split moved (raw 71.3% / 73.0%; v22: 60.4% / 80.4%); together the pair improved. Malay improved, Indonesian fell slightly, and English accepted coverage is 65.6%.
+- **Training:** opt-in `--word-row-share` and `--word-row-min-chars` append isolated words, filtered through the same `ticket_v2` cleanup as inference (mojibake and non-alphabetic numerals never become rows). Validation is never augmented and the feature-cache key includes the setting.
+- **Tools:** `tools/audit_label_noise.py` with `data/glotlid_labels.json` (teacher-based label audit, E0.1; full-corpus run found 0.36% confident supported disagreements, mostly close languages) and `tools/compare_predictions.py` (paired bootstrap and McNemar for two prediction files).
+- **Build robustness:** HTTP range reads retry transient network errors instead of aborting a multi-hour corpus build.
+
 ## v22 — 2026-11-13
 
 Weights, runtime and acceptance policy all change. Numbers are from reporting-only data (FLORES-200 devtest, public test split, authored tickets); nothing was selected or fitted on them. Details: [experiments](docs/experiments.md) (Exp D, Exp E and the v22 release section).

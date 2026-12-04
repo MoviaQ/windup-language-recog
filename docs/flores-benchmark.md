@@ -97,7 +97,7 @@ comparable with full runs.
 
 ## Recorded devtest run (v21)
 
-This run used the v21 release; v22 results are in the [model card](model-card.md) and [experiments](experiments.md) ("v22 release").
+This run used the v21 release; v23 results are in the [model card](model-card.md) and [experiments](experiments.md) (Exp F).
 
 Commit `e4688fe` (working tree: only the then-uncommitted tool and its
 test), `model.pt` SHA-256 `358586ac…579b`, split `devtest`, fasttext-wheel

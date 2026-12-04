@@ -1,4 +1,4 @@
-"""Bundled release model (model.npz, v22): contents and smoke behaviour."""
+"""Bundled release model (model.npz, v23): contents and smoke behaviour."""
 
 import subprocess
 import sys
@@ -26,9 +26,9 @@ class ReleaseModelTests(unittest.TestCase):
         self.assertEqual(self.detector.model.embedding.weight.dtype, np.int8)
         self.assertEqual(self.detector.model.embedding.shape, (131072, 64))
         # Single network: the policy keys predict_details reads, nothing copied blindly.
+        # v23 uses a global cutoff plus a per-length margin floor.
         self.assertEqual(sorted(self.detector.calibration), [
-            "min_confidence", "min_confidence_by_language",
-            "min_confidence_by_language_and_length", "rule", "temperature"])
+            "min_confidence", "min_margin_by_length", "rule", "temperature"])
 
     def test_clear_requests_are_accepted(self):
         d = self.detector

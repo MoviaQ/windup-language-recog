@@ -530,3 +530,105 @@ Per-language coverage on FLORES devtest full sentences, v22 / v21 (%):
 - **Shorter answers drop.** On the public test, v22 answers fewer texts of three words or fewer (74.4% against 88.6%). v21 was support-adapted and its policy was fitted on public validation alone.
 - **Weak languages.** bs/hr are practically always withheld, and en/ms/id coverage is lower than for other languages.
 - **Data provenance.** The training corpus includes OpenLID `mt560` rows (MT560/JW300). The owner accepted that licensing risk for this release.
+
+## Exp F: isolated-word training rows (research E1.0)
+
+**Question.** LiteLID (EMNLP 2026 Findings) reports that training on words split out of sentences improves short inputs without hurting long ones. Does that hold for our encoder, and how much does it move FLORES and the public test?
+
+**Data.** A fresh build of the multidomain corpus, `prepare_multidomain_data.py --cap 150000 --workers 4` into `data/prepared_v3`: 14,922,863 train rows, 99,205 validation, 20,000 `nn` negatives. That is three rows more than the Exp D build; the same filters and sources.
+
+**Model.** Exp D's configuration, unchanged: single MLP, 131,072 buckets × 64, hidden 128, n-grams 1–5 plus words, `ticket_v2`, dropout 0.05, Adam lr 0.003, batch 512.
+
+- **A (control):** Exp D configuration, no augmentation.
+- **B (E1.0):** the same, plus `--word-row-share 1.0`. That appends one randomly chosen word (at least 3 characters) for each training row that has one: **+14,302,857 rows**. A word must survive `ticket_v2`, so mojibake such as `ÀüÀï`, which ftfy turns into symbols, never becomes a row.
+- Validation is never augmented. The feature-cache key includes the augmentation, so a cached build is not reused across the two runs.
+
+**Training.** Six epochs maximum, patience 2, epoch chosen on FLORES dev macro F1, `--threads 4 --stream-workers 4` on a 12-core M2 Pro. Each epoch took about 17 minutes in both runs: word rows are single words, so encoding them is cheap.
+
+| Epoch | A dev macro F1 | B dev macro F1 |
+|---:|---:|---:|
+| 1 | 96.81 | 97.25 |
+| 2 | 96.83 | 97.24 |
+| 3 | **96.87 (selected)** | 97.29 |
+| 4 | 96.68 | 97.43 |
+| 5 | 96.53 (early stop) | **97.48 (selected)** |
+| 6 | – | 97.36 |
+
+**FLORES-200 devtest.** Raw accuracy / macro F1 in percent. Each checkpoint was evaluated once after selection.
+
+| Slice | v22 | A (control) | B (word rows) |
+|---|---|---|---|
+| full | 99.27 / 99.26 | 99.34 / 99.34 | 99.34 / 99.33 |
+| ≤20 | 91.24 / 91.21 | 91.01 / 91.02 | **93.30 / 93.31** |
+| 21–50 | 98.32 / 98.30 | 98.43 / 98.43 | **98.57 / 98.56** |
+| 51–100 | 99.14 / 99.14 | 99.20 / 99.20 | 99.22 / 99.23 |
+| >100 | 99.37 / 99.36 | 99.45 / 99.44 | 99.44 / 99.43 |
+| extra variants | 100.00 | 100.00 | 100.00 |
+
+**Paired difference** (bootstrap over sentences, McNemar). Cells are percentage points.
+
+| Slice | B − A | B − v22 |
+|---|---|---|
+| full | −0.01 (−0.05..+0.03), p=0.72 | **+0.07 (+0.02..+0.11), p=0.002** |
+| ≤20 | **+2.28 (+2.14..+2.44), p=3e-206** | **+2.06 (+1.92..+2.21), p=3e-169** |
+| 21–50 | +0.14 (+0.07..+0.20), p=2e-05 | +0.25 (+0.18..+0.31), p=7e-13 |
+| 51–100 | +0.02 (−0.02..+0.06), p=0.28 | +0.08 (+0.03..+0.12), p=0.001 |
+| >100 | −0.01 (−0.05..+0.03), p=0.69 | +0.07 (+0.03..+0.11), p=0.004 |
+
+**Public test.** Neither training checkpoint carries an acceptance policy, so every text is answered. Values are raw accuracy at 100% coverage, not accepted precision.
+
+| Model | Raw accuracy | Errors / 189,599 |
+|---|---:|---:|
+| A | 98.04 | 3,709 |
+| B | **98.24** | **3,332** |
+| v22 (fitted policy) | 98.00 raw | 409 accepted errors at 93.10% coverage |
+
+B answers 377 more texts correctly than A on the same data.
+
+**Reading.**
+
+- Isolated-word rows reproduce the LiteLID result: **+2.28 pp at ≤20 characters** against the identical control, with no measurable change at 51–100 or above 100 characters. The 21–50 slice gains +0.14 pp.
+- Against the shipped v22, B is better on every slice, significantly, including full sentences (+0.07 pp).
+- The cost is +14.3 M rows of single words. Encoding them is cheap; an epoch stayed at about 17 minutes. Peak RSS was 3.8 GB, below Exp D's 5.2 GB.
+- A is already slightly better than v22 on full sentences (99.34 against 99.27) with the same configuration. The corpus is a rebuild, not the byte-identical file v22 was trained on, so this is retraining variance, not a code change.
+
+**Caveats.**
+
+- One seed per arm. The ≤20 gain is far outside seed noise (p=3e-206, +2.28 pp); the full-sentence difference between A and B is not distinguishable from zero.
+- Dev selected the epoch for both arms, so dev is not an out-of-sample measurement. Devtest and the public test were each evaluated once per checkpoint.
+- The word rows are derived from the same corpus: this changes the training distribution, it does not add new text or labels.
+- Neither A nor B has an acceptance policy, so the public-test comparison is raw accuracy. A product checkpoint still needs `tools/fit_acceptance.py` (Exp E) and int8 compression (Exp B).
+- `--word-row-share 1.0` is the only value tested. A smaller share may keep most of the gain at lower cost; that is untested.
+
+### Exp F, calibrated candidate
+
+The B checkpoint was compressed to int8 and fitted with `tools/fit_acceptance.py` using the v22 release recipe (`--negative-scale 0`, FLORES dev, in-corpus validation, public validation, half of the `nn` negatives, reporting overlap dropped: 2,429 rows).
+
+- Temperature **0.9436**.
+- Cross-fitting selected **global + margin**, not v22's language + length: held-out objective 503,623 against 503,254 for global alone and 501,963 for language + length. The margin component adds a little here, unlike Exp E.
+- In-sample fitting metrics: coverage 92.01%, accepted precision 99.885%, 595 accepted errors out of 564,680 labelled texts.
+- The written checkpoint was checked on 3,000 fitting texts; `predict_details` agreed exactly (no float ties).
+- `tools/export_numpy.py` produced an 8.3 MB `.npz`; on 300 FLORES dev texts the `.pt` and `.npz` gave identical labels and confidences (0 differences).
+
+**FLORES-200 devtest, calibrated.** Coverage / accepted precision in percent:
+
+| Slice | v22 | B calibrated | Δ coverage |
+|---|---|---|---|
+| full | 96.57 / 99.995 | 96.70 / 99.99 | +0.13 |
+| ≤20 | 77.01 / 99.50 | **81.64 / 99.66** | **+4.63** |
+| 21–50 | 94.02 / 99.94 | 93.87 / 99.95 | −0.15 |
+| 51–100 | 96.23 / 99.99 | 96.29 / 99.99 | +0.06 |
+| >100 | 96.81 / 99.996 | 96.93 / 100.00 | +0.12 |
+
+**Public test.** Same 189,599 texts:
+
+| Model | Coverage | Accepted precision | Accepted errors |
+|---|---:|---:|---:|
+| v22 | 93.10 | 99.768 | 409 |
+| B calibrated | 93.06 | **99.776** | **395** |
+
+**Reading.** The short-text gain survives calibration and turns into coverage: at ≤20 characters the calibrated B answers 4.63 pp more texts than v22 *and* accepts fewer errors per answered text. On the public test it accepts 14 fewer errors at essentially the same coverage. This is a strictly better candidate on these two reporting sets.
+
+**Caveats.** One fit, one seed, λ fixed at v22's 25. Nynorsk is not penalised during fitting (negative scale 0), so 10,096 of 13,684 fitting negatives are still answered, as in v22. The policy is fitted on the int8 network, so it matches the exported `.npz`.
+
+**Release.** The calibrated B checkpoint is the v23 release: `model.npz`, 8,703,439 bytes, SHA-256 `72ddac8df3bf4fe7f46b9e96f2ec60f74274525f0d1941ce1d7f26f51273d423`. Runtime, API and feature pipeline are unchanged from v22; only the weights and the acceptance policy differ.
