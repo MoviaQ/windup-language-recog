@@ -113,10 +113,9 @@ Three coherent targets:
   support tickets.
 - **186 languages**: FLORES only, no OpenLID-v3 extras.
 
-Recommendation: build **190** first. It is defensible, every label is trainable,
-and it makes the comparison with GlotLID restricted to those 190 clean. Adding
-the last ten is a product decision that can be made after M1, when we know how
-much data each new label actually gets.
+**Decision (2026-12-05): build 186.** The four OpenLID-v3 extras and the ten
+minority languages are deferred; every label in the 186 set has a FLORES training
+source and the comparison with GlotLID restricted to the same 186 is clean.
 
 ## Risks confirmed by the inventory
 
