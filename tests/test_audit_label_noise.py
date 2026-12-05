@@ -37,6 +37,18 @@ class MappingTests(unittest.TestCase):
         self.languages = load_languages(ROOT / "data/languages.json")
         self.mapping = load_mapping(ROOT / "data/glotlid_labels.json", self.languages)
 
+    def test_mapping_covers_the_188_label_set(self):
+        languages = load_languages(ROOT / "data/languages-188.json")
+        mapping = load_mapping(ROOT / "data/glotlid_labels.json", languages)
+        document = json.loads((ROOT / "data/glotlid_labels.json").read_text(encoding="utf-8"))
+        self.assertEqual(sorted(mapping), sorted(set(languages) - {"acm", "ajp", "apc", "awa", "ak"}))
+        self.assertFalse(set(document["labels"]) - set(languages))
+        self.assertEqual(
+            set(document.get("unreachable_labels", {})),
+            {"acm", "ajp", "apc", "awa", "ak"},
+        )
+        self.assertFalse(set(document["unreachable_labels"]) & set(document["labels"]))
+
     def test_mapping_covers_exactly_the_supported_languages(self):
         self.assertEqual(list(self.mapping), self.languages)
         self.assertEqual(len(self.mapping), 100)

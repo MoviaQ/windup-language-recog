@@ -25,8 +25,8 @@ from evaluate_flores import (
     SPLITS,
     build_items,
     check_coverage,
+    configure,
     file_sha256,
-    load_languages,
     map_external_label,
     split_file,
     text_digest,
@@ -38,6 +38,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--model", type=Path, required=True, help="fastText .bin (lid.176.bin, lid218e.bin)")
     parser.add_argument("--name", help="system name in reports (default: model file stem)")
     parser.add_argument("--flores-dir", type=Path, required=True)
+    parser.add_argument("--languages-file", type=Path,
+                        help="label list (default: data/languages.json, the 100-code model)")
+    parser.add_argument("--flores-map", type=Path,
+                        help="label -> FLORES map (data/flores188_map.json); fills in the other scripts")
     parser.add_argument("--split", choices=SPLITS, default="devtest")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--top-k", type=int, default=10,
@@ -49,7 +53,7 @@ def main(argv: list[str] | None = None) -> int:
 
     import fasttext
 
-    languages = load_languages()
+    languages = configure(args.languages_file, args.flores_map)
     language_set = frozenset(languages)
     missing = check_coverage(args.flores_dir, args.split, languages)
     codes = [code for code in languages if code not in missing]

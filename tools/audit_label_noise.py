@@ -63,21 +63,25 @@ def load_languages(path: Path = LANGUAGES_FILE) -> list[str]:
 
 
 def load_mapping(path: Path, languages: Sequence[str]) -> dict[str, tuple[str, ...]]:
-    """Code -> teacher labels, after checking it covers exactly our languages."""
+    """Code -> teacher labels for the requested languages.
+
+    The file covers the whole project label set, so an audit of the 100-code
+    model may carry the extra 88 labels; only the requested codes are returned.
+    A code without labels fails loudly unless the file lists it under
+    ``unreachable_labels`` (GlotLID v4 has no label for it).
+    """
     document = json.loads(path.read_text(encoding="utf-8"))
     labels = document.get("labels")
     if not isinstance(labels, dict):
         raise ValueError(f"{path} has no 'labels' object")
-    missing = [code for code in languages if code not in labels]
-    extra = [code for code in labels if code not in languages]
+    unreachable = set(document.get("unreachable_labels", {}))
+    missing = [code for code in languages if code not in labels and code not in unreachable]
     if missing:
         raise ValueError(f"{path} has no labels for: {', '.join(missing)}")
-    if extra:
-        raise ValueError(f"{path} has labels for unknown codes: {', '.join(extra)}")
-    empty = [code for code in languages if not labels[code]]
+    empty = [code for code in languages if code in labels and not labels[code]]
     if empty:
         raise ValueError(f"{path} has empty label lists for: {', '.join(empty)}")
-    return {code: tuple(labels[code]) for code in languages}
+    return {code: tuple(labels[code]) for code in languages if code in labels}
 
 
 def invert_mapping(mapping: dict[str, tuple[str, ...]]) -> dict[str, str]:

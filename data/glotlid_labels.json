@@ -1,7 +1,11 @@
 {
-  "about": "Maps the 100 ISO 639-1 codes in data/languages.json to GlotLID v4 labels (ISO 639-3 + script). A code may have several labels: they are marginalised into one probability for the audit. Every label below exists in GlotLID v4. Review this file when the GlotLID version changes; the audit tool validates it against the teacher model's own label list.",
+  "about": "Maps the 188 labels in data/languages-188.json to GlotLID v4 labels (ISO 639-3 + script). A code may have several labels: they are marginalised into one probability for the audit. Labels missing from GlotLID are listed in unreachable_labels and are excluded from restricted comparisons. kg->kng_Latn and yue->yue_Hani are the closest GlotLID units, not exact matches; ak (Akan) is unreachable because GlotLID only has twi_Latn, which our set assigns to tw. Review this file when the GlotLID version changes; the audit tool validates it against the teacher model's own label list.",
   "teacher": "GlotLID v4 (cis-lmu/glotlid)",
   "labels": {
+    "ace": [
+      "ace_Arab",
+      "ace_Latn"
+    ],
     "af": [
       "afr_Latn"
     ],
@@ -12,20 +16,51 @@
       "arb_Arab",
       "arb_Latn"
     ],
+    "ary": [
+      "ary_Arab"
+    ],
+    "arz": [
+      "arz_Arab"
+    ],
     "as": [
       "asm_Beng",
       "asm_Latn"
+    ],
+    "ast": [
+      "ast_Latn"
+    ],
+    "ayr": [
+      "ayr_Latn"
     ],
     "az": [
       "azj_Latn",
       "azj_Cyrl",
       "azb_Arab"
     ],
+    "ba": [
+      "bak_Cyrl"
+    ],
+    "ban": [
+      "ban_Latn"
+    ],
     "be": [
       "bel_Cyrl"
     ],
+    "bem": [
+      "bem_Latn"
+    ],
     "bg": [
       "bul_Cyrl"
+    ],
+    "bho": [
+      "bho_Deva"
+    ],
+    "bjn": [
+      "bjn_Arab",
+      "bjn_Latn"
+    ],
+    "bm": [
+      "bam_Latn"
     ],
     "bn": [
       "ben_Beng",
@@ -37,8 +72,20 @@
     "bs": [
       "bos_Latn"
     ],
+    "bug": [
+      "bug_Latn"
+    ],
     "ca": [
       "cat_Latn"
+    ],
+    "ceb": [
+      "ceb_Latn"
+    ],
+    "cjk": [
+      "cjk_Latn"
+    ],
+    "crh": [
+      "crh_Latn"
     ],
     "cs": [
       "ces_Latn"
@@ -52,11 +99,26 @@
     "de": [
       "deu_Latn"
     ],
+    "dik": [
+      "dik_Latn"
+    ],
+    "dyu": [
+      "dyu_Latn"
+    ],
+    "dz": [
+      "dzo_Tibt"
+    ],
+    "ee": [
+      "ewe_Latn"
+    ],
     "el": [
       "ell_Grek"
     ],
     "en": [
       "eng_Latn"
+    ],
+    "eo": [
+      "epo_Latn"
     ],
     "es": [
       "spa_Latn"
@@ -73,11 +135,29 @@
     "fi": [
       "fin_Latn"
     ],
+    "fj": [
+      "fij_Latn"
+    ],
+    "fo": [
+      "fao_Latn"
+    ],
+    "fon": [
+      "fon_Latn"
+    ],
     "fr": [
       "fra_Latn"
     ],
+    "fur": [
+      "fur_Latn"
+    ],
+    "fuv": [
+      "fuv_Latn"
+    ],
     "ga": [
       "gle_Latn"
+    ],
+    "gd": [
+      "gla_Latn"
     ],
     "gl": [
       "glg_Latn"
@@ -99,6 +179,9 @@
       "hin_Deva",
       "hin_Latn"
     ],
+    "hne": [
+      "hne_Deva"
+    ],
     "hr": [
       "hrv_Latn"
     ],
@@ -119,6 +202,9 @@
     "ig": [
       "ibo_Latn"
     ],
+    "ilo": [
+      "ilo_Latn"
+    ],
     "is": [
       "isl_Latn"
     ],
@@ -135,18 +221,50 @@
     "ka": [
       "kat_Geor"
     ],
+    "kab": [
+      "kab_Latn"
+    ],
+    "kac": [
+      "kac_Latn"
+    ],
+    "kam": [
+      "kam_Latn"
+    ],
+    "kbp": [
+      "kbp_Latn"
+    ],
+    "kea": [
+      "kea_Latn"
+    ],
+    "kg": [
+      "kng_Latn"
+    ],
+    "ki": [
+      "kik_Latn"
+    ],
     "kk": [
       "kaz_Cyrl"
     ],
     "km": [
       "khm_Khmr"
     ],
+    "kmb": [
+      "kmb_Latn"
+    ],
     "kn": [
       "kan_Knda",
       "kan_Latn"
     ],
+    "knc": [
+      "knc_Arab",
+      "knc_Latn"
+    ],
     "ko": [
       "kor_Hang"
+    ],
+    "ks": [
+      "kas_Arab",
+      "kas_Deva"
     ],
     "ku": [
       "ckb_Arab",
@@ -159,17 +277,57 @@
     "lb": [
       "ltz_Latn"
     ],
+    "lg": [
+      "lug_Latn"
+    ],
+    "li": [
+      "lim_Latn"
+    ],
+    "lij": [
+      "lij_Latn"
+    ],
+    "lmo": [
+      "lmo_Latn"
+    ],
+    "ln": [
+      "lin_Latn"
+    ],
     "lo": [
       "lao_Laoo"
     ],
     "lt": [
       "lit_Latn"
     ],
+    "ltg": [
+      "ltg_Latn"
+    ],
+    "lua": [
+      "lua_Latn"
+    ],
+    "luo": [
+      "luo_Latn"
+    ],
+    "lus": [
+      "lus_Latn"
+    ],
     "lv": [
       "lvs_Latn"
     ],
+    "mag": [
+      "mag_Deva"
+    ],
+    "mai": [
+      "mai_Deva"
+    ],
     "mg": [
       "plt_Latn"
+    ],
+    "mi": [
+      "mri_Latn"
+    ],
+    "min": [
+      "min_Arab",
+      "min_Latn"
     ],
     "mk": [
       "mkd_Cyrl"
@@ -180,6 +338,12 @@
     ],
     "mn": [
       "khk_Cyrl"
+    ],
+    "mni": [
+      "mni_Beng"
+    ],
+    "mos": [
+      "mos_Latn"
     ],
     "mr": [
       "mar_Deva",
@@ -205,6 +369,18 @@
     "nl": [
       "nld_Latn"
     ],
+    "nso": [
+      "nso_Latn"
+    ],
+    "nus": [
+      "nus_Latn"
+    ],
+    "ny": [
+      "nya_Latn"
+    ],
+    "oc": [
+      "oci_Latn"
+    ],
     "om": [
       "gaz_Latn",
       "hae_Latn"
@@ -216,6 +392,12 @@
     "pa": [
       "pan_Guru",
       "pan_Latn"
+    ],
+    "pag": [
+      "pag_Latn"
+    ],
+    "pap": [
+      "pap_Latn"
     ],
     "pl": [
       "pol_Latn"
@@ -229,6 +411,9 @@
     "qu": [
       "que_Latn"
     ],
+    "rn": [
+      "run_Latn"
+    ],
     "ro": [
       "ron_Latn",
       "ron_Cyrl"
@@ -239,11 +424,29 @@
     "rw": [
       "kin_Latn"
     ],
+    "sa": [
+      "san_Deva"
+    ],
+    "sat": [
+      "sat_Olck"
+    ],
+    "sc": [
+      "srd_Latn"
+    ],
+    "scn": [
+      "scn_Latn"
+    ],
     "sd": [
       "snd_Arab",
       "snd_Deva",
       "snd_Latn",
       "snd_Sind"
+    ],
+    "sg": [
+      "sag_Latn"
+    ],
+    "shn": [
+      "shn_Mymr"
     ],
     "si": [
       "sin_Sinh"
@@ -253,6 +456,9 @@
     ],
     "sl": [
       "slv_Latn"
+    ],
+    "sm": [
+      "smo_Latn"
     ],
     "sn": [
       "sna_Latn"
@@ -271,6 +477,12 @@
       "srp_Cyrl",
       "srp_Latn"
     ],
+    "ss": [
+      "ssw_Latn"
+    ],
+    "st": [
+      "sot_Latn"
+    ],
     "su": [
       "sun_Latn",
       "sun_Sund"
@@ -282,9 +494,16 @@
       "swh_Latn",
       "swc_Latn"
     ],
+    "szl": [
+      "szl_Latn"
+    ],
     "ta": [
       "tam_Taml",
       "tam_Latn"
+    ],
+    "taq": [
+      "taq_Latn",
+      "taq_Tfng"
     ],
     "te": [
       "tel_Telu",
@@ -295,6 +514,9 @@
     ],
     "th": [
       "tha_Thai"
+    ],
+    "ti": [
+      "tir_Ethi"
     ],
     "tk": [
       "tuk_Latn",
@@ -307,12 +529,24 @@
     "tn": [
       "tsn_Latn"
     ],
+    "tpi": [
+      "tpi_Latn"
+    ],
     "tr": [
       "tur_Latn"
+    ],
+    "ts": [
+      "tso_Latn"
     ],
     "tt": [
       "tat_Cyrl",
       "tat_Latn"
+    ],
+    "tum": [
+      "tum_Latn"
+    ],
+    "tw": [
+      "twi_Latn"
     ],
     "ug": [
       "uig_Arab",
@@ -321,6 +555,9 @@
     ],
     "uk": [
       "ukr_Cyrl"
+    ],
+    "umb": [
+      "umb_Latn"
     ],
     "ur": [
       "urd_Arab",
@@ -331,8 +568,20 @@
       "uzb_Cyrl",
       "uzb_Arab"
     ],
+    "vec": [
+      "vec_Latn"
+    ],
     "vi": [
       "vie_Latn"
+    ],
+    "war": [
+      "war_Latn"
+    ],
+    "wo": [
+      "wol_Latn"
+    ],
+    "xh": [
+      "xho_Latn"
     ],
     "yi": [
       "ydd_Hebr"
@@ -340,9 +589,22 @@
     "yo": [
       "yor_Latn"
     ],
+    "yue": [
+      "yue_Hani"
+    ],
     "zh": [
       "cmn_Hani",
       "zho_Bopo"
+    ],
+    "zu": [
+      "zul_Latn"
     ]
+  },
+  "unreachable_labels": {
+    "acm": "acm_Arab",
+    "ajp": "ajp_Arab",
+    "ak": "aka_Latn",
+    "apc": "apc_Arab",
+    "awa": "awa_Deva"
   }
 }
