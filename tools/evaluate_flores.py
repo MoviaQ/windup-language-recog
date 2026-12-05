@@ -518,6 +518,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", type=Path, help="default: reports/flores_<split>.json")
     parser.add_argument("--allow-missing", action="store_true",
                         help="evaluate languages that have a FLORES file and list the rest")
+    parser.add_argument("--allow-extra-model-labels", action="store_true",
+                        help="a larger model is fine; its labels outside the evaluated set count as errors")
     parser.add_argument("--extra-variants", action="store_true",
                         help="also report the non-primary FLORES files of the label set")
     parser.add_argument("--limit-per-language", type=int, help="first N sentences per file (smoke runs)")
@@ -532,7 +534,9 @@ def main(argv: list[str] | None = None) -> int:
 
     languages = configure(args.languages_file, args.flores_map)
     model_languages = checkpoint_languages(args.model)
-    if model_languages != languages:
+    if model_languages != languages and not (
+        args.allow_extra_model_labels and set(languages) <= set(model_languages)
+    ):
         print(f"Error: checkpoint languages differ from {LANGUAGES_FILE}: "
               f"{sorted(set(model_languages) ^ set(languages))}", file=sys.stderr)
         return 2
