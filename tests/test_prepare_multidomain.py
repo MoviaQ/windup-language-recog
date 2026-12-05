@@ -364,3 +364,44 @@ class RangeFileRetryTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class _NoMatch:
+    """Stands in for the FLORES / held-out shingle indexes."""
+
+    def check(self, key: str) -> str:
+        return "none"
+
+
+class SmallPoolSelectionTest(unittest.TestCase):
+    """A pool smaller than the target must still yield training rows."""
+
+    def setUp(self):
+        self.saved = dict(prep.CONTEXT)
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        (self.root / "cand").mkdir()
+        (self.root / "sel").mkdir()
+        self.rows = [
+            f"short\ttatoeba:xyz\tnieduża próbka zdania numer {i}" for i in range(9)
+        ]
+        (self.root / "cand" / "zz.tsv").write_text("\n".join(self.rows) + "\n", encoding="utf-8")
+        prep.CONTEXT.update(
+            cap=100, valid=50, negatives_cap=0, crop_share=0.15, seed=42,
+            mix={"web": 0.5, "wiki": 0.3, "short": 0.12, "other": 0.08},
+            min_chars=2, max_chars=2000, min_words=1, scripts={},
+            conflicts=np.array([], dtype=np.int64), work=self.root,
+            flores=_NoMatch(), heldout=_NoMatch(),
+        )
+
+    def tearDown(self):
+        prep.CONTEXT.clear()
+        prep.CONTEXT.update(self.saved)
+        self.tmp.cleanup()
+
+    def test_validation_does_not_consume_the_pool(self):
+        prep.select_language("zz")
+        selected = prep.read_selection(self.root / "sel" / "zz.tsv")
+        self.assertGreater(len(selected["train"]), 0)
+        self.assertGreaterEqual(len(selected["valid"]), 1)
+        self.assertEqual(len(selected["train"]) + len(selected["valid"]), 9)
