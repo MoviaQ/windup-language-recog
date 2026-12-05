@@ -308,6 +308,9 @@
   "ajp": {
     "name": "South Levantine Arabic"
   },
+  "ak": {
+    "name": "Akan"
+  },
   "apc": {
     "name": "Levantine Arabic"
   },
@@ -409,6 +412,9 @@
   },
   "kea": {
     "name": "Kabuverdianu"
+  },
+  "kg": {
+    "name": "Kongo"
   },
   "ki": {
     "name": "Kikuyu"

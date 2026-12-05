@@ -20,21 +20,21 @@ and a summary. **No training data is downloaded.**
 | 196 | distinct languages in FLORES-200 (204 files, some languages have two scripts) |
 | 100 | covered by the current model |
 | 92 | remaining candidates after removing variants of existing labels |
-| **86** | candidates with at least one training source outside FLORES |
-| 6 | candidates with **no** training source at all |
-| **190** | clean total: 100 current + 86 trainable candidates + 4 OpenLID-v3 extras |
+| **88** | candidates with at least one training source outside FLORES |
+| 4 | candidates with **no** training source at all |
+| **192** | clean total: 100 current + 88 trainable candidates + 4 OpenLID-v3 extras |
 
 So "200 languages from FLORES-200" is not reachable as stated. FLORES-200
-contributes 186 trainable languages under our one-label-per-language rule; four
-more exist in OpenLID-v3 outside FLORES. The last ten would have to come from
+contributes 188 trainable languages under our one-label-per-language rule; four
+more exist in OpenLID-v3 outside FLORES. The last eight would have to come from
 other sources, and they are mostly European minority languages.
 
-## The six FLORES languages with no training data
+## The four FLORES languages with no training data
 
-`acq` (Ta'izzi-Adeni Arabic), `aeb` (Tunisian Arabic), `aka` (Akan), `ars` (Najdi
-Arabic), `kon` (Kongo), `tzm` (Central Atlas Tamazight).
+`acq` (Ta'izzi-Adeni Arabic), `aeb` (Tunisian Arabic), `ars` (Najdi Arabic) and
+`tzm` (Central Atlas Tamazight).
 
-FLORES is filtered out of training, so these six cannot be trained from the
+FLORES is filtered out of training, so these four cannot be trained from the
 current sources. They need CommonVoice, GlotLID-C or another corpus before they
 can become labels; until then they should be dropped rather than shipped as
 labels that never learn anything.
@@ -73,12 +73,12 @@ Ranked by number of independent sources, then bytes. Full table in
 | `ltg` | Latgalian | 4 | 0.02 GB |
 | `ban` | Balinese | 4 | 0.01 GB |
 
-Thirty candidates have three or more sources, forty have two, sixteen have one
-(mostly OpenLID only), and the six above have none.
+Fifty-seven candidates have three or more sources, seventeen have two, fourteen
+have one (mostly OpenLID only), and the four above have none.
 
-## Reaching 200: the last ten
+## Reaching 200: the last eight
 
-Ten more languages outside FLORES are available with Wikipedia and usually
+Eight more languages outside FLORES are available with Wikipedia and usually
 Tatoeba; a few also have MADLAD:
 
 | Code | Language | Wikipedia | Tatoeba | MADLAD |
@@ -106,21 +106,21 @@ Tatoeba; a few also have MADLAD:
 
 Three coherent targets:
 
-- **190 languages**: all FLORES-trainable languages plus the four OpenLID-v3
+- **192 languages**: all FLORES-trainable languages plus the four OpenLID-v3
   extras. Every label has at least one training source.
-- **200 languages**: 190 plus ten of the table above. This adds mostly European
+- **200 languages**: 192 plus eight of the table above. This adds mostly European
   minority languages, which broadens coverage but is unlikely to matter for
   support tickets.
-- **186 languages**: FLORES only, no OpenLID-v3 extras.
+- **188 languages**: FLORES only, no OpenLID-v3 extras.
 
-**Decision (2026-12-05): build 186.** The four OpenLID-v3 extras and the ten
-minority languages are deferred; every label in the 186 set has a FLORES training
-source and the comparison with GlotLID restricted to the same 186 is clean.
+**Decision (2026-12-05): build 188.** The four OpenLID-v3 extras and the ten
+minority languages are deferred; every label in the 188 set has a FLORES training
+source and the comparison with GlotLID restricted to the same 188 is clean.
 
 ## Risks confirmed by the inventory
 
-- **Six FLORES languages cannot be trained.** Drop or source them explicitly.
-- **Sixteen candidates have one source**, mostly OpenLID-v3. They will behave like
+- **Four FLORES languages cannot be trained.** Drop or source them explicitly.
+- **Fourteen candidates have one source**, mostly OpenLID-v3. They will behave like
   single-domain labels; expect cross-domain failures.
 - **Tail size.** Some OpenLID-v3 files are under 1 MB (`frp` 0.5 MB, `zgh` 0.7 MB).
   At 20k rows per language, these labels are capped by the source, not by us.

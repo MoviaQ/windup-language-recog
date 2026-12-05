@@ -56,7 +56,7 @@ def build_label_set(
 ) -> tuple[dict[str, dict], dict]:
     """Return (languages, flores_map) for the existing labels plus new rows."""
     label_to_flores = {code: flores_for_code[code] for code in existing}
-    sources: dict[str, list[str]] = {}
+    sources: dict[str, dict] = {}
     languages = dict(existing)
 
     used = set(existing)
@@ -72,7 +72,16 @@ def build_label_set(
     for label, row in sorted(additions):
         languages[label] = {"name": language_name(row["code"])}
         label_to_flores[label] = row["primary_flores"]
-        sources[label] = [s for s in row.get("sources", "").split("|") if s]
+        entry: dict = {}
+        if row.get("madlad_code"):
+            entry["madlad"] = row["madlad_code"]
+        if row.get("wiki_code"):
+            entry["wikipedia"] = row["wiki_code"]
+        if int(row.get("tatoeba_bytes") or 0):
+            entry["tatoeba"] = row["code"]
+        if row.get("openlid_files"):
+            entry["openlid"] = row["openlid_files"].split("|")
+        sources[label] = entry
 
     duplicate_files = len(label_to_flores) != len(set(label_to_flores.values()))
     if duplicate_files:
@@ -85,7 +94,9 @@ def build_label_set(
         "about": (
             "Label to FLORES-200 file map for the 186-language model. One label "
             "per language; a language with several FLORES files keeps the primary "
-            "script. Existing labels match tools/evaluate_flores.py FLORES_FOR_CODE."
+            "script. Existing labels match tools/evaluate_flores.py FLORES_FOR_CODE. "
+            "sources maps each new label to the per-source code each site uses "
+            "(MADLAD and Wikipedia prefer ISO 639-1, Tatoeba and OpenLID use 639-3)."
         ),
         "labels": label_to_flores,
         "flores": {flores: label for label, flores in label_to_flores.items()},
@@ -98,8 +109,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--existing", type=Path, default=ROOT / "data/languages.json")
     parser.add_argument("--inventory", type=Path, default=ROOT / "reports/m0/language_inventory.csv")
-    parser.add_argument("--out-languages", type=Path, default=ROOT / "data/languages-186.json")
-    parser.add_argument("--out-map", type=Path, default=ROOT / "data/flores186_map.json")
+    parser.add_argument("--out-languages", type=Path, default=ROOT / "data/languages-188.json")
+    parser.add_argument("--out-map", type=Path, default=ROOT / "data/flores188_map.json")
     parser.add_argument("--min-sources", type=int, default=1)
     args = parser.parse_args(argv)
 
@@ -114,8 +125,8 @@ def main(argv: list[str] | None = None) -> int:
         parser.error(f"{args.inventory} has no rows with at least {args.min_sources} sources")
 
     languages, document = build_label_set(existing, inventory, FLORES_FOR_CODE)
-    if len(languages) != 186:
-        parser.error(f"expected 186 labels, got {len(languages)} (inventory changed?)")
+    if len(languages) != 188:
+        parser.error(f"expected 188 labels, got {len(languages)} (inventory changed?)")
 
     args.out_languages.write_text(
         json.dumps(languages, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"

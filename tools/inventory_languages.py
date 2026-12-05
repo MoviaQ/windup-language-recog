@@ -27,6 +27,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from evaluate_flores import FLORES_FOR_CODE
 
+import pycountry
+
 ROOT = Path(__file__).resolve().parents[1]
 HF = "https://huggingface.co/api/datasets"
 
@@ -96,30 +98,48 @@ def openlid_inventory() -> dict[str, dict]:
     return inventory
 
 
+def source_codes(code: str) -> list[str]:
+    """MADLAD and Wikipedia use ISO 639-1 where it exists, then ISO 639-3."""
+    language = pycountry.languages.get(alpha_3=code)
+    alpha_2 = getattr(language, "alpha_2", None) if language else None
+    return [alpha_2, code] if alpha_2 else [code]
+
+
 def madlad_inventory(codes: list[str], workers: int = 8) -> dict[str, dict]:
-    """Language code -> files and bytes in allenai/MADLAD-400 clean shards."""
+    """Language code -> the working MADLAD code, files and bytes."""
 
     def probe(code: str) -> tuple[str, dict]:
-        url = f"{HF}/allenai/MADLAD-400/tree/main/data/{code}"
-        try:
-            with urllib.request.urlopen(url, timeout=60) as response:
-                entries = json.loads(response.read())
-        except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, OSError):
-            return code, {"files": [], "bytes": 0}
-        files = [e["path"] for e in entries if e.get("type") == "file" and "clean" in e["path"]]
-        return code, {"files": files, "bytes": sum(int(e.get("size") or 0) for e in entries if e.get("type") == "file")}
+        for candidate in source_codes(code):
+            url = f"{HF}/allenai/MADLAD-400/tree/main/data/{candidate}"
+            try:
+                with urllib.request.urlopen(url, timeout=60) as response:
+                    entries = json.loads(response.read())
+            except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, OSError):
+                continue
+            files = [e["path"] for e in entries if e.get("type") == "file" and "clean" in e["path"]]
+            if files:
+                return code, {
+                    "code": candidate,
+                    "files": files,
+                    "bytes": sum(int(e.get("size") or 0) for e in entries if e.get("type") == "file"),
+                }
+        return code, {"code": None, "files": [], "bytes": 0}
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
         return dict(pool.map(probe, codes))
 
 
-def wikipedia_inventory() -> set[str]:
-    """Codes that have a wikimedia/wikipedia 20231101.<code> config."""
+def wikipedia_inventory(codes: list[str]) -> dict[str, str | None]:
+    """Language code -> the Wikipedia config code that exists, or None."""
     entries = request_json(f"{HF}/wikimedia/wikipedia/tree/main")
-    return {
+    available = {
         entry["path"].split(".", 1)[1]
         for entry in entries
         if entry.get("type") == "directory" and entry["path"].startswith("20231101.")
+    }
+    return {
+        code: next((candidate for candidate in source_codes(code) if candidate in available), None)
+        for code in codes
     }
 
 
@@ -137,7 +157,7 @@ def build_rows(
     skip: set[str],
     openlid: dict[str, dict],
     madlad: dict[str, dict],
-    wikipedia: set[str],
+    wikipedia: dict[str, str | None],
     tatoeba: dict[str, int | None],
 ) -> list[dict]:
     rows = []
@@ -147,12 +167,13 @@ def build_rows(
         openlid_item = openlid.get(code, {"files": [], "bytes": 0})
         madlad_item = madlad.get(code, {"files": [], "bytes": 0})
         tatoeba_bytes = tatoeba.get(code)
+        wiki_code = wikipedia.get(code)
         sources = [
             name
             for name, present in (
                 ("openlid", bool(openlid_item["files"])),
                 ("madlad", bool(madlad_item["files"])),
-                ("wikipedia", code in wikipedia),
+                ("wikipedia", bool(wiki_code)),
                 ("tatoeba", bool(tatoeba_bytes)),
             )
             if present
@@ -164,9 +185,10 @@ def build_rows(
                 "primary_flores": choose_primary(files),
                 "openlid_files": "|".join(openlid_item["files"]),
                 "openlid_bytes": openlid_item["bytes"],
+                "madlad_code": madlad_item.get("code") or "",
                 "madlad_files": len(madlad_item["files"]),
                 "madlad_bytes": madlad_item["bytes"],
-                "wikipedia": code in wikipedia,
+                "wiki_code": wiki_code or "",
                 "tatoeba_bytes": tatoeba_bytes or 0,
                 "non_flores_sources": len(sources),
                 "sources": "|".join(sources),
@@ -201,7 +223,7 @@ def main(argv: list[str] | None = None) -> int:
     print("MADLAD-400 ...", flush=True)
     madlad = madlad_inventory(candidates, args.workers)
     print("Wikipedia ...", flush=True)
-    wikipedia = wikipedia_inventory()
+    wikipedia = wikipedia_inventory(candidates)
     print("Tatoeba ...", flush=True)
     tatoeba = tatoeba_sizes(candidates, args.workers)
 
