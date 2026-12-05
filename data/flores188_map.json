@@ -1,5 +1,5 @@
 {
-  "about": "Label to FLORES-200 file map for the 186-language model. One label per language; a language with several FLORES files keeps the primary script. Existing labels match tools/evaluate_flores.py FLORES_FOR_CODE. sources maps each new label to the per-source code each site uses (MADLAD and Wikipedia prefer ISO 639-1, Tatoeba and OpenLID use 639-3).",
+  "about": "Label to FLORES-200 file map for the 188-language model. One label per language; a language with several FLORES files keeps the primary script. Existing labels match tools/evaluate_flores.py FLORES_FOR_CODE. sources maps each new label to the per-source code each site uses (MADLAD and Wikipedia prefer ISO 639-1, Tatoeba and OpenLID use 639-3).",
   "labels": {
     "af": "afr_Latn",
     "am": "amh_Ethi",
@@ -1024,6 +1024,7 @@
     },
     "bho": {
       "madlad": "bho",
+      "wikipedia": "bh",
       "tatoeba": "bho",
       "openlid": [
         "data/bho_Deva.parquet"
@@ -1536,6 +1537,7 @@
       ]
     },
     "yue": {
+      "wikipedia": "zh-yue",
       "tatoeba": "yue",
       "openlid": [
         "data/yue_Hant.parquet"

@@ -1,11 +1,11 @@
-"""Build the 186-label set and its FLORES-200 map (milestone M1, step 1-2).
+"""Build the 188-label set and its FLORES-200 map (milestone M1, step 1-2).
 
 Reads the M0 inventory, keeps languages with at least one training source, and
 writes:
 
-* ``data/languages-186.json`` — code -> name, the 100 existing labels first and
-  the 86 new ones after them;
-* ``data/flores186_map.json`` — label -> FLORES-200 file, the inverse map, and
+* ``data/languages-188.json`` — code -> name, the 100 existing labels first and
+  the 88 new ones after them;
+* ``data/flores188_map.json`` — label -> FLORES-200 file, the inverse map, and
   the sources recorded for each new label.
 
 Codes are ISO 639-1 where one exists and does not collide with an existing label,
@@ -31,6 +31,10 @@ ROOT = Path(__file__).resolve().parents[1]
 
 # pycountry has no name for a few ISO 639-3 codes used by FLORES.
 NAME_OVERRIDES = {"ajp": "South Levantine Arabic"}
+
+# Wikipedia editions that are not named after the ISO 639-3 code. ``bh`` is the
+# Bihari edition, in practice written in Bhojpuri; ``zh-yue`` is Cantonese.
+WIKI_ALIASES = {"bho": "bh", "yue": "zh-yue"}
 
 
 def choose_label(code: str, existing: set[str]) -> str:
@@ -77,8 +81,9 @@ def build_label_set(
         entry: dict = {}
         if row.get("madlad_code"):
             entry["madlad"] = row["madlad_code"]
-        if row.get("wiki_code"):
-            entry["wikipedia"] = row["wiki_code"]
+        wiki_code = row.get("wiki_code") or WIKI_ALIASES.get(row["code"])
+        if wiki_code:
+            entry["wikipedia"] = wiki_code
         if int(row.get("tatoeba_bytes") or 0):
             entry["tatoeba"] = row["code"]
         if row.get("openlid_files"):
@@ -94,7 +99,7 @@ def build_label_set(
 
     document = {
         "about": (
-            "Label to FLORES-200 file map for the 186-language model. One label "
+            "Label to FLORES-200 file map for the 188-language model. One label "
             "per language; a language with several FLORES files keeps the primary "
             "script. Existing labels match tools/evaluate_flores.py FLORES_FOR_CODE. "
             "sources maps each new label to the per-source code each site uses "

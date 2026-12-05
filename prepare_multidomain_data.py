@@ -768,12 +768,6 @@ def hf_url(source: str, path: str) -> str:
     return f"https://huggingface.co/datasets/{repo}/resolve/{revision}/{path}"
 
 
-def hf_paths_info(source: str, paths: list[str]) -> dict[str, dict]:
-    repo, revision = HF_REVISIONS[source]
-    info = http_json(f"https://huggingface.co/api/datasets/{repo}/paths-info/{revision}", {"paths": paths})
-    return {entry["path"]: entry for entry in info}
-
-
 def hf_tree(source: str, path: str) -> list[dict]:
     repo, revision = HF_REVISIONS[source]
     try:
@@ -782,6 +776,31 @@ def hf_tree(source: str, path: str) -> list[dict]:
         if "HTTP 404" in str(error):
             return []
         raise
+
+
+_OPENLID_CATALOG: dict[str, dict] | None = None
+
+
+def openlid_catalog() -> dict[str, dict]:
+    """Every OpenLID-v3 data file, from one tree listing.
+
+    The per-path ``paths-info`` endpoint intermittently answers with an empty
+    list under load, which used to be indistinguishable from a missing file: the
+    188 build recorded nine languages as having no OpenLID source while their
+    files were present. The tree listing carries the same size and LFS hash, is
+    fetched once per worker, and an empty listing raises instead of silently
+    dropping every language.
+    """
+    global _OPENLID_CATALOG
+    if _OPENLID_CATALOG is None:
+        entries = hf_tree("openlid", "data")
+        files = {entry["path"]: entry for entry in entries if entry.get("type") == "file"}
+        if not files:
+            raise RuntimeError(
+                "OpenLID-v3 data listing is empty; refusing to treat every language as missing"
+            )
+        _OPENLID_CATALOG = files
+    return _OPENLID_CATALOG
 
 
 # --------------------------------------------------------------------------
@@ -952,11 +971,7 @@ def openlid_rows(name: str, quota: dict[str, int], raw_dir: Path, lock: Lock, se
     import pyarrow.parquet as pq
 
     path = f"data/{name}.parquet"
-    info = hf_paths_info("openlid", [path]).get(path)
-    if not info:
-        # An empty paths-info answer also happens when the host throttles; the
-        # tree listing is authoritative and cheap, so use it before giving up.
-        info = next((entry for entry in hf_tree("openlid", "data") if entry.get("path") == path), None)
+    info = openlid_catalog().get(path)
     if not info:
         stats[f"source_missing:openlid:{name}"] += 1
         return {}
@@ -1715,6 +1730,7 @@ def main(argv: list[str] | None = None) -> None:
     if flores.check(text_key(control)) != "exact":
         raise RuntimeError("FLORES positive control failed: a dev line is not detected")
     print(f"[index] FLORES lines {flores.size}, word shingles {flores.word.size}, char shingles {flores.char.size}", flush=True)
+    print(f"[index] OpenLID files {len(openlid_catalog())}", flush=True)
     public_wiki, public_short, heldout_texts = {}, {}, project_heldout_texts()
     heldout_sets = ["data/synthetic.csv", "tests/fixtures/authored_tickets.jsonl"]
     if not args.skip_public:
