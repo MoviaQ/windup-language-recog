@@ -7,6 +7,7 @@ import unittest
 from contextlib import redirect_stderr
 from pathlib import Path
 
+import tools.evaluate_flores as evaluate_flores
 from tools.evaluate_flores import (
     EXPECTED_LINES,
     EXTRA_VARIANTS,
@@ -26,6 +27,7 @@ from tools.evaluate_flores import (
     truncate_prefix,
 )
 
+ROOT = Path(__file__).resolve().parents[1]
 LANGUAGES = frozenset(load_languages())
 
 
@@ -190,6 +192,29 @@ class SyntheticFloresTests(unittest.TestCase):
         write(drop="eng_Latn:0:p20")
         with self.assertRaises(ValueError):
             load_external(path, "dev", items, sorted(LANGUAGES))
+
+
+class LabelSetConfigurationTests(unittest.TestCase):
+    def test_flores_map_adds_labels_and_their_other_scripts(self):
+        saved = (dict(FLORES_FOR_CODE), dict(EXTRA_VARIANTS), dict(NLLB_LABELS), evaluate_flores.LANGUAGES_FILE)
+        try:
+            languages = evaluate_flores.configure(
+                ROOT / "data" / "languages-188.json", ROOT / "data" / "flores188_map.json"
+            )
+            self.assertEqual(len(languages), 188)
+            self.assertEqual(len(FLORES_FOR_CODE), 188)
+            self.assertEqual(FLORES_FOR_CODE["ks"], "kas_Arab")
+            self.assertEqual(EXTRA_VARIANTS["kas_Deva"], "ks")
+            self.assertEqual(EXTRA_VARIANTS["taq_Tfng"], "taq")
+            self.assertEqual(NLLB_LABELS["ace_Arab"], "ace")
+            self.assertEqual(map_external_label("twi_Latn", frozenset(languages)), "tw")
+            self.assertEqual(map_external_label("ajp_Arab", frozenset(languages)), "ar")
+            self.assertIsNone(map_external_label("nno_Latn", frozenset(languages)))
+        finally:
+            FLORES_FOR_CODE.clear(); FLORES_FOR_CODE.update(saved[0])
+            EXTRA_VARIANTS.clear(); EXTRA_VARIANTS.update(saved[1])
+            NLLB_LABELS.clear(); NLLB_LABELS.update(saved[2])
+            evaluate_flores.LANGUAGES_FILE = saved[3]
 
 
 class PairedComparisonTests(unittest.TestCase):

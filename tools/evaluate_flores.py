@@ -89,12 +89,47 @@ EXTRA_VARIANTS: dict[str, str] = {"zho_Hant": "zh", "prs_Arab": "fa", "ckb_Arab"
 # NLLB (lid218e) prediction labels that count as our code, beyond the inverse
 # of FLORES_FOR_CODE. Arabic dialect labels collapse to ar because we have one
 # Arabic code; every other NLLB label is unmapped (counted wrong when top-1).
-NLLB_EXTRA_LABELS: dict[str, str] = {
+NLLB_DIALECTS: dict[str, str] = {
     "ars_Arab": "ar", "acm_Arab": "ar", "acq_Arab": "ar", "aeb_Arab": "ar",
     "ajp_Arab": "ar", "apc_Arab": "ar", "ary_Arab": "ar", "arz_Arab": "ar",
-    **EXTRA_VARIANTS,
 }
-NLLB_LABELS: dict[str, str] = {flores: code for code, flores in FLORES_FOR_CODE.items()} | NLLB_EXTRA_LABELS
+NLLB_EXTRA_LABELS: dict[str, str] = dict(NLLB_DIALECTS) | EXTRA_VARIANTS
+NLLB_LABELS: dict[str, str] = {}
+
+
+def refresh_label_maps() -> None:
+    """Rebuild the inverse maps after FLORES_FOR_CODE or EXTRA_VARIANTS change."""
+    NLLB_LABELS.clear()
+    NLLB_LABELS.update({flores: code for code, flores in FLORES_FOR_CODE.items()})
+    NLLB_LABELS.update(NLLB_DIALECTS)
+    NLLB_LABELS.update(EXTRA_VARIANTS)
+
+
+refresh_label_maps()
+
+
+def configure(languages_file: Path | None = None, flores_map: Path | None = None) -> list[str]:
+    """Point the module at a label set; returns its languages.
+
+    ``flores_map`` is data/flores188_map.json: label -> primary FLORES file plus
+    every file per label, so the non-primary scripts of kas/ace/... are
+    evaluated as extra variants instead of silently dropped.
+    """
+    global LANGUAGES_FILE
+    if languages_file is not None:
+        LANGUAGES_FILE = languages_file
+    if flores_map is not None:
+        document = json.loads(flores_map.read_text(encoding="utf-8"))
+        FLORES_FOR_CODE.clear()
+        FLORES_FOR_CODE.update(document["labels"])
+        files = document.get("files", {})
+        EXTRA_VARIANTS.clear()
+        for code, primary in document["labels"].items():
+            for flores_code in files.get(code, []):
+                if flores_code != primary:
+                    EXTRA_VARIANTS[flores_code] = code
+        refresh_label_maps()
+    return load_languages()
 
 # GlotLID v4 labels (ISO 639-3 + script) mapped onto our codes. The file is the
 # same one the label-noise audit validates against the teacher's label list.
@@ -122,8 +157,8 @@ FASTTEXT_EXTRA_LABELS: dict[str, str] = {"no": "nb", "ckb": "ku", "arz": "ar"}
 NLLB_LABEL_PATTERN = re.compile(r"^[a-z]{3}_[A-Z][a-z]{3}$")
 
 
-def load_languages(path: Path = LANGUAGES_FILE) -> list[str]:
-    with path.open(encoding="utf-8") as stream:
+def load_languages(path: Path | None = None) -> list[str]:
+    with (path or LANGUAGES_FILE).open(encoding="utf-8") as stream:
         return sorted(json.load(stream))
 
 
@@ -471,6 +506,10 @@ def paired_comparison(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--flores-dir", type=Path, required=True, help="extracted flores200_dataset directory")
+    parser.add_argument("--languages-file", type=Path,
+                        help="label list (default: data/languages.json, the 100-code model)")
+    parser.add_argument("--flores-map", type=Path,
+                        help="label -> FLORES map (data/flores188_map.json); fills in the other scripts")
     parser.add_argument("--split", choices=SPLITS, default="devtest",
                         help="dev: selection; devtest: reporting only (default)")
     parser.add_argument("--model", type=Path, default=ROOT / "model.npz", help="model (.npz or .pt), opened read-only")
@@ -480,7 +519,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--allow-missing", action="store_true",
                         help="evaluate languages that have a FLORES file and list the rest")
     parser.add_argument("--extra-variants", action="store_true",
-                        help="also report " + ", ".join(f"{k}->{v}" for k, v in EXTRA_VARIANTS.items()))
+                        help="also report the non-primary FLORES files of the label set")
     parser.add_argument("--limit-per-language", type=int, help="first N sentences per file (smoke runs)")
     parser.add_argument("--workers", type=int, default=os.cpu_count() or 1,
                         help="processes for our model")
@@ -491,7 +530,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--limit-per-language must be positive")
     output = args.output or ROOT / "reports" / f"flores_{args.split}.json"
 
-    languages = load_languages()
+    languages = configure(args.languages_file, args.flores_map)
     model_languages = checkpoint_languages(args.model)
     if model_languages != languages:
         print(f"Error: checkpoint languages differ from {LANGUAGES_FILE}: "
