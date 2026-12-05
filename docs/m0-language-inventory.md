@@ -117,6 +117,14 @@ Three coherent targets:
 minority languages are deferred; every label in the 188 set has a FLORES training
 source and the comparison with GlotLID restricted to the same 188 is clean.
 
+Three labels need a source code that differs from the label: `bho` (Bhojpuri)
+uses Wikipedia `bh`, `yue` (Cantonese) uses `zh-yue`, and `nb` (Norwegian
+Bokmål) keeps `no`. The map in `data/flores188_map.json` stores these decisions
+per label, and `prepare_multidomain_data.py` prefers them over its hardcoded 100
+label table. `acm`, `ajp` and `apc` stay in the declared set although only
+Tatoeba supplies 41–165 rows; they are reported separately and merged or dropped
+in M2 rather than silently removed now.
+
 ## Risks confirmed by the inventory
 
 - **Four FLORES languages cannot be trained.** Drop or source them explicitly.
