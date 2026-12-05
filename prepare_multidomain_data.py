@@ -288,6 +288,8 @@ SCRIPT_RANGES = {
     "Khmer": "ក-៿᧠-᧿",
     "Han": "⺀-⿟々〇〡-〩〸-〻㐀-䶿一-鿿豈-﫿\U00020000-\U0003134f",
     "Kana": "぀-ヿㇰ-ㇿｦ-ﾟ",
+    "Ol Chiki": "\U00001C50-\U00001C7F",
+    "Tifinagh": "\u2D30-\u2D7F",
 }
 SCRIPT_RE = {name: re.compile(f"[{ranges}]") for name, ranges in SCRIPT_RANGES.items()}
 _LATIN = ("Latin",)
@@ -308,20 +310,47 @@ EXPECTED_SCRIPTS: dict[str, tuple[str, ...]] = {
     "uz": ("Latin", "Cyrillic"), "yi": ("Hebrew",), "zh": ("Han",),
 }
 # Labels written without spaces between words: crops are character windows.
-UNSPACED_LABELS = frozenset({"bo", "ja", "km", "lo", "my", "th", "zh"})
+UNSPACED_LABELS = frozenset({"bo", "dz", "ja", "km", "lo", "my", "shn", "th", "zh"})
+
+# ISO 15924 script code (the suffix of a FLORES file) -> ranges in SCRIPT_RANGES.
+FLORES_SCRIPT_NAMES: dict[str, tuple[str, ...]] = {
+    "Latn": ("Latin",), "Cyrl": ("Cyrillic",), "Grek": ("Greek",),
+    "Armn": ("Armenian",), "Hebr": ("Hebrew",), "Arab": ("Arabic",),
+    "Deva": ("Devanagari",), "Beng": ("Bengali",), "Guru": ("Gurmukhi",),
+    "Gujr": ("Gujarati",), "Orya": ("Oriya",), "Taml": ("Tamil",),
+    "Telu": ("Telugu",), "Knda": ("Kannada",), "Mlym": ("Malayalam",),
+    "Sinh": ("Sinhala",), "Thai": ("Thai",), "Laoo": ("Lao",),
+    "Tibt": ("Tibetan",), "Mymr": ("Myanmar",), "Geor": ("Georgian",),
+    "Hang": ("Hangul",), "Ethi": ("Ethiopic",), "Khmr": ("Khmer",),
+    "Hani": ("Han",), "Hans": ("Han",), "Hant": ("Han",),
+    "Jpan": ("Han", "Kana"), "Kore": ("Hangul", "Han"),
+    "Olck": ("Ol Chiki",), "Tfng": ("Tifinagh",),
+}
 
 
-def expected_scripts(label: str) -> tuple[str, ...]:
+def scripts_from_files(files: Iterable[str]) -> tuple[str, ...]:
+    """Allowed SCRIPT_RANGES names from the FLORES files of one label."""
+    names: list[str] = []
+    for name in files:
+        for script in FLORES_SCRIPT_NAMES.get(name.rsplit("_", 1)[-1], ()):
+            if script not in names:
+                names.append(script)
+    return tuple(names) or _LATIN
+
+
+def expected_scripts(label: str, scripts: dict[str, tuple[str, ...]] | None = None) -> tuple[str, ...]:
+    if scripts and label in scripts:
+        return scripts[label]
     return EXPECTED_SCRIPTS.get(label, _LATIN)
 
 
-def script_check(text: str, label: str, min_share: float = 0.5) -> str | None:
+def script_check(text: str, label: str, expected: tuple[str, ...] | None = None, min_share: float = 0.5) -> str | None:
     """None if the text fits the label's scripts, else a drop reason."""
     letters = sum(1 for c in text if c.isalpha())
     if letters == 0:
         return "no_letters"
     in_script = 0
-    for name in expected_scripts(label):
+    for name in expected or expected_scripts(label):
         in_script += sum(1 for c in SCRIPT_RE[name].findall(text) if c.isalpha())
     if in_script < min_share * letters:
         return "script"
@@ -413,8 +442,9 @@ def near_signatures(key: str, width: int = 40) -> tuple[int, ...]:
 class Filter:
     """Per-segment checks shared by all sources; returns (text, key) or a reason."""
 
-    def __init__(self, min_chars: int, max_chars: int, min_words: int):
+    def __init__(self, min_chars: int, max_chars: int, min_words: int, scripts=None):
         self.min_chars, self.max_chars, self.min_words = min_chars, max_chars, min_words
+        self.scripts = scripts or {}
 
     def __call__(self, raw: str, label: str, need_words: bool) -> tuple[str, str] | str:
         text = normalize_text(raw)
@@ -430,7 +460,7 @@ class Filter:
         letters = sum(1 for c in text if c.isalpha())
         if letters < 0.5 * non_space:
             return "too_few_letters"
-        reason = script_check(text, label)
+        reason = script_check(text, label, expected_scripts(label, self.scripts))
         if reason:
             return reason
         if need_words and label not in UNSPACED_LABELS and len(text.split()) < self.min_words:
@@ -1199,7 +1229,17 @@ def source_plan(label: str, ctx: dict) -> dict[str, list[tuple[str, Callable]]]:
     """Sources per domain for one label as (name, factory) pairs."""
     lock, stats, seed, raw_dir = ctx["lock"], ctx["stats"], ctx["seed"], ctx["raw_dir"]
     plan: dict[str, list] = {d: [] for d in DOMAINS}
-    for code in MADLAD_CODES.get(label, [label] if label not in NEGATIVE_LABELS else []):
+    extra = ctx.get("extra_sources", {}).get(label)
+
+    def codes(name: str, fallback):
+        if extra is None:
+            return fallback
+        value = extra.get(name)
+        if value is None:
+            return []
+        return value if isinstance(value, list) else [value]
+
+    for code in codes("madlad", MADLAD_CODES.get(label, [label] if label not in NEGATIVE_LABELS else [])):
         plan["web"].append((f"madlad:{code}", lambda code=code: madlad_docs(code, lock, stats)))
     for name in FINEWEB2_SLICES.get(label, []):
         plan["web"].append((f"fineweb2:{name}", lambda name=name: fineweb2_docs(
@@ -1208,12 +1248,12 @@ def source_plan(label: str, ctx: dict) -> dict[str, list[tuple[str, Callable]]]:
         plan["web"].append((f"macocu:{label}", lambda: macocu_docs(label, lock, stats)))
     if label in WAC_URLS:
         plan["web"].append((f"wac:{label}", lambda: wac_docs(label, lock, stats)))
-    for code in WIKI_CODES.get(label, [label]):
+    for code in codes("wikipedia", WIKI_CODES.get(label, [label])):
         plan["wiki"].append((f"wikipedia:{code}", lambda code=code: wikipedia_docs(
             code, lock, random.Random(f"{seed}:wiki:{code}"), stats)))
     if ctx["public_wiki"].get(label):
         plan["wiki"].append(("wili2018", lambda: iter([[p] for p in ctx["public_wiki"][label]])))
-    for iso in TATOEBA_CODES.get(label, []):
+    for iso in codes("tatoeba", TATOEBA_CODES.get(label, [])):
         plan["short"].append((f"tatoeba:{iso}", lambda iso=iso: tatoeba_docs(iso, lock, stats)))
     if ctx["public_short"].get(label):
         plan["short"].append(("massive", lambda: iter([[u] for u in ctx["public_short"][label]])))
@@ -1235,7 +1275,7 @@ def collect_language(label: str) -> dict:
         total = ctx["negatives_cap"]
     mix = ctx["mix"]
     targets = {d: int(math.ceil(total * mix[d] * ctx["oversample"])) for d in DOMAINS}
-    check = Filter(ctx["min_chars"], ctx["max_chars"], ctx["min_words"])
+    check = Filter(ctx["min_chars"], ctx["max_chars"], ctx["min_words"], ctx.get("scripts"))
     flores, heldout = ctx["flores"], ctx["heldout"]
     seen: set[int] = set()
     near: set[int] = set()
@@ -1246,7 +1286,9 @@ def collect_language(label: str) -> dict:
     # OpenLID rows feed both "short" and "other"; sample them once up front.
     errors: list[str] = []
     openlid: dict[str, list[tuple[str, str]]] = defaultdict(list)
-    for name in OPENLID_FILES.get(label, []):
+    extra = ctx.get("extra_sources", {}).get(label)
+    openlid_files = extra.get("openlid", []) if extra is not None else OPENLID_FILES.get(label, [])
+    for name in openlid_files:
         try:
             sampled = openlid_rows(name, {d: targets[d] * 2 for d in ("short", "other")},
                                    ctx["raw_dir"], lock, int(key_hash(f"{seed}:{name}") % 2**32), stats)
@@ -1401,7 +1443,7 @@ def select_language(label: str) -> dict:
             out[split].append(("sentence", domain, name, text, hashed))
         cursor += take
     leftovers = chosen[cursor:]
-    check = Filter(ctx["min_chars"], ctx["max_chars"], ctx["min_words"])
+    check = Filter(ctx["min_chars"], ctx["max_chars"], ctx["min_words"], ctx.get("scripts"))
 
     def crops_from(parents, need, split):
         made = 0
@@ -1582,6 +1624,10 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--max-chars", type=int, default=300)
     parser.add_argument("--min-words", type=int, default=3, help="Web/wiki segments, spaced scripts.")
     parser.add_argument("--languages", help="Comma-separated subset (smoke runs; manifest marks partial).")
+    parser.add_argument("--languages-file", type=Path, default=ROOT / "data/languages.json",
+                        help="Label file; the default is the 100-code model.")
+    parser.add_argument("--flores-map", type=Path,
+                        help="Label -> FLORES map with per-source codes (data/flores188_map.json).")
     parser.add_argument("--skip-public", action="store_true",
                         help="Do not use WiLI/MASSIVE (their test splits are then NOT filtered out).")
     parser.add_argument("--workers", type=int, default=4)
@@ -1597,10 +1643,25 @@ def main(argv: list[str] | None = None) -> None:
         parser.error("invalid --crop-share/--cap/--valid")
 
     started = time.time()
-    with (ROOT / "data/languages.json").open(encoding="utf-8") as stream:
+    with args.languages_file.open(encoding="utf-8") as stream:
         languages = list(json.load(stream))
-    if languages != sorted(languages) or len(languages) != 100:
-        raise ValueError("data/languages.json must list 100 codes in sorted order")
+    if len(set(languages)) != len(languages) or not languages:
+        raise ValueError(f"{args.languages_file} must list unique labels")
+    extra_sources: dict[str, dict] = {}
+    scripts: dict[str, tuple[str, ...]] = {}
+    if args.flores_map:
+        document = json.loads(args.flores_map.read_text(encoding="utf-8"))
+        missing = [code for code in languages if code not in document["labels"]]
+        if missing:
+            raise ValueError(f"{args.flores_map} has no FLORES file for: {', '.join(missing)}")
+        files = document.get("files", {})
+        extra_sources = document.get("sources", {})
+        existing = set(json.loads((ROOT / "data/languages.json").read_text(encoding="utf-8")))
+        for code in languages:
+            if code not in existing:
+                scripts[code] = scripts_from_files(files.get(code, [document["labels"][code]]))
+    elif languages != sorted(languages) or len(languages) != 100:
+        raise ValueError("the default languages file must list 100 codes in sorted order")
     labels = languages + list(NEGATIVE_LABELS)
     if args.languages:
         requested = args.languages.split(",")
@@ -1656,6 +1717,7 @@ def main(argv: list[str] | None = None) -> None:
         max_chars=args.max_chars, min_words=args.min_words, seed=args.seed,
         raw_dir=args.raw_dir, work=work, flores=flores, heldout=heldout,
         public_wiki=public_wiki, public_short=public_short, crop_share=args.crop_share,
+        extra_sources=extra_sources, scripts=scripts,
     )
     context = multiprocessing.get_context("fork")  # indexes are shared copy-on-write
     with context.Pool(args.workers) as pool:
