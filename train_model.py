@@ -495,8 +495,10 @@ def main() -> None:
     model = build_model(len(languages), args.buckets, args.embedding_dim, args.hidden_dim, args.arch)
     optimizer = torch.optim.Adam(model.parameters(), lr=args.lr)
     # Inverse-square-root frequency weights reduce large-language dominance.
+    # A declared label with no training rows would make 0 ** -0.5 undefined;
+    # weight 1 is harmless because such a label never appears in a batch.
     weights = torch.tensor(
-        [training.counts[language] ** -0.5 for language in languages]
+        [max(1, training.counts[language]) ** -0.5 for language in languages]
     )
     weights /= weights.mean()
     criterion = nn.CrossEntropyLoss(weight=None if args.uniform_loss else weights)
