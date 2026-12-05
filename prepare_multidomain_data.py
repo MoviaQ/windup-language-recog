@@ -781,6 +781,17 @@ def hf_tree(source: str, path: str) -> list[dict]:
 _OPENLID_CATALOG: dict[str, dict] | None = None
 
 
+def openlid_path(name: str) -> str:
+    """Catalog path for a bare stem (``taq_Latn``) or a map value (``data/...parquet``).
+
+    The hardcoded 100-label table stores stems; ``data/flores188_map.json``
+    stores repository paths. Both reach the same catalog entry.
+    """
+    if name.startswith("data/"):
+        return name
+    return f"data/{name}" if name.endswith(".parquet") else f"data/{name}.parquet"
+
+
 def openlid_catalog() -> dict[str, dict]:
     """Every OpenLID-v3 data file, from one tree listing.
 
@@ -970,7 +981,7 @@ def openlid_rows(name: str, quota: dict[str, int], raw_dir: Path, lock: Lock, se
     import pyarrow.compute as pc
     import pyarrow.parquet as pq
 
-    path = f"data/{name}.parquet"
+    path = openlid_path(name)
     info = openlid_catalog().get(path)
     if not info:
         stats[f"source_missing:openlid:{name}"] += 1
