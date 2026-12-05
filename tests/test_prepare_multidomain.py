@@ -433,3 +433,12 @@ class OpenLidCatalogTest(unittest.TestCase):
         with mock.patch.object(prep, "hf_tree", return_value=[]):
             with self.assertRaises(RuntimeError):
                 prep.openlid_catalog()
+
+
+class OpenLidPathTest(unittest.TestCase):
+    """The map stores repository paths; the 100-label table stores stems."""
+
+    def test_both_forms_resolve_to_the_same_catalog_path(self):
+        self.assertEqual(prep.openlid_path("taq_Latn"), "data/taq_Latn.parquet")
+        self.assertEqual(prep.openlid_path("data/taq_Latn.parquet"), "data/taq_Latn.parquet")
+        self.assertEqual(prep.openlid_path("taq_Latn.parquet"), "data/taq_Latn.parquet")
