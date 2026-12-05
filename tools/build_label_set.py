@@ -73,7 +73,7 @@ def build_label_set(
     for label, row in sorted(additions):
         languages[label] = {"name": language_name(row["code"])}
         label_to_flores[label] = row["primary_flores"]
-        files_map[label] = row["flores_files"].split("|")
+        files_map[label] = row.get("flores_files", row["primary_flores"]).split("|")
         entry: dict = {}
         if row.get("madlad_code"):
             entry["madlad"] = row["madlad_code"]
