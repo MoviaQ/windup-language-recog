@@ -181,8 +181,8 @@ DROPPED_CODES = {
     "azb_Arab": "owner decision: South Azerbaijani (azb) dropped",
     "sh": "Serbo-Croatian Wikipedia cannot be split into bs/hr/sr",
     "hbs": "Serbo-Croatian cannot be split into bs/hr/sr",
-    "yue": "owner decision: Cantonese excluded from zh",
-    "yue_Hant": "owner decision: Cantonese excluded from zh",
+    "yue": "Cantonese was folded into zh until yue became its own label in the 188 set",
+    "yue_Hant": "Cantonese was folded into zh until yue became its own label in the 188 set",
     "zh_Latn": "romanised Chinese is not zh text",
     "lzh": "Classical Chinese is not Standard Chinese",
 }
@@ -190,9 +190,11 @@ DROPPED_CODES = {
 
 def resolve_label(raw: str, labels: Iterable[str]) -> tuple[str | None, str]:
     """Map a source code to one training/negative label; (None, reason) if dropped."""
-    if raw in DROPPED_CODES:
-        return None, DROPPED_CODES[raw]
     label = LABEL_ALIASES.get(raw, raw)
+    # A drop can be specific to an older label set: yue was dropped while it was
+    # folded into zh, but is its own label in the 188-label set.
+    if raw in DROPPED_CODES and label not in set(labels):
+        return None, DROPPED_CODES[raw]
     if label in NEGATIVE_LABELS or label in set(labels):
         return label, "ok"
     return None, f"not a supported label: {raw}"

@@ -85,6 +85,12 @@ class LabelMappingTest(unittest.TestCase):
         self.assertNotIn("nn", LABELS)  # negatives never become a training label
         self.assertIsNone(prep.resolve_label("xyz", LABELS)[0])
 
+    def test_yue_is_a_label_when_the_set_has_it(self):
+        # yue was dropped while Cantonese fed zh; in the 188 set it is its own label.
+        self.assertEqual(prep.resolve_label("yue", LABELS + ["yue"])[0], "yue")
+        self.assertIsNone(prep.resolve_label("yue", LABELS)[0])
+        self.assertIsNone(prep.resolve_label("lzh", LABELS + ["yue"])[0])
+
     def test_source_tables_only_use_known_labels(self):
         known = set(LABELS) | set(prep.NEGATIVE_LABELS)
         for table in (prep.OPENLID_FILES, prep.TATOEBA_CODES, prep.MADLAD_CODES,
