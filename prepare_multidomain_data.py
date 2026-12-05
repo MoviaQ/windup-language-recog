@@ -954,6 +954,10 @@ def openlid_rows(name: str, quota: dict[str, int], raw_dir: Path, lock: Lock, se
     path = f"data/{name}.parquet"
     info = hf_paths_info("openlid", [path]).get(path)
     if not info:
+        # An empty paths-info answer also happens when the host throttles; the
+        # tree listing is authoritative and cheap, so use it before giving up.
+        info = next((entry for entry in hf_tree("openlid", "data") if entry.get("path") == path), None)
+    if not info:
         stats[f"source_missing:openlid:{name}"] += 1
         return {}
     url, size, sha = hf_url("openlid", path), info["size"], info["lfs"]["oid"]
@@ -1437,10 +1441,18 @@ def select_language(label: str) -> dict:
     seen = {row[3] for d in pools for row in pools[d]}
     out: dict[str, list[tuple]] = {s: [] for s in splits}  # (kind, domain, source, text, hash)
     cursor = 0
+    # A pool smaller than the target cannot fill both splits. Give validation
+    # its target share of the pool (never more) instead of letting the 500-row
+    # valid slice consume the last training rows.
+    undersized = len(chosen) < wanted
+    valid_share = splits.get("valid", 0) / max(1, splits["train"] + splits.get("valid", 0))
+    valid_budget = max(1, int(round(len(chosen) * valid_share))) if undersized else None
     for split in ("valid", "train"):
         if split not in splits:
             continue
         take = sentence_need[split] + spare[split]
+        if split == "valid" and valid_budget is not None:
+            take = min(take, valid_budget)
         for domain, name, text, hashed in chosen[cursor : cursor + take]:
             out[split].append(("sentence", domain, name, text, hashed))
         cursor += take
