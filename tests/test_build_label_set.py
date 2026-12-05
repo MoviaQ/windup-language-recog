@@ -1,4 +1,4 @@
-"""Offline checks for the 186-label generator (no network, no FLORES data)."""
+"""Offline checks for the 188-label generator (no network, no FLORES data)."""
 
 import unittest
 
@@ -39,6 +39,13 @@ class BuildTests(unittest.TestCase):
         self.assertEqual(document["files"]["ace"], ["ace_Latn"])
         self.assertEqual(document["sources"]["zu"]["madlad"], "zu")
         self.assertEqual(document["sources"]["zu"]["openlid"], ["data/zul_Latn.parquet"])
+
+    def test_wikipedia_edition_alias_when_inventory_has_no_code(self):
+        inventory = [
+            {"code": "yue", "primary_flores": "yue_Hant", "madlad_code": "", "wiki_code": "", "tatoeba_bytes": "0", "openlid_files": ""},
+        ]
+        _, document = build_label_set(self.existing, inventory, self.flores)
+        self.assertEqual(document["sources"]["yue"]["wikipedia"], "zh-yue")
 
     def test_existing_mapping_is_preserved(self):
         _, document = build_label_set(self.existing, self.inventory, self.flores)

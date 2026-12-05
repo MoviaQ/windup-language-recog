@@ -405,3 +405,31 @@ class SmallPoolSelectionTest(unittest.TestCase):
         self.assertGreater(len(selected["train"]), 0)
         self.assertGreaterEqual(len(selected["valid"]), 1)
         self.assertEqual(len(selected["train"]) + len(selected["valid"]), 9)
+
+
+class OpenLidCatalogTest(unittest.TestCase):
+    """The OpenLID file list comes from one tree listing, not per-path queries."""
+
+    def setUp(self):
+        self.saved = prep._OPENLID_CATALOG
+        prep._OPENLID_CATALOG = None
+
+    def tearDown(self):
+        prep._OPENLID_CATALOG = self.saved
+
+    def test_listing_is_fetched_once_and_indexed_by_path(self):
+        entries = [
+            {"type": "file", "path": "data/tpi_Latn.parquet", "size": 10, "lfs": {"oid": "a"}},
+            {"type": "directory", "path": "data/nested"},
+        ]
+        with mock.patch.object(prep, "hf_tree", return_value=entries) as tree:
+            first = prep.openlid_catalog()
+            second = prep.openlid_catalog()
+        self.assertEqual(tree.call_count, 1)
+        self.assertEqual(sorted(first), ["data/tpi_Latn.parquet"])
+        self.assertIs(first, second)
+
+    def test_empty_listing_raises_instead_of_dropping_everything(self):
+        with mock.patch.object(prep, "hf_tree", return_value=[]):
+            with self.assertRaises(RuntimeError):
+                prep.openlid_catalog()
