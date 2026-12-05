@@ -51,6 +51,14 @@ class MappingTests(unittest.TestCase):
         self.assertIsNone(map_external_label("__label__sh", LANGUAGES))
         self.assertIsNone(map_external_label("__label__nn", LANGUAGES))
 
+    def test_glotlid_labels(self):
+        # GlotLID uses some ISO 639-3 codes that FLORES does not.
+        self.assertEqual(map_external_label("__label__ekk_Latn", LANGUAGES), "et")
+        self.assertEqual(map_external_label("cmn_Hani", LANGUAGES), "zh")
+        self.assertEqual(map_external_label("__label__gaz_Latn", LANGUAGES), "om")
+        self.assertEqual(map_external_label("__label__srp_Latn", LANGUAGES), "sr")
+        self.assertIsNone(map_external_label("__label__nno_Latn", LANGUAGES))
+
     def test_nllb_labels(self):
         self.assertEqual(map_external_label("__label__arb_Arab", LANGUAGES), "ar")
         self.assertEqual(map_external_label("arz_Arab", LANGUAGES), "ar")
