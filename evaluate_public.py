@@ -121,7 +121,7 @@ def main():
             "p95_ms": sorted(times)[math.ceil(0.95 * len(times)) - 1],
         }
     summary = {
-        "language_count": 100,
+        "language_count": len(detector.languages),
         "model_bytes": path.stat().st_size,
         "model_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
         "public_test": metrics,
