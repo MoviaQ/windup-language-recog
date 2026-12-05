@@ -42,7 +42,7 @@ class RowTests(unittest.TestCase):
         flores = {"ace": ["ace_Latn"], "xyz": ["xyz_Latn"], "abc": ["abc_Latn"]}
         openlid = {"ace": {"files": ["data/ace_Latn.parquet"], "bytes": 100}}
         madlad = {"ace": {"files": ["a"], "bytes": 200}, "abc": {"files": [], "bytes": 0}}
-        wikipedia = {"ace", "abc"}
+        wikipedia = {"ace": "ace", "abc": "abc"}
         tatoeba = {"ace": 50, "abc": None}
         rows = build_rows(
             flores, skip=set(), openlid=openlid, madlad=madlad,
@@ -57,7 +57,7 @@ class RowTests(unittest.TestCase):
     def test_skip_removes_codes(self):
         rows = build_rows(
             {"ace": ["ace_Latn"], "eng": ["eng_Latn"]}, skip={"ace"},
-            openlid={}, madlad={}, wikipedia=set(), tatoeba={},
+            openlid={}, madlad={}, wikipedia={}, tatoeba={},
         )
         self.assertEqual([row["code"] for row in rows], ["eng"])
 
