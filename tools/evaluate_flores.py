@@ -96,6 +96,24 @@ NLLB_EXTRA_LABELS: dict[str, str] = {
 }
 NLLB_LABELS: dict[str, str] = {flores: code for code, flores in FLORES_FOR_CODE.items()} | NLLB_EXTRA_LABELS
 
+# GlotLID v4 labels (ISO 639-3 + script) mapped onto our codes. The file is the
+# same one the label-noise audit validates against the teacher's label list.
+GLOTLID_MAPPING_FILE = ROOT / "data" / "glotlid_labels.json"
+
+
+def _load_glotlid_labels() -> dict[str, str]:
+    if not GLOTLID_MAPPING_FILE.is_file():
+        return {}
+    document = json.loads(GLOTLID_MAPPING_FILE.read_text(encoding="utf-8"))
+    return {
+        label: code
+        for code, labels in document["labels"].items()
+        for label in labels
+    }
+
+
+GLOTLID_LABELS: dict[str, str] = _load_glotlid_labels()
+
 # fastText lid.176 labels are mostly ISO 639-1 and equal our codes. These are
 # the only non-identical labels mapped. Deliberately unmapped: sh
 # (Serbo-Croatian, cannot be split into bs/hr/sr), nn (Nynorsk), azb, yue, ...
@@ -110,12 +128,16 @@ def load_languages(path: Path = LANGUAGES_FILE) -> list[str]:
 
 
 def map_external_label(label: str, languages: set[str] | frozenset[str]) -> str | None:
-    """Map a fastText lid.176 or NLLB lid218e label to one of ``languages``, or None."""
+    """Map a fastText lid.176, NLLB lid218e or GlotLID v4 label to our code."""
     code = label.removeprefix("__label__")
-    if NLLB_LABEL_PATTERN.match(code):
-        return NLLB_LABELS.get(code)
+    if code in NLLB_LABELS:
+        return NLLB_LABELS[code]
     if code in FASTTEXT_EXTRA_LABELS:
         return FASTTEXT_EXTRA_LABELS[code]
+    # GlotLID uses ISO 639-3 + script too, but some codes differ from FLORES
+    # (ekk_Latn for Estonian, cmn_Hani for Chinese, gaz_Latn for Oromo).
+    if code in GLOTLID_LABELS:
+        return GLOTLID_LABELS[code]
     return code if code in languages else None
 
 
