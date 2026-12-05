@@ -36,6 +36,7 @@ class BuildTests(unittest.TestCase):
         self.assertEqual(list(languages), ["en", "ace", "zu"])
         self.assertEqual(document["labels"]["zu"], "zul_Latn")
         self.assertEqual(document["flores"]["ace_Latn"], "ace")
+        self.assertEqual(document["files"]["ace"], ["ace_Latn"])
         self.assertEqual(document["sources"]["zu"]["madlad"], "zu")
         self.assertEqual(document["sources"]["zu"]["openlid"], ["data/zul_Latn.parquet"])
 

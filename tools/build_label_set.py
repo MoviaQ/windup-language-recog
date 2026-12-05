@@ -56,6 +56,7 @@ def build_label_set(
 ) -> tuple[dict[str, dict], dict]:
     """Return (languages, flores_map) for the existing labels plus new rows."""
     label_to_flores = {code: flores_for_code[code] for code in existing}
+    files_map = {code: [flores_for_code[code]] for code in existing}
     sources: dict[str, dict] = {}
     languages = dict(existing)
 
@@ -72,6 +73,7 @@ def build_label_set(
     for label, row in sorted(additions):
         languages[label] = {"name": language_name(row["code"])}
         label_to_flores[label] = row["primary_flores"]
+        files_map[label] = row["flores_files"].split("|")
         entry: dict = {}
         if row.get("madlad_code"):
             entry["madlad"] = row["madlad_code"]
@@ -100,6 +102,7 @@ def build_label_set(
         ),
         "labels": label_to_flores,
         "flores": {flores: label for label, flores in label_to_flores.items()},
+        "files": files_map,
         "sources": sources,
     }
     return languages, document
