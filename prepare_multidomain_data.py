@@ -158,6 +158,8 @@ OPENLID_EXCLUDED_TAGS = {
     "ud": "UD treebank licences vary per treebank (some NC); not resolvable per row",
     "GlotStoryBook": "'CC family' per story (some NC); not resolvable per row",
     "ud+grn": "UD treebank licences vary per treebank",
+    "Vukuzenzele": "CC BY 4.0 in the OpenLID table; owner decision pending",
+    "hkcancor": "CC BY 4.0 in the OpenLID table; owner decision pending",
 }
 
 # --------------------------------------------------------------------------
