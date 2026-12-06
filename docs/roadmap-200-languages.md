@@ -118,8 +118,8 @@ ship a label that is always withheld.
 | Milestone | Work | Exit criterion |
 |---|---|---|
 | **M0** | label set, FLORES-200 map, data inventory, licence decision | 192 clean labels found; 188 chosen. Six FLORES languages have no training source. See [M0 inventory](m0-language-inventory.md) |
-| **M1** | build at 20k rows/language, train baseline, evaluate | 188-language FLORES-200 devtest measured against GlotLID restricted |
-| **M2** | raise the cap to 100k where data exists; word rows; optional E2.1 | M1 result holds or improves; seed control run |
+| **M1** | build at 20k rows/language, train baseline, evaluate | **Done 2026-12-06.** 188 labels, 3.51M rows, 8.4 MB int8. On the 185 trainable labels macro F1 95.11 against GlotLID v4's 95.14 — a tie inside the 0.03 pp seed spread (seed 43: 95.08) — with accuracy 0.32–0.40 pp behind. On all 188: 93.48 against 93.51. See [Exp H](experiments.md#exp-h-188-language-baseline-m1) |
+| **M2** | raise the cap to 100k where data exists; merge `acm`/`ajp`/`apc` and `dyu`; add second-script rows; decide `yue`/`ss` licences; seed control | M1 result holds or improves; seed control run |
 | **M3** | acceptance calibration, int8 export, release candidate | calibrated coverage/precision reported; `.npz` verified against `.pt` |
 
 ## Cost and risks
