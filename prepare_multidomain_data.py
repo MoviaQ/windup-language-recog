@@ -137,6 +137,9 @@ OPENLID_ALLOWED_TAGS = {
     "tatoeba+grn": ("CC BY 2.0 FR", "short"),
     "commonvoice": ("CC0 1.0", "short"),
     "commonvoice+grn": ("CC0 1.0", "short"),
+    # Owner accepted these on 2026-12-06; attribution is in THIRD_PARTY_NOTICES.md.
+    "hkcancor": ("CC BY 4.0", "short"),
+    "Vukuzenzele": ("CC BY 4.0", "web"),
 }
 # Every other tag is excluded. Named here so the manifest says why.
 OPENLID_EXCLUDED_TAGS = {
@@ -158,8 +161,6 @@ OPENLID_EXCLUDED_TAGS = {
     "ud": "UD treebank licences vary per treebank (some NC); not resolvable per row",
     "GlotStoryBook": "'CC family' per story (some NC); not resolvable per row",
     "ud+grn": "UD treebank licences vary per treebank",
-    "Vukuzenzele": "CC BY 4.0 in the OpenLID table; owner decision pending",
-    "hkcancor": "CC BY 4.0 in the OpenLID table; owner decision pending",
 }
 
 # --------------------------------------------------------------------------

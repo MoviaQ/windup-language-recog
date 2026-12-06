@@ -81,8 +81,8 @@
       }
     ],
     "openlid_excluded_tags": {
-      "Vukuzenzele": "CC BY 4.0 per OpenLID table; owner decision pending (ss)",
-      "hkcancor": "CC BY 4.0 per OpenLID table; owner decision pending (yue)"
+      "Vukuzenzele": "CC BY 4.0; accepted 2026-12-06, absent from the M1 build (ss)",
+      "hkcancor": "CC BY 4.0; accepted 2026-12-06, absent from the M1 build (yue)"
     }
   },
   "devtest": {
@@ -431,7 +431,7 @@
     ]
   },
   "data_notes": [
-    "ss and yue lost the whole OpenLID file in build 4 (Vukuzenzele, hkcancor licence decisions pending); ss trains on MADLAD+Wikipedia, yue on zh-yue Wikipedia+Tatoeba.",
+    "ss and yue lost the whole OpenLID file in build 4 (Vukuzenzele, hkcancor were then undecided; both accepted 2026-12-06 under CC BY 4.0). ss trains on MADLAD+Wikipedia, yue on zh-yue Wikipedia+Tatoeba.",
     "acm/ajp/apc have 41-165 Tatoeba rows and score F1 0.00/0.16/0.00; they lower ar precision to 0.22 and are excluded from the 185-label primary number.",
     "yue F1 0.098: 958 of 1012 devtest sentences predicted zh; zh-yue Wikipedia is mostly standard written Chinese.",
     "dyu F1 0.025: 92% predicted bm; 8356 rows.",

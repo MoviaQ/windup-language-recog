@@ -35,7 +35,7 @@ The preparation script extracts utterances, maps locale prefixes to supported la
 | [MaCoCu](https://macocu.eu/) bs 1.0, hr 2.0, sr 1.0 ([CLARIN.SI 11356/1806–1808](http://hdl.handle.net/11356/1806)) | prefix of the corpus, paragraphs marked quality=good | CC0 1.0 |
 | bsWaC 1.1, hrWaC 2.1, srWaC 1.1 ([CLARIN.SI 11356/1062–1064](http://hdl.handle.net/11356/1064)) | prefix of the first file, paragraphs whose language attribute matches | CC BY-SA 4.0 |
 | [SETimes](https://opus.nlpl.eu/SETIMES/corpus/version/SETIMES) v2 monolingual bs/hr/sr (OPUS) | prefix | CC BY-SA 3.0 |
-| [OpenLID-v3](https://huggingface.co/datasets/HPLT/OpenLID-v3) (revision `f1d299cf`) | only rows whose source tag is mt560, setimes, globalvoices, nllbSeed, mizan, tico, jojajovai, americas-nli, pali, wili2018, tatoeba, commonvoice | per tag: Apache-2.0 (MT560 compilation), CC BY-SA 3.0/4.0, CC BY 3.0/4.0, CC0, MIT, ODbL-1.0, CC BY 2.0 FR |
+| [OpenLID-v3](https://huggingface.co/datasets/HPLT/OpenLID-v3) (revision `f1d299cf`) | only rows whose source tag is mt560, setimes, globalvoices, nllbSeed, mizan, tico, jojajovai, americas-nli, pali, wili2018, tatoeba, commonvoice, hkcancor, Vukuzenzele | per tag: Apache-2.0 (MT560 compilation), CC BY-SA 3.0/4.0, CC BY 3.0/4.0, CC0, MIT, ODbL-1.0, CC BY 2.0 FR, CC BY 4.0 |
 | WiLI-2018 and MASSIVE 1.1 (see above) | WiLI train paragraphs, MASSIVE train utterances | as above |
 | [FLORES-200](https://github.com/facebookresearch/flores) | **filter only**: every dev/devtest line is removed from the corpus; no FLORES text is used for training | CC BY-SA 4.0 |
 
@@ -44,6 +44,13 @@ The preparation script extracts utterances, maps locale prefixes to supported la
 - The project owner accepted this risk for the experiment and, again, for distributing the v23 weights.
 - In the Exp D build, OpenLID-v3 supplied 2,653,854 of 14,922,860 training rows (17.8%); the v23 rebuild is three rows larger. That build did not record the tag per row, so the share of `mt560` among those rows is unknown. Later builds record it as the row source `openlid:<tag>`.
 - Remove `mt560` from `OPENLID_ALLOWED_TAGS` before building a corpus for future distributed weights, unless the risk is accepted again for that release.
+
+**Owner-accepted sources: HKCanCor and Vuk'uzenzele (CC BY 4.0).** On 2026-12-06 the owner accepted two OpenLID-v3 tags under CC BY 4.0. Both are used only as training rows and are not redistributed:
+
+- [HKCanCor](https://github.com/fcbond/hkcancor) — transcribed conversations in Hong Kong Cantonese, up to 10,937 rows in `yue_Hant`, used for the `yue` label. Cite the corpus as described in its repository when reporting results built from it.
+- [Vuk'uzenzele](https://huggingface.co/datasets/dsfsi/vukuzenzele-monolingual) — the South African government magazine, version distributed with glotlid-corpus v3.1, up to 2,323 rows in `ssw_Latn`, used for the `ss` label.
+
+The preparation script filters, deduplicates and crops these rows like every other source. Attribution is given here and in the build manifest (`openlid_allowed_tags`); the licence does not extend to the project's code or to unrelated model outputs.
 
 Excluded on purpose: non-commercial sources (Leipzig, XL-Sum, TIL, AfriQA, BLTR, EM corpus, the OpenLID `wiki`/HFWikipedia tag), LTI, TEP, MADAR and other Arabic-dialect or custom-licence sources, UD and GlotStoryBook rows (per-row licence not resolvable), sources without a stated licence, and GlotLID-C (contains FLORES dev). The excluded OpenLID tags and their reasons are listed in the manifest.
 
