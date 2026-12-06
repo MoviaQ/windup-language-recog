@@ -102,6 +102,9 @@ class LabelMappingTest(unittest.TestCase):
         for tag in ("xlsum", "leipzig", "leipzigwiki", "til", "afriqa", "lti", "tep", "madar", "wiki"):
             self.assertIn(tag, prep.OPENLID_EXCLUDED_TAGS)
         self.assertIn("mt560", prep.OPENLID_ALLOWED_TAGS)
+        # Owner decision 2026-12-06: HKCanCor and Vuk'uzenzele are CC BY 4.0.
+        self.assertEqual(prep.OPENLID_ALLOWED_TAGS["hkcancor"][0], "CC BY 4.0")
+        self.assertEqual(prep.OPENLID_ALLOWED_TAGS["Vukuzenzele"][0], "CC BY 4.0")
 
 
 class ContaminationTest(unittest.TestCase):
