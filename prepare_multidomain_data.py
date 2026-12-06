@@ -161,6 +161,10 @@ OPENLID_EXCLUDED_TAGS = {
     "ud": "UD treebank licences vary per treebank (some NC); not resolvable per row",
     "GlotStoryBook": "'CC family' per story (some NC); not resolvable per row",
     "ud+grn": "UD treebank licences vary per treebank",
+    "bhojpuri": "CC BY-NC-SA 4.0 (non-commercial)",
+    "manipuri": "CC BY-NC 4.0 (non-commercial)",
+    "pilar": "CC0 1.0; owner decision pending (ast)",
+    "koumankanmtdyufr": "CC BY-SA 4.0; Dyula-French data under bam_Latn; owner decision pending (bm)",
 }
 
 # --------------------------------------------------------------------------

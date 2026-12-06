@@ -99,7 +99,8 @@ class LabelMappingTest(unittest.TestCase):
         self.assertEqual(set(prep.OPENLID_FILES), set(LABELS))
         self.assertNotIn("sh", sum(prep.WIKI_CODES.values(), []))
         self.assertFalse(set(prep.OPENLID_ALLOWED_TAGS) & set(prep.OPENLID_EXCLUDED_TAGS))
-        for tag in ("xlsum", "leipzig", "leipzigwiki", "til", "afriqa", "lti", "tep", "madar", "wiki"):
+        for tag in ("xlsum", "leipzig", "leipzigwiki", "til", "afriqa", "lti", "tep", "madar", "wiki",
+                    "bhojpuri", "manipuri", "pilar", "koumankanmtdyufr"):
             self.assertIn(tag, prep.OPENLID_EXCLUDED_TAGS)
         self.assertIn("mt560", prep.OPENLID_ALLOWED_TAGS)
         # Owner decision 2026-12-06: HKCanCor and Vuk'uzenzele are CC BY 4.0.
