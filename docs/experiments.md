@@ -693,3 +693,65 @@ The contrastive loss fell while the cross-entropy component rose: at epoch 5 the
 - One seed, one weight, one temperature, one embedding width. The result rules out this configuration, not the method.
 - No hard-negative mining by script/domain, and no warm-up schedule; either could change the trade-off.
 - The SCL implementation is committed but off by default (`--scl-weight 0.0`); v23 does not use it.
+
+## Exp H: 188-language baseline (M1)
+
+**Question.** Does the v23 recipe carry over to 188 labels when every language is capped at 20,000 rows, and where does it stand against GlotLID v4 restricted to the same labels?
+
+**Data.** 188 labels, 3,509,029 training rows and 81,778 in-corpus validation rows. Rows by source after filtering: MADLAD-400 1,429,998, OpenLID-v3 956,964, Wikipedia 765,928, Tatoeba 150,781, WiLI-2018 111,958, MASSIVE 57,372, FineWeb-2 12,353, MaCoCu 9,265, WaC 9,166, OPUS 5,244. 42 labels are below the 20k cap; the three smallest are `apc` (41 rows), `acm` (60) and `ajp` (165), all from Tatoeba only, and the next smallest is `mni` (5,022).
+
+Two OpenLID-v3 tags stay excluded because accepting a new source is the owner's decision: `Vukuzenzele` in `ssw_Latn` and `hkcancor` in `yue_Hant`. Both are CC BY 4.0 in the dataset's licence table. Build 4 logged the whole file as a source error for each, so in this corpus `ss` trains on 14,835 rows without OpenLID (MADLAD + Wikipedia) and `yue` on 18,603 with neither OpenLID nor MADLAD (Wikipedia `zh-yue` + Tatoeba). The committed exclusion list now drops only those tags, so a rebuild would keep the rest of each file; accepting them still needs the owner's decision. `bho` reads Wikipedia `bh`.
+
+**Model.** The v23 recipe unchanged: MLP with 131,072 buckets, 64-dimensional embedding, hidden 128, 5-grams plus word features, `ticket_v2` preprocessing, word rows at share 1.0, dropout 0.05, batch 512, six epochs maximum and patience 2. FLORES dev selects the epoch; devtest is reported once. Best epoch 3 with dev macro F1 88.80; 237 s per epoch on four workers. The fp32 checkpoint is 32.7 MB; the int8 `.npz` export is 8.4 MB and matches fp32 on the headline (93.49 against 93.48 macro F1), with the largest per-label F1 change 0.49 pp.
+
+**Devtest, full sentences** (190,256 items, 188 labels, raw label, no acceptance policy). Accuracy / macro F1 in percent:
+
+| Slice | Ours | GlotLID v4 restricted | GlotLID v4 unrestricted |
+|---|---:|---:|---:|
+| full | 94.11 / 93.48 | **94.44 / 93.51** | 93.95 / 93.08 |
+| ≤20 | 79.80 / 79.19 | **80.95 / 80.34** | 78.16 / 79.28 |
+| 21–50 | 91.06 / 90.37 | **91.65 / 90.80** | 90.77 / 90.26 |
+| 51–100 | 94.03 / 93.02 | **94.43 / 93.12** | 93.89 / 92.68 |
+| >100 | 95.48 / 93.79 | **95.91 / 93.84** | 95.40 / 93.42 |
+
+**Label groups**, recomputed over items whose gold label is in the group; a prediction outside the group is an error for that gold label. This is the population both systems are scored on, so the original 100 labels are comparable with v23:
+
+| Group | Labels | Items | Ours | GlotLID v4 restricted |
+|---|---:|---:|---:|---:|
+| all declared | 188 | 190,255 | 94.11 / 93.48 | **94.44 / 93.51** |
+| trainable (no `acm`/`ajp`/`apc`) | 185 | 187,219 | 95.57 / 95.11 | **95.97 / 95.14** |
+| GlotLID-reachable | 183 | 185,195 | 96.17 / 95.80 | **97.02 / 96.57** |
+| original 100 | 100 | 101,200 | 98.79 / 98.80 | **99.15 / 99.15** |
+| new 88 | 88 | 89,055 | 88.79 / **89.20** | **89.10** / 88.96 |
+
+**Script variants** (FLORES files in a second script, 1,012 items each). Accuracy / F1:
+
+| File | Ours | GlotLID v4 restricted |
+|---|---:|---:|
+| `ace_Arab` | 97.53 / 98.75 | **99.60 / 99.80** |
+| `bjn_Arab` | 96.44 / 98.19 | **99.31 / 99.65** |
+| `kas_Deva` | 96.64 / 98.29 | **100.00 / 100.00** |
+| `knc_Arab` | 54.25 / 70.34 | **93.48 / 96.63** |
+| `min_Arab` | 0.00 / 0.00 | **98.91 / 99.45** |
+| `taq_Tfng` | 0.00 / 0.00 | **100.00 / 100.00** |
+
+**Reading.**
+
+- On the 185 labels that can be trained, the two systems are level on macro F1: 95.11 against 95.14 (−0.03 pp), with accuracy 0.40 pp behind (95.57 against 95.97). A second seed (43) reproduces it: 95.08 macro F1, 0.32 pp behind on accuracy. The model that does this is 8.4 MB against GlotLID's 747 MB. That is the M1 result: the recipe transfers, but it is not ahead.
+- The 188-label headline (93.48 against 93.51) hides two different effects. `acm`, `ajp` and `apc` score F1 0.00, 0.16 and 0.00 because they have 41–165 rows, and their devtest sentences are mostly predicted `ar`, `ary` or `arz`. That drops `ar` precision to 0.22 while its recall stays 0.96. The 185-label row is the honest head-to-head; 188 is the declared coverage.
+- On the 185 trainable labels the ≤20-character slice behaves the same way as the headline: 81.03% accuracy against 82.26%, so the 20k cap hurts short text most, as expected.
+- On the 183 labels GlotLID can name, we trail by 0.85 pp accuracy and 0.77 pp F1. That is consistent with data volume: GlotLID trained on far more text per language, and the 20k cap is below what several new labels can supply.
+- The cap has a measurable price on the original 100: v23 scored 99.34 / 99.33 on the same items; the 188-label model scores 98.79 / 98.80, a loss of 0.55 / 0.53 pp. M2's raise to 100k rows should recover most of it.
+- The largest per-label regressions against GlotLID are `dyu` (F1 2.46 against 83.46; 92% predicted `bm`), `bs` (46.78 against 67.94; `hr` swap), `bm` (62.65 against 83.37; shares `dyu` rows), `taq` (81.73 against 96.95), `kab` (86.52 against 97.49), `kam` (85.31 against 95.79), `cjk` (84.96 against 95.41), `kmb` (87.00 against 97.44) and `mos` (88.18 against 98.44). Most are languages whose corpus is one or two sources.
+- `yue` is the worst absolute label: F1 0.098, with 958 of 1,012 devtest sentences predicted `zh`. The `zh-yue` Wikipedia is largely standard written Chinese, and the source that is actually colloquial Cantonese, `hkcancor`, is excluded pending the licence decision. Training the label without that source teaches it to look like `zh`.
+- `ak` (F1 0.38) and `tw` (0.97) split the same Akan/Twi cluster; `ak` is not reachable in GlotLID, so the 38-point "win" there in the per-label table is not a real comparison.
+- Script variants fail exactly where the corpus has no rows in that script: `min_Arab` is predicted `bjn` or `ace`, `taq_Tfng` is predicted `yue` or `zh`, `knc_Arab` splits between `knc` and Arabic. Same-script variants (`ace_Arab`, `bjn_Arab`, `kas_Deva`) are fine. The corpus uses only the primary FLORES script per label, so this is a coverage gap, not a language-confusion gap.
+- Int8 export parity holds: 94.11 / 93.49 against 94.11 / 93.48 for fp32, with the largest per-label F1 change 0.49 pp. The release format does not need a separate accuracy budget.
+
+**Caveats.**
+
+- Two seeds (42, 43), both selecting epoch 3 on FLORES dev. On the 185 group the seed spread is 0.08 pp accuracy and 0.03 pp macro F1, so the macro-F1 tie stands; the accuracy gap (−0.40 and −0.32 pp), the 183-label gap (−0.85 and −0.82 pp) and the 0.55–0.71 pp cap cost on the original 100 are outside it. Differences smaller than the seed spread are not claimed.
+- No acceptance policy was fitted. Coverage is 100% by construction and the abstention behaviour of the 188-label model is unmeasured.
+- The devtest report is from `reports/m1/flores_devtest_188.json` (local, ignored). The committed summary is [m1-baseline-results.json](m1-baseline-results.json); per-label gaps are in [m1-per-label-diff.csv](m1-per-label-diff.csv).
+
+**Next (M2).** Merge or drop `acm`, `ajp` and `apc`; decide the `hkcancor` licence for `yue` (owner) or drop the label; merge `dyu` into `bm`; raise the cap to 100k where the sources allow it; add second-script rows for the six variant files; then run the seed control.

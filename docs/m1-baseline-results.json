@@ -1,0 +1,516 @@
+{
+  "milestone": "M1",
+  "date": "2026-12-06",
+  "model": {
+    "labels": 188,
+    "architecture": "mlp",
+    "buckets": 131072,
+    "embedding_dim": 64,
+    "hidden_dim": 128,
+    "ngram_max": 5,
+    "word_features": true,
+    "preprocessing": "ticket_v2",
+    "word_row_share": 1.0,
+    "dropout": 0.05,
+    "batch_size": 512,
+    "epochs_trained": 6,
+    "best_epoch": 3,
+    "dev_macro_f1_best": 88.8,
+    "seconds_per_epoch": 237,
+    "checkpoint_pt_bytes": 34279727,
+    "checkpoint_pt_sha256": "230bc8de8fcbbc5c7d1072e1ca34fc8b75ae7146c7e8c713752a54986dd4641b",
+    "release_npz_bytes": 8786611,
+    "release_npz_sha256": "6de4fd03f6a2ffbe776ac5ac56ab6500c037e255f035e405c1c90d296d53b5d9",
+    "glotlid_v4_bytes": 747000000,
+    "int8_parity": {
+      "full_accuracy": "94.11",
+      "full_macro_f1": "93.49",
+      "fp32_macro_f1": "93.48",
+      "max_label_f1_change_pp": 0.49
+    }
+  },
+  "corpus": {
+    "train_rows": 3509029,
+    "by_source": {
+      "madlad": 1429998,
+      "openlid": 956964,
+      "wikipedia": 765928,
+      "tatoeba": 150781,
+      "wili2018": 111958,
+      "massive": 57372,
+      "fineweb2": 12353,
+      "macocu": 9265,
+      "wac": 9166,
+      "opus_setimes": 5244
+    },
+    "valid_rows": 81778,
+    "negative_rows": 20000,
+    "labels_below_cap_20k": 42,
+    "smallest": [
+      {
+        "label": "apc",
+        "rows": 41
+      },
+      {
+        "label": "acm",
+        "rows": 60
+      },
+      {
+        "label": "ajp",
+        "rows": 165
+      },
+      {
+        "label": "mni",
+        "rows": 5022
+      },
+      {
+        "label": "shn",
+        "rows": 5451
+      },
+      {
+        "label": "dyu",
+        "rows": 8356
+      },
+      {
+        "label": "kg",
+        "rows": 9882
+      },
+      {
+        "label": "kea",
+        "rows": 11299
+      }
+    ],
+    "openlid_excluded_tags": {
+      "Vukuzenzele": "CC BY 4.0 per OpenLID table; owner decision pending (ss)",
+      "hkcancor": "CC BY 4.0 per OpenLID table; owner decision pending (yue)"
+    }
+  },
+  "devtest": {
+    "items": 190255,
+    "labels": 188,
+    "slices": {
+      "full": {
+        "ours": {
+          "accuracy": 94.11,
+          "macro_f1": 93.48
+        },
+        "glotlid_v4_restricted": {
+          "accuracy": 94.44,
+          "macro_f1": 93.51
+        }
+      },
+      "len<=20": {
+        "ours": {
+          "accuracy": 79.8,
+          "macro_f1": 79.19
+        },
+        "glotlid_v4_restricted": {
+          "accuracy": 80.95,
+          "macro_f1": 80.34
+        }
+      },
+      "len21-50": {
+        "ours": {
+          "accuracy": 91.06,
+          "macro_f1": 90.37
+        },
+        "glotlid_v4_restricted": {
+          "accuracy": 91.65,
+          "macro_f1": 90.8
+        }
+      },
+      "len51-100": {
+        "ours": {
+          "accuracy": 94.03,
+          "macro_f1": 93.02
+        },
+        "glotlid_v4_restricted": {
+          "accuracy": 94.43,
+          "macro_f1": 93.12
+        }
+      },
+      "len>100": {
+        "ours": {
+          "accuracy": 95.48,
+          "macro_f1": 93.79
+        },
+        "glotlid_v4_restricted": {
+          "accuracy": 95.91,
+          "macro_f1": 93.84
+        }
+      }
+    },
+    "groups_item_level": {
+      "all": {
+        "ours": {
+          "items": 190255,
+          "accuracy": 94.11,
+          "macro_f1": 93.48,
+          "labels": 188
+        },
+        "glotlid_v4_restricted": {
+          "items": 190255,
+          "accuracy": 94.44,
+          "macro_f1": 93.51,
+          "labels": 188
+        }
+      },
+      "reachable_183": {
+        "ours": {
+          "items": 185195,
+          "accuracy": 96.17,
+          "macro_f1": 95.8,
+          "labels": 183
+        },
+        "glotlid_v4_restricted": {
+          "items": 185195,
+          "accuracy": 97.02,
+          "macro_f1": 96.57,
+          "labels": 183
+        }
+      },
+      "old_100": {
+        "ours": {
+          "items": 101200,
+          "accuracy": 98.79,
+          "macro_f1": 98.8,
+          "labels": 100
+        },
+        "glotlid_v4_restricted": {
+          "items": 101200,
+          "accuracy": 99.15,
+          "macro_f1": 99.15,
+          "labels": 100
+        }
+      },
+      "new_88": {
+        "ours": {
+          "items": 89055,
+          "accuracy": 88.79,
+          "macro_f1": 89.2,
+          "labels": 88
+        },
+        "glotlid_v4_restricted": {
+          "items": 89055,
+          "accuracy": 89.1,
+          "macro_f1": 88.96,
+          "labels": 88
+        }
+      },
+      "trainable_185": {
+        "ours": {
+          "items": 187219,
+          "accuracy": 95.57,
+          "macro_f1": 95.11,
+          "labels": 185
+        },
+        "glotlid_v4_restricted": {
+          "items": 187219,
+          "accuracy": 95.97,
+          "macro_f1": 95.14,
+          "labels": 185
+        }
+      }
+    },
+    "gates": {
+      "ours_vs_glotlid_restricted_full_accuracy_pp": -0.33,
+      "ours_vs_glotlid_restricted_trainable_185_macro_f1_pp": -0.03,
+      "ours_vs_glotlid_restricted_trainable_185_accuracy_pp": -0.4
+    },
+    "encode_errors": {
+      "full_items": 0,
+      "prefix_items": 3
+    },
+    "paired_on_groups": {
+      "trainable_185": {
+        "items": 187219,
+        "accuracy_diff_pp": -0.4,
+        "ci95_pp": [
+          -0.48,
+          -0.32
+        ],
+        "ours_only": 2798,
+        "other_only": 3548,
+        "mcnemar_p": 5.3408654362351095e-21
+      },
+      "reachable_183": {
+        "items": 185195,
+        "accuracy_diff_pp": -0.85,
+        "ci95_pp": [
+          -0.93,
+          -0.78
+        ],
+        "ours_only": 1969,
+        "other_only": 3548,
+        "mcnemar_p": 3.6717193061867063e-100
+      },
+      "old_100": {
+        "items": 101200,
+        "accuracy_diff_pp": -0.35,
+        "ci95_pp": [
+          -0.42,
+          -0.29
+        ],
+        "ours_only": 407,
+        "other_only": 766,
+        "mcnemar_p": 1.4221219162184102e-25
+      }
+    },
+    "slices_185_len20": {
+      "ours_accuracy": 81.03,
+      "glotlid_v4_restricted_accuracy": 82.26,
+      "items": 187220
+    },
+    "report_items": 190256
+  },
+  "variants": {
+    "variants_all": {
+      "ours": {
+        "accuracy": 57.48,
+        "macro_f1": 54.01
+      },
+      "glotlid_v4_restricted": {
+        "accuracy": 98.55,
+        "macro_f1": 99.14
+      }
+    },
+    "variant:ace_Arab": {
+      "ours": {
+        "accuracy": 97.53,
+        "macro_f1": 98.75
+      },
+      "glotlid_v4_restricted": {
+        "accuracy": 99.6,
+        "macro_f1": 99.8
+      }
+    },
+    "variant:bjn_Arab": {
+      "ours": {
+        "accuracy": 96.44,
+        "macro_f1": 98.19
+      },
+      "glotlid_v4_restricted": {
+        "accuracy": 99.31,
+        "macro_f1": 99.65
+      }
+    },
+    "variant:kas_Deva": {
+      "ours": {
+        "accuracy": 96.64,
+        "macro_f1": 98.29
+      },
+      "glotlid_v4_restricted": {
+        "accuracy": 100.0,
+        "macro_f1": 100.0
+      }
+    },
+    "variant:knc_Arab": {
+      "ours": {
+        "accuracy": 54.25,
+        "macro_f1": 70.34
+      },
+      "glotlid_v4_restricted": {
+        "accuracy": 93.48,
+        "macro_f1": 96.63
+      }
+    },
+    "variant:min_Arab": {
+      "ours": {
+        "accuracy": 0.0,
+        "macro_f1": 0.0
+      },
+      "glotlid_v4_restricted": {
+        "accuracy": 98.91,
+        "macro_f1": 99.45
+      }
+    },
+    "variant:taq_Tfng": {
+      "ours": {
+        "accuracy": 0.0,
+        "macro_f1": 0.0
+      },
+      "glotlid_v4_restricted": {
+        "accuracy": 100.0,
+        "macro_f1": 100.0
+      }
+    }
+  },
+  "v23_on_same_100_labels": {
+    "accuracy": "99.34",
+    "macro_f1": "99.33",
+    "source": "Exp G, B weights"
+  },
+  "vs_v23_old100_pp": {
+    "accuracy": -0.55,
+    "macro_f1": -0.53
+  },
+  "per_label_gaps": {
+    "behind": [
+      {
+        "label": "dyu",
+        "ours_f1": 2.46,
+        "other_f1": 83.46
+      },
+      {
+        "label": "bs",
+        "ours_f1": 46.78,
+        "other_f1": 67.94
+      },
+      {
+        "label": "bm",
+        "ours_f1": 62.65,
+        "other_f1": 83.37
+      },
+      {
+        "label": "taq",
+        "ours_f1": 81.73,
+        "other_f1": 96.95
+      },
+      {
+        "label": "kab",
+        "ours_f1": 86.52,
+        "other_f1": 97.49
+      },
+      {
+        "label": "kam",
+        "ours_f1": 85.31,
+        "other_f1": 95.79
+      },
+      {
+        "label": "cjk",
+        "ours_f1": 84.96,
+        "other_f1": 95.41
+      },
+      {
+        "label": "kmb",
+        "ours_f1": 87.0,
+        "other_f1": 97.44
+      }
+    ],
+    "ahead": [
+      {
+        "label": "awa",
+        "ours_f1": 71.12,
+        "other_f1": 0.0
+      },
+      {
+        "label": "ary",
+        "ours_f1": 67.58,
+        "other_f1": 0.0
+      },
+      {
+        "label": "ak",
+        "ours_f1": 38.21,
+        "other_f1": 0.0
+      },
+      {
+        "label": "arz",
+        "ours_f1": 26.59,
+        "other_f1": 0.0
+      },
+      {
+        "label": "ajp",
+        "ours_f1": 16.38,
+        "other_f1": 0.0
+      },
+      {
+        "label": "hi",
+        "ours_f1": 83.88,
+        "other_f1": 70.72
+      },
+      {
+        "label": "ln",
+        "ours_f1": 97.87,
+        "other_f1": 89.59
+      },
+      {
+        "label": "ar",
+        "ours_f1": 35.53,
+        "other_f1": 28.57
+      }
+    ]
+  },
+  "data_notes": [
+    "ss and yue lost the whole OpenLID file in build 4 (Vukuzenzele, hkcancor licence decisions pending); ss trains on MADLAD+Wikipedia, yue on zh-yue Wikipedia+Tatoeba.",
+    "acm/ajp/apc have 41-165 Tatoeba rows and score F1 0.00/0.16/0.00; they lower ar precision to 0.22 and are excluded from the 185-label primary number.",
+    "yue F1 0.098: 958 of 1012 devtest sentences predicted zh; zh-yue Wikipedia is mostly standard written Chinese.",
+    "dyu F1 0.025: 92% predicted bm; 8356 rows.",
+    "Second-script FLORES files fail without second-script training rows: min_Arab 0.00, taq_Tfng 0.00, knc_Arab 54.25."
+  ],
+  "seed_control": {
+    "seeds": [
+      42,
+      43
+    ],
+    "dev_best_epoch": [
+      3,
+      3
+    ],
+    "dev_macro_f1": [
+      88.8,
+      88.82
+    ],
+    "groups": {
+      "all": {
+        "items": 190255,
+        "seed42": [
+          94.11,
+          93.48
+        ],
+        "seed43": [
+          94.14,
+          93.42
+        ],
+        "glotlid": [
+          94.44,
+          93.51
+        ]
+      },
+      "trainable_185": {
+        "items": 187219,
+        "seed42": [
+          95.57,
+          95.11
+        ],
+        "seed43": [
+          95.65,
+          95.08
+        ],
+        "glotlid": [
+          95.97,
+          95.14
+        ]
+      },
+      "reachable_183": {
+        "items": 185195,
+        "seed42": [
+          96.17,
+          95.8
+        ],
+        "seed43": [
+          96.2,
+          95.71
+        ],
+        "glotlid": [
+          97.02,
+          96.57
+        ]
+      },
+      "old_100": {
+        "items": 101200,
+        "seed42": [
+          98.79,
+          98.8
+        ],
+        "seed43": [
+          98.63,
+          98.45
+        ],
+        "glotlid": [
+          99.15,
+          99.15
+        ]
+      }
+    }
+  }
+}
