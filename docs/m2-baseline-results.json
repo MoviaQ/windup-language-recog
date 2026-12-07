@@ -1,0 +1,463 @@
+{
+  "milestone": "M2",
+  "date": "2026-12-06",
+  "model": {
+    "labels": 188,
+    "architecture": "mlp",
+    "buckets": 131072,
+    "embedding_dim": 64,
+    "hidden_dim": 128,
+    "ngram_max": 5,
+    "word_features": true,
+    "preprocessing": "ticket_v2",
+    "word_row_share": 1.0,
+    "dropout": 0.05,
+    "batch_size": 512,
+    "epochs_trained": 4,
+    "best_epoch": 2,
+    "dev_macro_f1_best": 89.51,
+    "seconds_per_epoch": 1105,
+    "checkpoint_pt_bytes": 34288528,
+    "checkpoint_pt_sha256": "e0454b00717b9d05df012c451d9765557947e497f8dc1a30f2987b304954c9c4",
+    "release_npz_bytes": 8814566,
+    "release_npz_sha256": "40c8cff64454c9def738606c42782df844272d1c703422f033ffa8bfab309567",
+    "int8_parity": {
+      "fp32_macro_f1": 93.58,
+      "int8_macro_f1": 93.57,
+      "max_label_f1_change_pp": 0.34
+    }
+  },
+  "corpus": {
+    "train_rows": 16090728,
+    "word_rows": 15540316,
+    "valid_rows": 71535,
+    "negative_rows": 20000,
+    "labels_at_cap_100k": 123,
+    "smallest": [
+      {
+        "label": "apc",
+        "rows": 41
+      },
+      {
+        "label": "acm",
+        "rows": 61
+      },
+      {
+        "label": "ajp",
+        "rows": 167
+      },
+      {
+        "label": "mni",
+        "rows": 5101
+      },
+      {
+        "label": "shn",
+        "rows": 5438
+      },
+      {
+        "label": "dyu",
+        "rows": 8925
+      }
+    ],
+    "yue": {
+      "rows": 75395,
+      "wikipedia_zh_yue": 54340,
+      "hkcancor": 7074,
+      "tatoeba": 13744,
+      "mt560": 237
+    },
+    "ss": {
+      "rows": 82973,
+      "mt560": 69276,
+      "madlad": 8466,
+      "wikipedia": 5223,
+      "tatoeba": 8
+    },
+    "openlid_pending_tags": {
+      "pilar": "CC0 1.0; owner decision pending (ast)",
+      "koumankanmtdyufr": "CC BY-SA 4.0; Dyula-French under bam_Latn; owner decision pending (bm)",
+      "bhojpuri": "CC BY-NC-SA 4.0 (excluded)",
+      "manipuri": "CC BY-NC 4.0 (excluded)"
+    }
+  },
+  "devtest": {
+    "report_items": 190256,
+    "items": 190255,
+    "labels": 188,
+    "slices": {
+      "full": {
+        "ours": {
+          "accuracy": 94.27,
+          "macro_f1": 93.58
+        },
+        "glotlid_v4_restricted": {
+          "accuracy": 94.44,
+          "macro_f1": 93.51
+        },
+        "glotlid_v4_unrestricted": {
+          "accuracy": 93.95,
+          "macro_f1": 93.08
+        }
+      },
+      "len<=20": {
+        "ours": {
+          "accuracy": 81.72,
+          "macro_f1": 81.05
+        },
+        "glotlid_v4_restricted": {
+          "accuracy": 80.95,
+          "macro_f1": 80.34
+        },
+        "glotlid_v4_unrestricted": {
+          "accuracy": 78.16,
+          "macro_f1": 79.28
+        }
+      },
+      "len21-50": {
+        "ours": {
+          "accuracy": 91.81,
+          "macro_f1": 91.08
+        },
+        "glotlid_v4_restricted": {
+          "accuracy": 91.65,
+          "macro_f1": 90.8
+        },
+        "glotlid_v4_unrestricted": {
+          "accuracy": 90.77,
+          "macro_f1": 90.26
+        }
+      },
+      "len51-100": {
+        "ours": {
+          "accuracy": 94.33,
+          "macro_f1": 93.25
+        },
+        "glotlid_v4_restricted": {
+          "accuracy": 94.43,
+          "macro_f1": 93.12
+        },
+        "glotlid_v4_unrestricted": {
+          "accuracy": 93.89,
+          "macro_f1": 92.68
+        }
+      },
+      "len>100": {
+        "ours": {
+          "accuracy": 95.69,
+          "macro_f1": 93.89
+        },
+        "glotlid_v4_restricted": {
+          "accuracy": 95.91,
+          "macro_f1": 93.84
+        },
+        "glotlid_v4_unrestricted": {
+          "accuracy": 95.4,
+          "macro_f1": 93.42
+        }
+      }
+    },
+    "groups_item_level": {
+      "all": {
+        "items": 190255,
+        "ours": [
+          94.27,
+          93.58
+        ],
+        "glotlid": [
+          94.44,
+          93.51
+        ]
+      },
+      "trainable_185": {
+        "items": 187219,
+        "ours": [
+          95.8,
+          95.23
+        ],
+        "glotlid": [
+          95.97,
+          95.14
+        ]
+      },
+      "reachable_183": {
+        "items": 185195,
+        "ours": [
+          96.23,
+          95.73
+        ],
+        "glotlid": [
+          97.02,
+          96.57
+        ]
+      },
+      "old_100": {
+        "items": 101200,
+        "ours": [
+          99.01,
+          98.92
+        ],
+        "glotlid": [
+          99.15,
+          99.15
+        ],
+        "v23": [
+          99.34,
+          99.33
+        ]
+      },
+      "new_88": {
+        "items": 89055,
+        "ours": [
+          88.89,
+          89.29
+        ],
+        "glotlid": [
+          89.1,
+          88.96
+        ]
+      }
+    },
+    "paired_on_groups": {
+      "trainable_185": {
+        "accuracy_diff_pp": -0.18,
+        "ci95_pp": [
+          -0.26,
+          -0.1
+        ],
+        "mcnemar_p": 1.1e-05
+      },
+      "reachable_183": {
+        "accuracy_diff_pp": -0.8,
+        "ci95_pp": [
+          -0.87,
+          -0.72
+        ],
+        "mcnemar_p": 1.3e-103
+      },
+      "old_100": {
+        "accuracy_diff_pp": -0.14,
+        "ci95_pp": [
+          -0.2,
+          -0.08
+        ],
+        "mcnemar_p": 6.2e-06
+      }
+    }
+  },
+  "variants": {
+    "variants_all": {
+      "ours": [
+        74.08,
+        71.1
+      ],
+      "glotlid": [
+        98.55,
+        99.14
+      ]
+    },
+    "variant:ace_Arab": {
+      "ours": [
+        93.77,
+        96.79
+      ],
+      "glotlid": [
+        99.6,
+        99.8
+      ]
+    },
+    "variant:bjn_Arab": {
+      "ours": [
+        98.32,
+        99.15
+      ],
+      "glotlid": [
+        99.31,
+        99.65
+      ]
+    },
+    "variant:kas_Deva": {
+      "ours": [
+        98.22,
+        99.1
+      ],
+      "glotlid": [
+        100.0,
+        100.0
+      ]
+    },
+    "variant:knc_Arab": {
+      "ours": [
+        54.15,
+        70.26
+      ],
+      "glotlid": [
+        93.48,
+        96.63
+      ]
+    },
+    "variant:min_Arab": {
+      "ours": [
+        0.0,
+        0.0
+      ],
+      "glotlid": [
+        98.91,
+        99.45
+      ]
+    },
+    "variant:taq_Tfng": {
+      "ours": [
+        100.0,
+        100.0
+      ],
+      "glotlid": [
+        100.0,
+        100.0
+      ]
+    }
+  },
+  "vs_v23_old100": {
+    "m1_accuracy": 98.79,
+    "m2_accuracy": 99.01,
+    "v23_accuracy": 99.34,
+    "m2_gap_pp": -0.33
+  },
+  "per_label_gaps": {
+    "behind": [
+      {
+        "label": "dyu",
+        "ours_f1": 3.07,
+        "other_f1": 83.46
+      },
+      {
+        "label": "bs",
+        "ours_f1": 39.26,
+        "other_f1": 67.94
+      },
+      {
+        "label": "taq",
+        "ours_f1": 75.9,
+        "other_f1": 96.95
+      },
+      {
+        "label": "bm",
+        "ours_f1": 63.69,
+        "other_f1": 83.37
+      },
+      {
+        "label": "kab",
+        "ours_f1": 83.71,
+        "other_f1": 97.49
+      }
+    ],
+    "ahead": [
+      {
+        "label": "hi",
+        "ours_f1": 82.97,
+        "other_f1": 70.72
+      },
+      {
+        "label": "ln",
+        "ours_f1": 99.51,
+        "other_f1": 89.59
+      },
+      {
+        "label": "kg",
+        "ours_f1": 93.46,
+        "other_f1": 84.93
+      },
+      {
+        "label": "id",
+        "ours_f1": 92.53,
+        "other_f1": 88.89
+      },
+      {
+        "label": "bho",
+        "ours_f1": 92.53,
+        "other_f1": 89.26
+      }
+    ]
+  },
+  "data_notes": [
+    "yue F1 3.68: FLORES yue is written Chinese (1001/1012 sentences have no Cantonese markers); 72% of the label is zh-yue Wikipedia, and adding spoken hkcancor lowered F1.",
+    "Arabic dialect labels: ar recall 99.8, F1 30.7; arz -24.5 pp and ajp -16.2 pp vs M1 because dialect items are absorbed into ar.",
+    "taq_Tfng fixed from 0% to 100% at the 100k cap; min_Arab stays 0% (no Arabic-script source); knc_Arab 54%.",
+    "dyu is limited to 8,925 MADLAD rows and is predicted bm in 95% of cases; bs swings 46.8 -> 39.3 pp between runs with the same recipe."
+  ],
+  "seed_control": {
+    "seeds": [
+      42,
+      43
+    ],
+    "dev_best_epoch": [
+      2,
+      5
+    ],
+    "dev_macro_f1": [
+      89.51,
+      89.71
+    ],
+    "groups": {
+      "all": {
+        "items": 190255,
+        "seed42": [
+          94.27,
+          93.58
+        ],
+        "seed43": [
+          94.56,
+          93.9
+        ],
+        "glotlid": [
+          94.44,
+          93.51
+        ]
+      },
+      "trainable_185": {
+        "items": 187219,
+        "seed42": [
+          95.8,
+          95.23
+        ],
+        "seed43": [
+          96.09,
+          95.61
+        ],
+        "glotlid": [
+          95.97,
+          95.14
+        ]
+      },
+      "reachable_183": {
+        "items": 185195,
+        "seed42": [
+          96.23,
+          95.73
+        ],
+        "seed43": [
+          96.43,
+          96.02
+        ],
+        "glotlid": [
+          97.02,
+          96.57
+        ]
+      },
+      "old_100": {
+        "items": 101200,
+        "seed42": [
+          99.01,
+          98.92
+        ],
+        "seed43": [
+          99.13,
+          99.15
+        ],
+        "glotlid": [
+          99.15,
+          99.15
+        ]
+      }
+    }
+  }
+}

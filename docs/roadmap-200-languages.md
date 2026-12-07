@@ -119,7 +119,7 @@ ship a label that is always withheld.
 |---|---|---|
 | **M0** | label set, FLORES-200 map, data inventory, licence decision | 192 clean labels found; 188 chosen. Six FLORES languages have no training source. See [M0 inventory](m0-language-inventory.md) |
 | **M1** | build at 20k rows/language, train baseline, evaluate | **Done 2026-12-06.** 188 labels, 3.51M rows, 8.4 MB int8. On the 185 trainable labels macro F1 95.11 against GlotLID v4's 95.14 — a tie inside the 0.03 pp seed spread (seed 43: 95.08) — with accuracy 0.32–0.40 pp behind. On all 188: 93.48 against 93.51. See [Exp H](experiments.md#exp-h-188-language-baseline-m1) |
-| **M2** | raise the cap to 100k where data exists; rebuild `yue` with HKCanCor (accepted); source or drop `acm`/`ajp`/`apc`; add second-script rows; seed control | M1 result holds or improves; seed control run |
+| **M2** | raise the cap to 100k where data exists; rebuild `yue` with HKCanCor (accepted); source or drop `acm`/`ajp`/`apc`; add second-script rows; seed control | **Done 2026-12-07.** 16.1M rows, 123 labels at 100k. On the 185: macro F1 95.23 and 95.61 against GlotLID's 95.14 (seeds 42/43), accuracy −0.18/+0.11; short text is now 0.8 pp ahead, the old 100 are within 0.2–0.3 pp of v23. See [Exp I](experiments.md#exp-i-m2-100k-rows-per-language) |
 | **M3** | acceptance calibration, int8 export, release candidate | calibrated coverage/precision reported; `.npz` verified against `.pt` |
 
 ## Cost and risks
