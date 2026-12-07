@@ -755,3 +755,53 @@ Two OpenLID-v3 tags were excluded from build 4 pending an owner decision: `Vukuz
 - The devtest report is from `reports/m1/flores_devtest_188.json` (local, ignored). The committed summary is [m1-baseline-results.json](m1-baseline-results.json); per-label gaps are in [m1-per-label-diff.csv](m1-per-label-diff.csv).
 
 **Next (M2).** Rebuild with `hkcancor` (accepted) and see whether `yue` recovers; decide `acm`/`ajp`/`apc` (drop or source them) rather than merging for the metric; keep `dyu` as a label until M2 data shows whether the `bm` confusion is fixable; raise the cap to 100k where the sources allow it; add second-script rows for the six variant files.
+
+## Exp I: M2, 100k rows per language
+
+**Question.** Does raising the cap from 20k to 100k rows recover the original 100 labels and widen the lead on the 185 trainable ones?
+
+**Data.** 16,090,728 training segments plus 15,540,316 isolated-word rows, 188 labels, 71,535 in-corpus validation rows. 123 labels reach the 100k cap; the smallest stay `apc` (41), `acm` (61), `ajp` (167), then `mni` (5,101), `shn` (5,438) and `dyu` (8,925). `yue` has 75,395 rows, of which 54,340 (72%) are the `zh-yue` Wikipedia, 7,074 `hkcancor`, 13,744 Tatoeba and 237 `mt560`; `ss` has 82,973.
+
+Four OpenLID-v3 tags that the 100k build touched are now named in the exclusion list instead of aborting their files: `bhojpuri` and `manipuri` are non-commercial; `pilar` (ast, CC0) and `koumankanmtdyufr` (bm, CC BY-SA Dyula-French data under `bam_Latn`) wait for an owner decision. Their labels keep the rows from the other sources.
+
+**Model.** Unchanged recipe, two seeds. Seed 42 selects epoch 2 (dev macro F1 89.51, early stop after epoch 4) and seed 43 selects epoch 5 (89.71, all six epochs); 18.5 minutes per epoch. The int8 export is 8.8 MB, 0.001 pp macro F1 from fp32 with the largest per-label change 0.34 pp.
+
+**Devtest, full sentences** (190,256 items, raw label):
+
+| Slice | Ours | GlotLID v4 restricted | GlotLID v4 unrestricted |
+|---|---:|---:|---:|
+| full | 94.27 / 93.58 | **94.44 / 93.51** | 93.95 / 93.08 |
+| ≤20 | **81.72 / 81.05** | 80.95 / 80.34 | 78.16 / 79.28 |
+| 21–50 | **91.81 / 91.08** | 91.65 / 90.80 | 90.77 / 90.26 |
+| 51–100 | 94.33 / **93.25** | 94.43 / 93.12 | 93.89 / 92.68 |
+| >100 | 95.69 / **93.89** | 95.91 / 93.84 | 95.40 / 93.42 |
+
+**Label groups**, same item-level definition as Exp H:
+
+| Group | Labels | Items | Ours | GlotLID v4 restricted |
+|---|---:|---:|---:|---:|
+| all declared | 188 | 190,255 | 94.27 / **93.58** | **94.44** / 93.51 |
+| trainable | 185 | 187,219 | 95.80 / **95.23** | **95.97** / 95.14 |
+| GlotLID-reachable | 183 | 185,195 | 96.23 / 95.73 | **97.02 / 96.57** |
+| original 100 | 100 | 101,200 | **99.01** / 98.92 | **99.15 / 99.15** |
+| new 88 | 88 | 89,055 | 88.89 / **89.29** | **89.10** / 88.96 |
+
+Paired accuracy difference, ours − GlotLID restricted: 185 labels −0.18 pp (95% CI −0.26..−0.10, p=1.1e-5); 183 labels −0.80 pp (−0.87..−0.72); original 100 −0.14 pp (−0.20..−0.08).
+
+**Script variants.** `taq_Tfng` moves from 0% to 100% because the 100k build finally gives `taq` enough Tifinagh rows (46,989 rows total, both scripts). `min_Arab` stays at 0% — OpenLID has no `min_Arab` file and no other source provides Arabic-script Minangkabau. `knc_Arab` stays at 54%, `ace_Arab` 93.8%.
+
+**Reading.**
+
+- The 5× cap closes most of the accuracy gap on the 185 labels: −0.40 pp at M1 becomes −0.18 (seed 42) and +0.11 (seed 43). Macro F1 moves from 95.11 to 95.23 and 95.61, against GlotLID's 95.14, i.e. +0.09 and +0.47. The two seeds straddle zero on accuracy and bracket a small lead on macro F1, so the honest reading is **level with GlotLID within seed noise**, with a possible small macro-F1 advantage, not a proven lead. The seed spread itself is 0.29 pp accuracy and 0.39 pp macro F1 on the 185 labels.
+- Short text flips from behind to ahead: 81.72% against 80.95% at ≤20 characters, where M1 scored 79.80%. The word-row feature is unchanged, so this is data volume.
+- The original 100 recover 0.22–0.34 of the 0.55 pp lost at 20k (98.79 → 99.01 and 99.13) but stay 0.21–0.33 pp behind v23 (99.34). v23 had 150k rows and 100 classes; M2 has 100k and 188.
+- The 183-label gap is unchanged at about 0.8 pp and is concentrated in a handful of labels with one weak source: `dyu` (3.1 vs 83.5; 8,925 MADLAD rows only), `bs` (39.3 vs 67.9), `taq` (75.9 vs 96.9; the Tifinagh gain cost Latin accuracy), `bm` (63.7 vs 83.4), `kab` (83.7 vs 97.5). More rows of the same kind will not close these.
+- `yue` falls to 3.68 (M1: 9.76). At 100k the Wikipedia share of the label rose to 72%, and the FLORES `yue` items are written Chinese: 1,001 of 1,012 sentences contain none of the Cantonese markers (`佢`, `嘅`, `咗`, `唔`, `係`, `喺`). Training on spoken Cantonese cannot move a label whose evaluation text is a written variety; the label should be kept as a documented limitation or dropped, not tuned.
+- The Arabic dialect labels behave the same way at 100k: `ar` recall is 99.8 but its F1 is 30.7 because `acm`/`ajp`/`apc`/`ary`/`arz` items are absorbed into it; `arz` drops 24.5 pp and `ajp` 16.2 pp against M1 while their training data stays at 41–165 rows. This is the label-set question, not a model regression.
+- `ak` gains 22.6 pp (53,231 rows) and `kmb`, `mos`, `tum`, `umb` gain 5–7 pp: more rows do help labels that have a real corpus.
+
+**Caveats.**
+
+- Two seeds. On the 185 labels the seed spread is 0.29 pp accuracy and 0.39 pp macro F1; `bs` moves 46.8 → 39.3 and `taq` 81.7 → 75.9 between the two corpora with the same recipe, so per-label differences below ~1 pp are noise. The short-text gain (about 2 pp over M1 on both the 188 and the 185 populations) and the old-100 recovery are larger than the spread; the 0.8 pp deficit on the 183 GlotLID-reachable labels is reproduced by both seeds (−0.80 and −0.59 accuracy).
+- No acceptance policy; coverage is 100% by construction.
+- The committed summary is [m2-baseline-results.json](m2-baseline-results.json); per-label gaps are in [m2-per-label-diff.csv](m2-per-label-diff.csv). Seed 43's devtest report is in `reports/m2/seed43/` (local, ignored); the committed summary carries both seeds.
