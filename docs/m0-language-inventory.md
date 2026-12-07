@@ -121,9 +121,9 @@ Three labels need a source code that differs from the label: `bho` (Bhojpuri)
 uses Wikipedia `bh`, `yue` (Cantonese) uses `zh-yue`, and `nb` (Norwegian
 Bokmål) keeps `no`. The map in `data/flores188_map.json` stores these decisions
 per label, and `prepare_multidomain_data.py` prefers them over its hardcoded 100
-label table. `acm`, `ajp` and `apc` stay in the declared set although only
-Tatoeba supplies 41–165 rows; they are reported separately and merged or dropped
-in M2 rather than silently removed now.
+label table. `acm`, `ajp` and `apc` stayed in the declared set during M1 although only
+Tatoeba supplied 41–165 rows; they were merged into `ar` on 2026-12-07, so the
+shipped set is 185 (`data/languages-185.json`).
 
 ## Risks confirmed by the inventory
 

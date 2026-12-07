@@ -754,7 +754,7 @@ Two OpenLID-v3 tags were excluded from build 4 pending an owner decision: `Vukuz
 - No acceptance policy was fitted. Coverage is 100% by construction and the abstention behaviour of the 188-label model is unmeasured.
 - The devtest report is from `reports/m1/flores_devtest_188.json` (local, ignored). The committed summary is [m1-baseline-results.json](m1-baseline-results.json); per-label gaps are in [m1-per-label-diff.csv](m1-per-label-diff.csv).
 
-**Next (M2).** Rebuild with `hkcancor` (accepted) and see whether `yue` recovers; decide `acm`/`ajp`/`apc` (drop or source them) rather than merging for the metric; keep `dyu` as a label until M2 data shows whether the `bm` confusion is fixable; raise the cap to 100k where the sources allow it; add second-script rows for the six variant files.
+**Next (M2).** Rebuild with `hkcancor` (accepted) and see whether `yue` recovers; keep `dyu` as a label until M2 data shows whether the `bm` confusion is fixable; raise the cap to 100k where the sources allow it; add second-script rows for the six variant files. `acm`/`ajp`/`apc` were later merged into `ar` because no licensed source exists (Exp I).
 
 ## Exp I: M2, 100k rows per language
 
@@ -799,6 +799,8 @@ Paired accuracy difference, ours − GlotLID restricted: 185 labels −0.18 pp (
 - `yue` falls to 3.68 (M1: 9.76). At 100k the Wikipedia share of the label rose to 72%, and the FLORES `yue` items are written Chinese: 1,001 of 1,012 sentences contain none of the Cantonese markers (`佢`, `嘅`, `咗`, `唔`, `係`, `喺`). Training on spoken Cantonese cannot move a label whose evaluation text is a written variety; the label should be kept as a documented limitation or dropped, not tuned.
 - The Arabic dialect labels behave the same way at 100k: `ar` recall is 99.8 but its F1 is 30.7 because `acm`/`ajp`/`apc`/`ary`/`arz` items are absorbed into it; `arz` drops 24.5 pp and `ajp` 16.2 pp against M1 while their training data stays at 41–165 rows. This is the label-set question, not a model regression.
 - `ak` gains 22.6 pp (53,231 rows) and `kmb`, `mos`, `tum`, `umb` gain 5–7 pp: more rows do help labels that have a real corpus.
+
+**Label-set change after M2 (2026-12-07).** `acm`, `ajp` and `apc` are merged into `ar`. The only sources for them were 41–167 Tatoeba sentences; MADAR, the one corpus that covers them properly, is research-only (no modification, no redistribution, no commercial use), and the alternatives are tweets (Twitter terms) or GPL/no-licence corpora. The shipped set is therefore 185 labels (`data/languages-185.json`, `data/flores185_map.json`); their FLORES files stay as variants of `ar` for reporting. The numbers in this section are the 188-label run and stay as the evidence that led to the merge.
 
 **Caveats.**
 

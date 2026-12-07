@@ -1,0 +1,1537 @@
+{
+  "about": "185 labels: the 188-label set minus acm, ajp and apc, which are merged into ar on 2026-12-07 (no licensed training source). Their FLORES files are kept as variants of ar for reporting only. Generated from data/languages-188.json and data/flores188_map.json.",
+  "labels": {
+    "af": "afr_Latn",
+    "am": "amh_Ethi",
+    "ar": "arb_Arab",
+    "as": "asm_Beng",
+    "az": "azj_Latn",
+    "be": "bel_Cyrl",
+    "bg": "bul_Cyrl",
+    "bn": "ben_Beng",
+    "bo": "bod_Tibt",
+    "bs": "bos_Latn",
+    "ca": "cat_Latn",
+    "cs": "ces_Latn",
+    "cy": "cym_Latn",
+    "da": "dan_Latn",
+    "de": "deu_Latn",
+    "el": "ell_Grek",
+    "en": "eng_Latn",
+    "es": "spa_Latn",
+    "et": "est_Latn",
+    "eu": "eus_Latn",
+    "fa": "pes_Arab",
+    "fi": "fin_Latn",
+    "fr": "fra_Latn",
+    "ga": "gle_Latn",
+    "gl": "glg_Latn",
+    "gn": "grn_Latn",
+    "gu": "guj_Gujr",
+    "ha": "hau_Latn",
+    "he": "heb_Hebr",
+    "hi": "hin_Deva",
+    "hr": "hrv_Latn",
+    "ht": "hat_Latn",
+    "hu": "hun_Latn",
+    "hy": "hye_Armn",
+    "id": "ind_Latn",
+    "ig": "ibo_Latn",
+    "is": "isl_Latn",
+    "it": "ita_Latn",
+    "ja": "jpn_Jpan",
+    "jv": "jav_Latn",
+    "ka": "kat_Geor",
+    "kk": "kaz_Cyrl",
+    "km": "khm_Khmr",
+    "kn": "kan_Knda",
+    "ko": "kor_Hang",
+    "ku": "kmr_Latn",
+    "ky": "kir_Cyrl",
+    "lb": "ltz_Latn",
+    "lo": "lao_Laoo",
+    "lt": "lit_Latn",
+    "lv": "lvs_Latn",
+    "mg": "plt_Latn",
+    "mk": "mkd_Cyrl",
+    "ml": "mal_Mlym",
+    "mn": "khk_Cyrl",
+    "mr": "mar_Deva",
+    "ms": "zsm_Latn",
+    "mt": "mlt_Latn",
+    "my": "mya_Mymr",
+    "nb": "nob_Latn",
+    "ne": "npi_Deva",
+    "nl": "nld_Latn",
+    "om": "gaz_Latn",
+    "or": "ory_Orya",
+    "pa": "pan_Guru",
+    "pl": "pol_Latn",
+    "ps": "pbt_Arab",
+    "pt": "por_Latn",
+    "qu": "quy_Latn",
+    "ro": "ron_Latn",
+    "ru": "rus_Cyrl",
+    "rw": "kin_Latn",
+    "sd": "snd_Arab",
+    "si": "sin_Sinh",
+    "sk": "slk_Latn",
+    "sl": "slv_Latn",
+    "sn": "sna_Latn",
+    "so": "som_Latn",
+    "sq": "als_Latn",
+    "sr": "srp_Cyrl",
+    "su": "sun_Latn",
+    "sv": "swe_Latn",
+    "sw": "swh_Latn",
+    "ta": "tam_Taml",
+    "te": "tel_Telu",
+    "tg": "tgk_Cyrl",
+    "th": "tha_Thai",
+    "tk": "tuk_Latn",
+    "tl": "tgl_Latn",
+    "tn": "tsn_Latn",
+    "tr": "tur_Latn",
+    "tt": "tat_Cyrl",
+    "ug": "uig_Arab",
+    "uk": "ukr_Cyrl",
+    "ur": "urd_Arab",
+    "uz": "uzn_Latn",
+    "vi": "vie_Latn",
+    "yi": "ydd_Hebr",
+    "yo": "yor_Latn",
+    "zh": "zho_Hans",
+    "ace": "ace_Latn",
+    "ak": "aka_Latn",
+    "ary": "ary_Arab",
+    "arz": "arz_Arab",
+    "ast": "ast_Latn",
+    "awa": "awa_Deva",
+    "ayr": "ayr_Latn",
+    "ba": "bak_Cyrl",
+    "ban": "ban_Latn",
+    "bem": "bem_Latn",
+    "bho": "bho_Deva",
+    "bjn": "bjn_Latn",
+    "bm": "bam_Latn",
+    "bug": "bug_Latn",
+    "ceb": "ceb_Latn",
+    "cjk": "cjk_Latn",
+    "crh": "crh_Latn",
+    "dik": "dik_Latn",
+    "dyu": "dyu_Latn",
+    "dz": "dzo_Tibt",
+    "ee": "ewe_Latn",
+    "eo": "epo_Latn",
+    "fj": "fij_Latn",
+    "fo": "fao_Latn",
+    "fon": "fon_Latn",
+    "fur": "fur_Latn",
+    "fuv": "fuv_Latn",
+    "gd": "gla_Latn",
+    "hne": "hne_Deva",
+    "ilo": "ilo_Latn",
+    "kab": "kab_Latn",
+    "kac": "kac_Latn",
+    "kam": "kam_Latn",
+    "kbp": "kbp_Latn",
+    "kea": "kea_Latn",
+    "kg": "kon_Latn",
+    "ki": "kik_Latn",
+    "kmb": "kmb_Latn",
+    "knc": "knc_Latn",
+    "ks": "kas_Arab",
+    "lg": "lug_Latn",
+    "li": "lim_Latn",
+    "lij": "lij_Latn",
+    "lmo": "lmo_Latn",
+    "ln": "lin_Latn",
+    "ltg": "ltg_Latn",
+    "lua": "lua_Latn",
+    "luo": "luo_Latn",
+    "lus": "lus_Latn",
+    "mag": "mag_Deva",
+    "mai": "mai_Deva",
+    "mi": "mri_Latn",
+    "min": "min_Latn",
+    "mni": "mni_Beng",
+    "mos": "mos_Latn",
+    "nso": "nso_Latn",
+    "nus": "nus_Latn",
+    "ny": "nya_Latn",
+    "oc": "oci_Latn",
+    "pag": "pag_Latn",
+    "pap": "pap_Latn",
+    "rn": "run_Latn",
+    "sa": "san_Deva",
+    "sat": "sat_Olck",
+    "sc": "srd_Latn",
+    "scn": "scn_Latn",
+    "sg": "sag_Latn",
+    "shn": "shn_Mymr",
+    "sm": "smo_Latn",
+    "ss": "ssw_Latn",
+    "st": "sot_Latn",
+    "szl": "szl_Latn",
+    "taq": "taq_Latn",
+    "ti": "tir_Ethi",
+    "tpi": "tpi_Latn",
+    "ts": "tso_Latn",
+    "tum": "tum_Latn",
+    "tw": "twi_Latn",
+    "umb": "umb_Latn",
+    "vec": "vec_Latn",
+    "war": "war_Latn",
+    "wo": "wol_Latn",
+    "xh": "xho_Latn",
+    "yue": "yue_Hant",
+    "zu": "zul_Latn"
+  },
+  "flores": {
+    "afr_Latn": "af",
+    "amh_Ethi": "am",
+    "arb_Arab": "ar",
+    "asm_Beng": "as",
+    "azj_Latn": "az",
+    "bel_Cyrl": "be",
+    "bul_Cyrl": "bg",
+    "ben_Beng": "bn",
+    "bod_Tibt": "bo",
+    "bos_Latn": "bs",
+    "cat_Latn": "ca",
+    "ces_Latn": "cs",
+    "cym_Latn": "cy",
+    "dan_Latn": "da",
+    "deu_Latn": "de",
+    "ell_Grek": "el",
+    "eng_Latn": "en",
+    "spa_Latn": "es",
+    "est_Latn": "et",
+    "eus_Latn": "eu",
+    "pes_Arab": "fa",
+    "fin_Latn": "fi",
+    "fra_Latn": "fr",
+    "gle_Latn": "ga",
+    "glg_Latn": "gl",
+    "grn_Latn": "gn",
+    "guj_Gujr": "gu",
+    "hau_Latn": "ha",
+    "heb_Hebr": "he",
+    "hin_Deva": "hi",
+    "hrv_Latn": "hr",
+    "hat_Latn": "ht",
+    "hun_Latn": "hu",
+    "hye_Armn": "hy",
+    "ind_Latn": "id",
+    "ibo_Latn": "ig",
+    "isl_Latn": "is",
+    "ita_Latn": "it",
+    "jpn_Jpan": "ja",
+    "jav_Latn": "jv",
+    "kat_Geor": "ka",
+    "kaz_Cyrl": "kk",
+    "khm_Khmr": "km",
+    "kan_Knda": "kn",
+    "kor_Hang": "ko",
+    "kmr_Latn": "ku",
+    "kir_Cyrl": "ky",
+    "ltz_Latn": "lb",
+    "lao_Laoo": "lo",
+    "lit_Latn": "lt",
+    "lvs_Latn": "lv",
+    "plt_Latn": "mg",
+    "mkd_Cyrl": "mk",
+    "mal_Mlym": "ml",
+    "khk_Cyrl": "mn",
+    "mar_Deva": "mr",
+    "zsm_Latn": "ms",
+    "mlt_Latn": "mt",
+    "mya_Mymr": "my",
+    "nob_Latn": "nb",
+    "npi_Deva": "ne",
+    "nld_Latn": "nl",
+    "gaz_Latn": "om",
+    "ory_Orya": "or",
+    "pan_Guru": "pa",
+    "pol_Latn": "pl",
+    "pbt_Arab": "ps",
+    "por_Latn": "pt",
+    "quy_Latn": "qu",
+    "ron_Latn": "ro",
+    "rus_Cyrl": "ru",
+    "kin_Latn": "rw",
+    "snd_Arab": "sd",
+    "sin_Sinh": "si",
+    "slk_Latn": "sk",
+    "slv_Latn": "sl",
+    "sna_Latn": "sn",
+    "som_Latn": "so",
+    "als_Latn": "sq",
+    "srp_Cyrl": "sr",
+    "sun_Latn": "su",
+    "swe_Latn": "sv",
+    "swh_Latn": "sw",
+    "tam_Taml": "ta",
+    "tel_Telu": "te",
+    "tgk_Cyrl": "tg",
+    "tha_Thai": "th",
+    "tuk_Latn": "tk",
+    "tgl_Latn": "tl",
+    "tsn_Latn": "tn",
+    "tur_Latn": "tr",
+    "tat_Cyrl": "tt",
+    "uig_Arab": "ug",
+    "ukr_Cyrl": "uk",
+    "urd_Arab": "ur",
+    "uzn_Latn": "uz",
+    "vie_Latn": "vi",
+    "ydd_Hebr": "yi",
+    "yor_Latn": "yo",
+    "zho_Hans": "zh",
+    "ace_Latn": "ace",
+    "acm_Arab": "acm",
+    "ajp_Arab": "ajp",
+    "aka_Latn": "ak",
+    "apc_Arab": "apc",
+    "ary_Arab": "ary",
+    "arz_Arab": "arz",
+    "ast_Latn": "ast",
+    "awa_Deva": "awa",
+    "ayr_Latn": "ayr",
+    "bak_Cyrl": "ba",
+    "ban_Latn": "ban",
+    "bem_Latn": "bem",
+    "bho_Deva": "bho",
+    "bjn_Latn": "bjn",
+    "bam_Latn": "bm",
+    "bug_Latn": "bug",
+    "ceb_Latn": "ceb",
+    "cjk_Latn": "cjk",
+    "crh_Latn": "crh",
+    "dik_Latn": "dik",
+    "dyu_Latn": "dyu",
+    "dzo_Tibt": "dz",
+    "ewe_Latn": "ee",
+    "epo_Latn": "eo",
+    "fij_Latn": "fj",
+    "fao_Latn": "fo",
+    "fon_Latn": "fon",
+    "fur_Latn": "fur",
+    "fuv_Latn": "fuv",
+    "gla_Latn": "gd",
+    "hne_Deva": "hne",
+    "ilo_Latn": "ilo",
+    "kab_Latn": "kab",
+    "kac_Latn": "kac",
+    "kam_Latn": "kam",
+    "kbp_Latn": "kbp",
+    "kea_Latn": "kea",
+    "kon_Latn": "kg",
+    "kik_Latn": "ki",
+    "kmb_Latn": "kmb",
+    "knc_Latn": "knc",
+    "kas_Arab": "ks",
+    "lug_Latn": "lg",
+    "lim_Latn": "li",
+    "lij_Latn": "lij",
+    "lmo_Latn": "lmo",
+    "lin_Latn": "ln",
+    "ltg_Latn": "ltg",
+    "lua_Latn": "lua",
+    "luo_Latn": "luo",
+    "lus_Latn": "lus",
+    "mag_Deva": "mag",
+    "mai_Deva": "mai",
+    "mri_Latn": "mi",
+    "min_Latn": "min",
+    "mni_Beng": "mni",
+    "mos_Latn": "mos",
+    "nso_Latn": "nso",
+    "nus_Latn": "nus",
+    "nya_Latn": "ny",
+    "oci_Latn": "oc",
+    "pag_Latn": "pag",
+    "pap_Latn": "pap",
+    "run_Latn": "rn",
+    "san_Deva": "sa",
+    "sat_Olck": "sat",
+    "srd_Latn": "sc",
+    "scn_Latn": "scn",
+    "sag_Latn": "sg",
+    "shn_Mymr": "shn",
+    "smo_Latn": "sm",
+    "ssw_Latn": "ss",
+    "sot_Latn": "st",
+    "szl_Latn": "szl",
+    "taq_Latn": "taq",
+    "tir_Ethi": "ti",
+    "tpi_Latn": "tpi",
+    "tso_Latn": "ts",
+    "tum_Latn": "tum",
+    "twi_Latn": "tw",
+    "umb_Latn": "umb",
+    "vec_Latn": "vec",
+    "war_Latn": "war",
+    "wol_Latn": "wo",
+    "xho_Latn": "xh",
+    "yue_Hant": "yue",
+    "zul_Latn": "zu"
+  },
+  "files": {
+    "af": [
+      "afr_Latn"
+    ],
+    "am": [
+      "amh_Ethi"
+    ],
+    "ar": [
+      "arb_Arab",
+      "acm_Arab",
+      "ajp_Arab",
+      "apc_Arab"
+    ],
+    "as": [
+      "asm_Beng"
+    ],
+    "az": [
+      "azj_Latn"
+    ],
+    "be": [
+      "bel_Cyrl"
+    ],
+    "bg": [
+      "bul_Cyrl"
+    ],
+    "bn": [
+      "ben_Beng"
+    ],
+    "bo": [
+      "bod_Tibt"
+    ],
+    "bs": [
+      "bos_Latn"
+    ],
+    "ca": [
+      "cat_Latn"
+    ],
+    "cs": [
+      "ces_Latn"
+    ],
+    "cy": [
+      "cym_Latn"
+    ],
+    "da": [
+      "dan_Latn"
+    ],
+    "de": [
+      "deu_Latn"
+    ],
+    "el": [
+      "ell_Grek"
+    ],
+    "en": [
+      "eng_Latn"
+    ],
+    "es": [
+      "spa_Latn"
+    ],
+    "et": [
+      "est_Latn"
+    ],
+    "eu": [
+      "eus_Latn"
+    ],
+    "fa": [
+      "pes_Arab"
+    ],
+    "fi": [
+      "fin_Latn"
+    ],
+    "fr": [
+      "fra_Latn"
+    ],
+    "ga": [
+      "gle_Latn"
+    ],
+    "gl": [
+      "glg_Latn"
+    ],
+    "gn": [
+      "grn_Latn"
+    ],
+    "gu": [
+      "guj_Gujr"
+    ],
+    "ha": [
+      "hau_Latn"
+    ],
+    "he": [
+      "heb_Hebr"
+    ],
+    "hi": [
+      "hin_Deva"
+    ],
+    "hr": [
+      "hrv_Latn"
+    ],
+    "ht": [
+      "hat_Latn"
+    ],
+    "hu": [
+      "hun_Latn"
+    ],
+    "hy": [
+      "hye_Armn"
+    ],
+    "id": [
+      "ind_Latn"
+    ],
+    "ig": [
+      "ibo_Latn"
+    ],
+    "is": [
+      "isl_Latn"
+    ],
+    "it": [
+      "ita_Latn"
+    ],
+    "ja": [
+      "jpn_Jpan"
+    ],
+    "jv": [
+      "jav_Latn"
+    ],
+    "ka": [
+      "kat_Geor"
+    ],
+    "kk": [
+      "kaz_Cyrl"
+    ],
+    "km": [
+      "khm_Khmr"
+    ],
+    "kn": [
+      "kan_Knda"
+    ],
+    "ko": [
+      "kor_Hang"
+    ],
+    "ku": [
+      "kmr_Latn"
+    ],
+    "ky": [
+      "kir_Cyrl"
+    ],
+    "lb": [
+      "ltz_Latn"
+    ],
+    "lo": [
+      "lao_Laoo"
+    ],
+    "lt": [
+      "lit_Latn"
+    ],
+    "lv": [
+      "lvs_Latn"
+    ],
+    "mg": [
+      "plt_Latn"
+    ],
+    "mk": [
+      "mkd_Cyrl"
+    ],
+    "ml": [
+      "mal_Mlym"
+    ],
+    "mn": [
+      "khk_Cyrl"
+    ],
+    "mr": [
+      "mar_Deva"
+    ],
+    "ms": [
+      "zsm_Latn"
+    ],
+    "mt": [
+      "mlt_Latn"
+    ],
+    "my": [
+      "mya_Mymr"
+    ],
+    "nb": [
+      "nob_Latn"
+    ],
+    "ne": [
+      "npi_Deva"
+    ],
+    "nl": [
+      "nld_Latn"
+    ],
+    "om": [
+      "gaz_Latn"
+    ],
+    "or": [
+      "ory_Orya"
+    ],
+    "pa": [
+      "pan_Guru"
+    ],
+    "pl": [
+      "pol_Latn"
+    ],
+    "ps": [
+      "pbt_Arab"
+    ],
+    "pt": [
+      "por_Latn"
+    ],
+    "qu": [
+      "quy_Latn"
+    ],
+    "ro": [
+      "ron_Latn"
+    ],
+    "ru": [
+      "rus_Cyrl"
+    ],
+    "rw": [
+      "kin_Latn"
+    ],
+    "sd": [
+      "snd_Arab"
+    ],
+    "si": [
+      "sin_Sinh"
+    ],
+    "sk": [
+      "slk_Latn"
+    ],
+    "sl": [
+      "slv_Latn"
+    ],
+    "sn": [
+      "sna_Latn"
+    ],
+    "so": [
+      "som_Latn"
+    ],
+    "sq": [
+      "als_Latn"
+    ],
+    "sr": [
+      "srp_Cyrl"
+    ],
+    "su": [
+      "sun_Latn"
+    ],
+    "sv": [
+      "swe_Latn"
+    ],
+    "sw": [
+      "swh_Latn"
+    ],
+    "ta": [
+      "tam_Taml"
+    ],
+    "te": [
+      "tel_Telu"
+    ],
+    "tg": [
+      "tgk_Cyrl"
+    ],
+    "th": [
+      "tha_Thai"
+    ],
+    "tk": [
+      "tuk_Latn"
+    ],
+    "tl": [
+      "tgl_Latn"
+    ],
+    "tn": [
+      "tsn_Latn"
+    ],
+    "tr": [
+      "tur_Latn"
+    ],
+    "tt": [
+      "tat_Cyrl"
+    ],
+    "ug": [
+      "uig_Arab"
+    ],
+    "uk": [
+      "ukr_Cyrl"
+    ],
+    "ur": [
+      "urd_Arab"
+    ],
+    "uz": [
+      "uzn_Latn"
+    ],
+    "vi": [
+      "vie_Latn"
+    ],
+    "yi": [
+      "ydd_Hebr"
+    ],
+    "yo": [
+      "yor_Latn"
+    ],
+    "zh": [
+      "zho_Hans"
+    ],
+    "ace": [
+      "ace_Arab",
+      "ace_Latn"
+    ],
+    "ak": [
+      "aka_Latn"
+    ],
+    "ary": [
+      "ary_Arab"
+    ],
+    "arz": [
+      "arz_Arab"
+    ],
+    "ast": [
+      "ast_Latn"
+    ],
+    "awa": [
+      "awa_Deva"
+    ],
+    "ayr": [
+      "ayr_Latn"
+    ],
+    "ba": [
+      "bak_Cyrl"
+    ],
+    "ban": [
+      "ban_Latn"
+    ],
+    "bem": [
+      "bem_Latn"
+    ],
+    "bho": [
+      "bho_Deva"
+    ],
+    "bjn": [
+      "bjn_Arab",
+      "bjn_Latn"
+    ],
+    "bm": [
+      "bam_Latn"
+    ],
+    "bug": [
+      "bug_Latn"
+    ],
+    "ceb": [
+      "ceb_Latn"
+    ],
+    "cjk": [
+      "cjk_Latn"
+    ],
+    "crh": [
+      "crh_Latn"
+    ],
+    "dik": [
+      "dik_Latn"
+    ],
+    "dyu": [
+      "dyu_Latn"
+    ],
+    "dz": [
+      "dzo_Tibt"
+    ],
+    "ee": [
+      "ewe_Latn"
+    ],
+    "eo": [
+      "epo_Latn"
+    ],
+    "fj": [
+      "fij_Latn"
+    ],
+    "fo": [
+      "fao_Latn"
+    ],
+    "fon": [
+      "fon_Latn"
+    ],
+    "fur": [
+      "fur_Latn"
+    ],
+    "fuv": [
+      "fuv_Latn"
+    ],
+    "gd": [
+      "gla_Latn"
+    ],
+    "hne": [
+      "hne_Deva"
+    ],
+    "ilo": [
+      "ilo_Latn"
+    ],
+    "kab": [
+      "kab_Latn"
+    ],
+    "kac": [
+      "kac_Latn"
+    ],
+    "kam": [
+      "kam_Latn"
+    ],
+    "kbp": [
+      "kbp_Latn"
+    ],
+    "kea": [
+      "kea_Latn"
+    ],
+    "kg": [
+      "kon_Latn"
+    ],
+    "ki": [
+      "kik_Latn"
+    ],
+    "kmb": [
+      "kmb_Latn"
+    ],
+    "knc": [
+      "knc_Arab",
+      "knc_Latn"
+    ],
+    "ks": [
+      "kas_Arab",
+      "kas_Deva"
+    ],
+    "lg": [
+      "lug_Latn"
+    ],
+    "li": [
+      "lim_Latn"
+    ],
+    "lij": [
+      "lij_Latn"
+    ],
+    "lmo": [
+      "lmo_Latn"
+    ],
+    "ln": [
+      "lin_Latn"
+    ],
+    "ltg": [
+      "ltg_Latn"
+    ],
+    "lua": [
+      "lua_Latn"
+    ],
+    "luo": [
+      "luo_Latn"
+    ],
+    "lus": [
+      "lus_Latn"
+    ],
+    "mag": [
+      "mag_Deva"
+    ],
+    "mai": [
+      "mai_Deva"
+    ],
+    "mi": [
+      "mri_Latn"
+    ],
+    "min": [
+      "min_Arab",
+      "min_Latn"
+    ],
+    "mni": [
+      "mni_Beng"
+    ],
+    "mos": [
+      "mos_Latn"
+    ],
+    "nso": [
+      "nso_Latn"
+    ],
+    "nus": [
+      "nus_Latn"
+    ],
+    "ny": [
+      "nya_Latn"
+    ],
+    "oc": [
+      "oci_Latn"
+    ],
+    "pag": [
+      "pag_Latn"
+    ],
+    "pap": [
+      "pap_Latn"
+    ],
+    "rn": [
+      "run_Latn"
+    ],
+    "sa": [
+      "san_Deva"
+    ],
+    "sat": [
+      "sat_Olck"
+    ],
+    "sc": [
+      "srd_Latn"
+    ],
+    "scn": [
+      "scn_Latn"
+    ],
+    "sg": [
+      "sag_Latn"
+    ],
+    "shn": [
+      "shn_Mymr"
+    ],
+    "sm": [
+      "smo_Latn"
+    ],
+    "ss": [
+      "ssw_Latn"
+    ],
+    "st": [
+      "sot_Latn"
+    ],
+    "szl": [
+      "szl_Latn"
+    ],
+    "taq": [
+      "taq_Latn",
+      "taq_Tfng"
+    ],
+    "ti": [
+      "tir_Ethi"
+    ],
+    "tpi": [
+      "tpi_Latn"
+    ],
+    "ts": [
+      "tso_Latn"
+    ],
+    "tum": [
+      "tum_Latn"
+    ],
+    "tw": [
+      "twi_Latn"
+    ],
+    "umb": [
+      "umb_Latn"
+    ],
+    "vec": [
+      "vec_Latn"
+    ],
+    "war": [
+      "war_Latn"
+    ],
+    "wo": [
+      "wol_Latn"
+    ],
+    "xh": [
+      "xho_Latn"
+    ],
+    "yue": [
+      "yue_Hant"
+    ],
+    "zu": [
+      "zul_Latn"
+    ]
+  },
+  "sources": {
+    "ace": {
+      "madlad": "ace",
+      "wikipedia": "ace",
+      "openlid": [
+        "data/ace_Arab.parquet",
+        "data/ace_Latn.parquet"
+      ]
+    },
+    "ak": {
+      "madlad": "ak"
+    },
+    "ary": {
+      "wikipedia": "ary",
+      "tatoeba": "ary"
+    },
+    "arz": {
+      "wikipedia": "arz",
+      "tatoeba": "arz"
+    },
+    "ast": {
+      "wikipedia": "ast",
+      "tatoeba": "ast",
+      "openlid": [
+        "data/ast_Latn.parquet"
+      ]
+    },
+    "awa": {
+      "madlad": "awa",
+      "wikipedia": "awa",
+      "tatoeba": "awa",
+      "openlid": [
+        "data/awa_Deva.parquet"
+      ]
+    },
+    "ayr": {
+      "openlid": [
+        "data/ayr_Latn.parquet"
+      ]
+    },
+    "ba": {
+      "madlad": "ba",
+      "wikipedia": "ba",
+      "tatoeba": "bak",
+      "openlid": [
+        "data/bak_Cyrl.parquet"
+      ]
+    },
+    "ban": {
+      "madlad": "ban",
+      "wikipedia": "ban",
+      "tatoeba": "ban",
+      "openlid": [
+        "data/ban_Latn.parquet"
+      ]
+    },
+    "bem": {
+      "openlid": [
+        "data/bem_Latn.parquet"
+      ]
+    },
+    "bho": {
+      "madlad": "bho",
+      "wikipedia": "bh",
+      "tatoeba": "bho",
+      "openlid": [
+        "data/bho_Deva.parquet"
+      ]
+    },
+    "bjn": {
+      "wikipedia": "bjn",
+      "tatoeba": "bjn",
+      "openlid": [
+        "data/bjn_Arab.parquet",
+        "data/bjn_Latn.parquet"
+      ]
+    },
+    "bm": {
+      "madlad": "bm",
+      "wikipedia": "bm",
+      "tatoeba": "bam",
+      "openlid": [
+        "data/bam_Latn.parquet"
+      ]
+    },
+    "bug": {
+      "wikipedia": "bug",
+      "openlid": [
+        "data/bug_Latn.parquet"
+      ]
+    },
+    "ceb": {
+      "madlad": "ceb",
+      "wikipedia": "ceb",
+      "tatoeba": "ceb",
+      "openlid": [
+        "data/ceb_Latn.parquet"
+      ]
+    },
+    "cjk": {
+      "openlid": [
+        "data/cjk_Latn.parquet"
+      ]
+    },
+    "crh": {
+      "madlad": "crh",
+      "wikipedia": "crh",
+      "tatoeba": "crh",
+      "openlid": [
+        "data/crh_Latn.parquet"
+      ]
+    },
+    "dik": {
+      "openlid": [
+        "data/dik_Latn.parquet"
+      ]
+    },
+    "dyu": {
+      "madlad": "dyu"
+    },
+    "dz": {
+      "madlad": "dz",
+      "wikipedia": "dz",
+      "openlid": [
+        "data/dzo_Tibt.parquet"
+      ]
+    },
+    "ee": {
+      "madlad": "ee",
+      "wikipedia": "ee",
+      "tatoeba": "ewe",
+      "openlid": [
+        "data/ewe_Latn.parquet"
+      ]
+    },
+    "eo": {
+      "madlad": "eo",
+      "wikipedia": "eo",
+      "tatoeba": "epo",
+      "openlid": [
+        "data/epo_Latn.parquet"
+      ]
+    },
+    "fj": {
+      "madlad": "fj",
+      "wikipedia": "fj",
+      "tatoeba": "fij",
+      "openlid": [
+        "data/fij_Latn.parquet"
+      ]
+    },
+    "fo": {
+      "madlad": "fo",
+      "wikipedia": "fo",
+      "tatoeba": "fao",
+      "openlid": [
+        "data/fao_Latn.parquet"
+      ]
+    },
+    "fon": {
+      "madlad": "fon",
+      "wikipedia": "fon",
+      "openlid": [
+        "data/fon_Latn.parquet"
+      ]
+    },
+    "fur": {
+      "wikipedia": "fur",
+      "tatoeba": "fur",
+      "openlid": [
+        "data/fur_Latn.parquet"
+      ]
+    },
+    "fuv": {
+      "tatoeba": "fuv",
+      "openlid": [
+        "data/fuv_Latn.parquet"
+      ]
+    },
+    "gd": {
+      "madlad": "gd",
+      "wikipedia": "gd",
+      "tatoeba": "gla",
+      "openlid": [
+        "data/gla_Latn.parquet"
+      ]
+    },
+    "hne": {
+      "madlad": "hne",
+      "openlid": [
+        "data/hne_Deva.parquet"
+      ]
+    },
+    "ilo": {
+      "madlad": "ilo",
+      "wikipedia": "ilo",
+      "tatoeba": "ilo",
+      "openlid": [
+        "data/ilo_Latn.parquet"
+      ]
+    },
+    "kab": {
+      "wikipedia": "kab",
+      "tatoeba": "kab",
+      "openlid": [
+        "data/kab_Latn.parquet"
+      ]
+    },
+    "kac": {
+      "madlad": "kac",
+      "openlid": [
+        "data/kac_Latn.parquet"
+      ]
+    },
+    "kam": {
+      "tatoeba": "kam",
+      "openlid": [
+        "data/kam_Latn.parquet"
+      ]
+    },
+    "kbp": {
+      "madlad": "kbp",
+      "wikipedia": "kbp",
+      "openlid": [
+        "data/kbp_Latn.parquet"
+      ]
+    },
+    "kea": {
+      "openlid": [
+        "data/kea_Latn.parquet"
+      ]
+    },
+    "kg": {
+      "madlad": "kg",
+      "wikipedia": "kg"
+    },
+    "ki": {
+      "wikipedia": "ki",
+      "openlid": [
+        "data/kik_Latn.parquet"
+      ]
+    },
+    "kmb": {
+      "madlad": "kmb",
+      "openlid": [
+        "data/kmb_Latn.parquet"
+      ]
+    },
+    "knc": {
+      "tatoeba": "knc",
+      "openlid": [
+        "data/knc_Arab.parquet",
+        "data/knc_Latn.parquet"
+      ]
+    },
+    "ks": {
+      "wikipedia": "ks",
+      "tatoeba": "kas",
+      "openlid": [
+        "data/kas_Arab.parquet",
+        "data/kas_Deva.parquet"
+      ]
+    },
+    "lg": {
+      "madlad": "lg",
+      "wikipedia": "lg",
+      "tatoeba": "lug",
+      "openlid": [
+        "data/lug_Latn.parquet"
+      ]
+    },
+    "li": {
+      "wikipedia": "li",
+      "tatoeba": "lim",
+      "openlid": [
+        "data/lim_Latn.parquet"
+      ]
+    },
+    "lij": {
+      "wikipedia": "lij",
+      "tatoeba": "lij",
+      "openlid": [
+        "data/lij_Latn.parquet"
+      ]
+    },
+    "lmo": {
+      "wikipedia": "lmo",
+      "tatoeba": "lmo",
+      "openlid": [
+        "data/lmo_Latn.parquet"
+      ]
+    },
+    "ln": {
+      "madlad": "ln",
+      "wikipedia": "ln",
+      "tatoeba": "lin",
+      "openlid": [
+        "data/lin_Latn.parquet"
+      ]
+    },
+    "ltg": {
+      "madlad": "ltg",
+      "wikipedia": "ltg",
+      "tatoeba": "ltg",
+      "openlid": [
+        "data/ltg_Latn.parquet"
+      ]
+    },
+    "lua": {
+      "openlid": [
+        "data/lua_Latn.parquet"
+      ]
+    },
+    "luo": {
+      "openlid": [
+        "data/luo_Latn.parquet"
+      ]
+    },
+    "lus": {
+      "madlad": "lus",
+      "openlid": [
+        "data/lus_Latn.parquet"
+      ]
+    },
+    "mag": {
+      "madlad": "mag",
+      "openlid": [
+        "data/mag_Deva.parquet"
+      ]
+    },
+    "mai": {
+      "madlad": "mai",
+      "wikipedia": "mai",
+      "tatoeba": "mai",
+      "openlid": [
+        "data/mai_Deva.parquet"
+      ]
+    },
+    "mi": {
+      "madlad": "mi",
+      "wikipedia": "mi",
+      "tatoeba": "mri",
+      "openlid": [
+        "data/mri_Latn.parquet"
+      ]
+    },
+    "min": {
+      "madlad": "min",
+      "wikipedia": "min",
+      "tatoeba": "min",
+      "openlid": [
+        "data/min_Latn.parquet"
+      ]
+    },
+    "mni": {
+      "madlad": "mni",
+      "wikipedia": "mni",
+      "tatoeba": "mni",
+      "openlid": [
+        "data/mni_Beng.parquet"
+      ]
+    },
+    "mos": {
+      "openlid": [
+        "data/mos_Latn.parquet"
+      ]
+    },
+    "nso": {
+      "madlad": "nso",
+      "wikipedia": "nso",
+      "openlid": [
+        "data/nso_Latn.parquet"
+      ]
+    },
+    "nus": {
+      "tatoeba": "nus",
+      "openlid": [
+        "data/nus_Latn.parquet"
+      ]
+    },
+    "ny": {
+      "madlad": "ny",
+      "wikipedia": "ny",
+      "tatoeba": "nya",
+      "openlid": [
+        "data/nya_Latn.parquet"
+      ]
+    },
+    "oc": {
+      "madlad": "oc",
+      "wikipedia": "oc",
+      "tatoeba": "oci",
+      "openlid": [
+        "data/oci_Latn.parquet"
+      ]
+    },
+    "pag": {
+      "madlad": "pag",
+      "wikipedia": "pag",
+      "tatoeba": "pag",
+      "openlid": [
+        "data/pag_Latn.parquet"
+      ]
+    },
+    "pap": {
+      "madlad": "pap",
+      "wikipedia": "pap",
+      "tatoeba": "pap",
+      "openlid": [
+        "data/pap_Latn.parquet"
+      ]
+    },
+    "rn": {
+      "madlad": "rn",
+      "wikipedia": "rn",
+      "tatoeba": "run",
+      "openlid": [
+        "data/run_Latn.parquet"
+      ]
+    },
+    "sa": {
+      "madlad": "sa",
+      "wikipedia": "sa",
+      "tatoeba": "san",
+      "openlid": [
+        "data/san_Deva.parquet"
+      ]
+    },
+    "sat": {
+      "wikipedia": "sat",
+      "tatoeba": "sat",
+      "openlid": [
+        "data/sat_Olck.parquet"
+      ]
+    },
+    "sc": {
+      "wikipedia": "sc",
+      "tatoeba": "srd",
+      "openlid": [
+        "data/srd_Latn.parquet"
+      ]
+    },
+    "scn": {
+      "wikipedia": "scn",
+      "tatoeba": "scn",
+      "openlid": [
+        "data/scn_Latn.parquet"
+      ]
+    },
+    "sg": {
+      "madlad": "sg",
+      "wikipedia": "sg",
+      "tatoeba": "sag",
+      "openlid": [
+        "data/sag_Latn.parquet"
+      ]
+    },
+    "shn": {
+      "madlad": "shn",
+      "wikipedia": "shn",
+      "openlid": [
+        "data/shn_Mymr.parquet"
+      ]
+    },
+    "sm": {
+      "madlad": "sm",
+      "wikipedia": "sm",
+      "tatoeba": "smo",
+      "openlid": [
+        "data/smo_Latn.parquet"
+      ]
+    },
+    "ss": {
+      "madlad": "ss",
+      "wikipedia": "ss",
+      "tatoeba": "ssw",
+      "openlid": [
+        "data/ssw_Latn.parquet"
+      ]
+    },
+    "st": {
+      "madlad": "st",
+      "wikipedia": "st",
+      "tatoeba": "sot",
+      "openlid": [
+        "data/sot_Latn.parquet"
+      ]
+    },
+    "szl": {
+      "wikipedia": "szl",
+      "tatoeba": "szl",
+      "openlid": [
+        "data/szl_Latn.parquet"
+      ]
+    },
+    "taq": {
+      "openlid": [
+        "data/taq_Latn.parquet",
+        "data/taq_Tfng.parquet"
+      ]
+    },
+    "ti": {
+      "madlad": "ti",
+      "wikipedia": "ti",
+      "tatoeba": "tir",
+      "openlid": [
+        "data/tir_Ethi.parquet"
+      ]
+    },
+    "tpi": {
+      "wikipedia": "tpi",
+      "tatoeba": "tpi",
+      "openlid": [
+        "data/tpi_Latn.parquet"
+      ]
+    },
+    "ts": {
+      "madlad": "ts",
+      "wikipedia": "ts",
+      "tatoeba": "tso",
+      "openlid": [
+        "data/tso_Latn.parquet"
+      ]
+    },
+    "tum": {
+      "wikipedia": "tum",
+      "tatoeba": "tum",
+      "openlid": [
+        "data/tum_Latn.parquet"
+      ]
+    },
+    "tw": {
+      "wikipedia": "tw",
+      "openlid": [
+        "data/twi_Latn.parquet"
+      ]
+    },
+    "umb": {
+      "tatoeba": "umb",
+      "openlid": [
+        "data/umb_Latn.parquet"
+      ]
+    },
+    "vec": {
+      "madlad": "vec",
+      "wikipedia": "vec",
+      "tatoeba": "vec",
+      "openlid": [
+        "data/vec_Latn.parquet"
+      ]
+    },
+    "war": {
+      "madlad": "war",
+      "wikipedia": "war",
+      "tatoeba": "war",
+      "openlid": [
+        "data/war_Latn.parquet"
+      ]
+    },
+    "wo": {
+      "madlad": "wo",
+      "wikipedia": "wo",
+      "tatoeba": "wol",
+      "openlid": [
+        "data/wol_Latn.parquet"
+      ]
+    },
+    "xh": {
+      "madlad": "xh",
+      "wikipedia": "xh",
+      "tatoeba": "xho",
+      "openlid": [
+        "data/xho_Latn.parquet"
+      ]
+    },
+    "yue": {
+      "wikipedia": "zh-yue",
+      "tatoeba": "yue",
+      "openlid": [
+        "data/yue_Hant.parquet"
+      ]
+    },
+    "zu": {
+      "madlad": "zu",
+      "wikipedia": "zu",
+      "tatoeba": "zul",
+      "openlid": [
+        "data/zul_Latn.parquet"
+      ]
+    }
+  }
+}
