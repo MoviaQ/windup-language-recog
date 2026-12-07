@@ -1,6 +1,8 @@
 """Offline checks for the 188-label generator (no network, no FLORES data)."""
 
+import json
 import unittest
+from pathlib import Path
 
 from tools.build_label_set import build_label_set, choose_label, language_name
 
@@ -70,3 +72,17 @@ class BuildTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ShippedLabelSetTests(unittest.TestCase):
+    def test_185_files_merge_the_three_dialects_into_ar(self):
+        root = Path(__file__).resolve().parents[1]
+        languages = json.loads((root / "data" / "languages-185.json").read_text(encoding="utf-8"))
+        document = json.loads((root / "data" / "flores185_map.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(languages), 185)
+        self.assertEqual(set(languages), set(document["labels"]))
+        for code in ("acm", "ajp", "apc"):
+            self.assertNotIn(code, languages)
+            self.assertNotIn(code, document["labels"])
+        self.assertEqual(document["files"]["ar"],
+                         ["arb_Arab", "acm_Arab", "ajp_Arab", "apc_Arab"])
