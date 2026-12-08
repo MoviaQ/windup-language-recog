@@ -135,11 +135,12 @@ def is_latin_char(char: str) -> bool:
     return _LATIN in unicodedata.name(char, "")
 
 
-def evidence_profile(text, *, case_sensitive=False):
+def evidence_profile(text, *, case_sensitive=False, pre_normalized=False):
     """Shared training/runtime profile for lexical evidence; no language labels."""
-    from ticket_text import normalize_ticket_text
+    if not pre_normalized:
+        from ticket_text import normalize_ticket_text
 
-    text = normalize_ticket_text(text)
+        text = normalize_ticket_text(text)
     words = re.findall(r"[^\W\d_]+", text)
     single = words[0] if len(words) == 1 and all(is_latin_char(c) for c in words[0]) else None
     if single is not None and not case_sensitive:
@@ -202,7 +203,18 @@ class LanguageDetector:
 
     def predict_details(self, text: str) -> dict:
         """Return calibrated score details and abstain when evidence is insufficient."""
-        logits, agreement = self.model.logits_with_agreement(*encode_batch([text], **self.encoding_options))
+        # Clean once and reuse: encode() would clean again, and
+        # evidence_profile() would clean a third time.
+        normalized = None
+        options = self.encoding_options
+        if options.get("preprocessing") == "ticket_v2":
+            from ticket_text import normalize_ticket_text
+
+            normalized = normalize_ticket_text(text)
+            options = {**options, "preprocessing": "none"}
+        logits, agreement = self.model.logits_with_agreement(
+            *encode_batch([normalized if normalized is not None else text], **options)
+        )
         agree = bool(agreement[0])
         temperature = self.calibration.get("temperature", 1.0)
         probabilities = numpy_runtime.softmax(logits / temperature)[0]
@@ -223,7 +235,11 @@ class LanguageDetector:
         contextual = self.calibration.get("min_confidence_by_language_and_length", {})
         margin_floors = self.calibration.get("min_margin_by_length", {})
         if contextual or self._ambiguous_single_words or self._single_word_language or margin_floors:
-            length_group, single_word = evidence_profile(text, case_sensitive=self.calibration.get("word_evidence_case_sensitive", False))
+            length_group, single_word = evidence_profile(
+                normalized if normalized is not None else text,
+                case_sensitive=self.calibration.get("word_evidence_case_sensitive", False),
+                pre_normalized=normalized is not None,
+            )
             lexical_language = self._single_word_language.get(single_word)
             ambiguous = single_word in self._ambiguous_single_words or (lexical_language is not None and lexical_language != best)
             threshold = contextual.get(best, {}).get(length_group, threshold)
