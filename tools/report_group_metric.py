@@ -13,6 +13,7 @@ devtest full sentences for bos_Latn (bs) and hrv_Latn (hr) -- 1012 + 1012 =
 
 from __future__ import annotations
 
+import argparse
 import glob
 import json
 import sys
@@ -53,6 +54,26 @@ def summarize(pairs: list[tuple[str, str]]) -> dict:
     }
 
 
+def load_jsonl_pairs(path: Path) -> list[tuple[str, str]]:
+    """Pairs from the per-item predictions file evaluate_flores writes."""
+    pairs: list[tuple[str, str]] = []
+    for line in path.open(encoding="utf-8"):
+        line = line.strip()
+        if not line:
+            continue
+        row = json.loads(line)
+        gold, pred = row.get("gold"), row.get("ours")
+        if gold in GROUP and isinstance(pred, str):
+            pairs.append((gold, pred))
+    return pairs
+
+
+def sibling_predictions(json_path: Path) -> Path | None:
+    """evaluate_flores writes <report>.json next to <report>.jsonl."""
+    candidate = json_path.with_suffix(".jsonl")
+    return candidate if candidate.is_file() else None
+
+
 def load_report_pairs() -> tuple[str, list[tuple[str, str]]] | None:
     """Return (path, pairs) from an existing devtest report, if it has per-item data."""
     for pattern in REPORT_GLOBS:
@@ -61,6 +82,11 @@ def load_report_pairs() -> tuple[str, list[tuple[str, str]]] | None:
                 doc = json.loads(Path(path).read_text(encoding="utf-8"))
             except (OSError, json.JSONDecodeError):
                 continue
+            jsonl = sibling_predictions(Path(path))
+            if jsonl is not None:
+                pairs = load_jsonl_pairs(jsonl)
+                if pairs:
+                    return str(jsonl), pairs
             rows = doc.get("items") or doc.get("predictions")
             if not isinstance(rows, list) or not rows:
                 continue
@@ -93,11 +119,22 @@ def run_fresh_pairs() -> tuple[str, list[tuple[str, str]]]:
 
 
 def main() -> int:
-    found = load_report_pairs()
-    if found is not None:
-        source, pairs = found
+    parser = argparse.ArgumentParser(description=__doc__,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--predictions", type=Path,
+                        help="per-item predictions JSONL from evaluate_flores "
+                        "--predictions-out (default: auto-detect, else fresh inference)")
+    args = parser.parse_args()
+    if args.predictions is not None:
+        source, pairs = str(args.predictions), load_jsonl_pairs(args.predictions)
+        if not pairs:
+            raise SystemExit(f"No bs/hr rows in {args.predictions}")
     else:
-        source, pairs = run_fresh_pairs()
+        found = load_report_pairs()
+        if found is not None:
+            source, pairs = found
+        else:
+            source, pairs = run_fresh_pairs()
     stats = summarize(pairs)
     print(f"source: {source}")
     print(f"texts: {stats['texts']} (bs={stats['bs_texts']}, hr={stats['hr_texts']})")
