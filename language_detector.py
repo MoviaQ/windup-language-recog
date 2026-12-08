@@ -43,9 +43,9 @@ def ngram_bucket(piece: str, buckets: int = BUCKETS) -> int:
     ) % buckets
 
 
-def word_bucket(word: str, buckets: int = BUCKETS) -> int:
-    """Hash bucket of one whole word (separate namespace from n-grams)."""
-    return int.from_bytes(
+def word_bucket(word: str, buckets: int = BUCKETS, offset: int = 0) -> int:
+    """Hash bucket of one whole word; ``offset`` moves it past the char range."""
+    return offset + int.from_bytes(
         hashlib.blake2b(("\x00W" + word).encode(), digest_size=8).digest(), "little"
     ) % buckets
 
