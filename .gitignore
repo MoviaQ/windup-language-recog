@@ -13,6 +13,9 @@ dist/
 build/
 *.egg-info/
 data/prepared_v*/
+data/prepared_extra/
+data/raw_openlid/
+data/raw_smol/
 data/raw_multidomain/
 data/prepared_audit/
 data/raw_audit/
