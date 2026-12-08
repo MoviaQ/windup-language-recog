@@ -1,0 +1,140 @@
+"""Evaluate a checkpoint on CommonLID (web-domain LID benchmark).
+
+CommonLID is evaluation-only (Common Crawl Terms of Use); nothing here reads
+it for training. Coverage is restricted to the model's label set: lines whose
+gold tag is not one of our codes are skipped and counted, so the headline
+number is "accuracy on the web subset we can name", not the full benchmark.
+
+Tags in the JSONL files are ISO 639-3 without script (``eng``); our codes are
+ISO 639-1, so the GlotLID label map (``data/glotlid_labels.json``) provides
+the inverse mapping.
+
+Example:
+
+    .venv/bin/python tools/evaluate_commonlid.py --model model.npz \\
+        --data-dir reports/commonlid --output reports/commonlid/v23.json
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--model", type=Path, default=ROOT / "model.npz")
+    parser.add_argument("--data-dir", type=Path, default=ROOT / "reports" / "commonlid")
+    parser.add_argument("--languages", type=Path, default=ROOT / "data" / "languages.json")
+    parser.add_argument("--label-map", type=Path, default=ROOT / "data" / "glotlid_labels.json")
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--limit-per-language", type=int, default=0)
+    args = parser.parse_args(argv)
+
+    from language_detector import LanguageDetector
+
+    document = json.loads(args.languages.read_text(encoding="utf-8"))
+    languages = list(document) if isinstance(document, dict) else list(document)
+    label_map = json.loads(args.label_map.read_text(encoding="utf-8"))["labels"]
+    inverse: dict[str, str] = {}
+    for code, labels in label_map.items():
+        if code not in languages:
+            continue
+        for label in labels:
+            inverse.setdefault(label.split("_")[0], code)
+
+    rows: list[tuple[str, str]] = []
+    skipped_tags: Counter = Counter()
+    files = sorted(args.data_dir.glob("*-commonlid.jsonl"))
+    if not files:
+        raise SystemExit(f"No CommonLID files in {args.data_dir}")
+    per_language_seen: Counter = Counter()
+    for path in files:
+        for line in path.open(encoding="utf-8"):
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                row = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            tag = str(row.get("tag") or "")
+            code = inverse.get(tag)
+            if code is None:
+                skipped_tags[tag] += 1
+                continue
+            if args.limit_per_language:
+                if per_language_seen[code] >= args.limit_per_language:
+                    continue
+                per_language_seen[code] += 1
+            text = str(row.get("text") or "")
+            if not any(char.isalpha() for char in text):
+                skipped_tags["<letterless>"] += 1
+                continue
+            rows.append((text, code))
+    if not rows:
+        raise SystemExit("No evaluable rows after label mapping.")
+    detector = LanguageDetector(args.model)
+    predictions: list[str | None] = []
+    unscoreable = 0
+    texts = [text for text, _ in rows]
+    for start in range(0, len(texts), 256):
+        chunk = texts[start : start + 256]
+        try:
+            predictions.extend(detector.predict_many(chunk, batch_size=256))
+        except ValueError:
+            # One row can become letterless after ticket cleanup; isolate it.
+            for text in chunk:
+                try:
+                    predictions.append(detector.predict(text))
+                except ValueError:
+                    predictions.append(None)
+    unscoreable = sum(1 for value in predictions if value is None)
+    scored = [(row, predicted) for row, predicted in zip(rows, predictions) if predicted is not None]
+    rows = [row for row, _ in scored]
+    predictions = [predicted for _, predicted in scored]
+    correct = Counter()
+    total = Counter()
+    for (text, gold), predicted in zip(rows, predictions):
+        total[gold] += 1
+        if predicted == gold:
+            correct[gold] += 1
+    overall = sum(correct.values()) / len(rows)
+    per_language = {
+        code: {"lines": total[code], "accuracy": correct[code] / total[code]}
+        for code in sorted(total)
+    }
+    macro = sum(value["accuracy"] for value in per_language.values()) / len(per_language)
+    report = {
+        "model": str(args.model),
+        "rows_evaluated": len(rows),
+        "labels_covered": len(per_language),
+        "accuracy": overall,
+        "macro_accuracy": macro,
+        "skipped_out_of_label_set": sum(skipped_tags.values()),
+        "top_skipped_tags": dict(skipped_tags.most_common(20)),
+        "per_language": per_language,
+    }
+    print(f"rows: {len(rows)} over {len(per_language)} labels; "
+          f"accuracy {overall:.4f}, macro {macro:.4f}; "
+          f"skipped {sum(skipped_tags.values())} lines outside the label set")
+    worst = sorted(per_language.items(), key=lambda item: item[1]["accuracy"])[:10]
+    for code, stats in worst:
+        print(f"  {code}: {stats['accuracy']:.3f} on {stats['lines']} lines")
+    if args.output:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n",
+                               encoding="utf-8")
+        print(f"wrote {args.output}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
