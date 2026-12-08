@@ -47,3 +47,56 @@ class LeakFilterTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BuilderSmolTest(unittest.TestCase):
+    """End-to-end build from SMOL sentence pairs only (no parquet needed)."""
+
+    def test_builds_capped_corpus_with_manifest(self):
+        import csv
+        import json
+        from build_extra_corpus import main as build_main
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            empty = root / "openlid"
+            empty.mkdir()
+            smol = root / "smol" / "smolsent"
+            smol.mkdir(parents=True)
+            lines = []
+            for index in range(40):
+                code = "pl" if index % 2 == 0 else "de"
+                lines.append(json.dumps({
+                    "sl": "en", "tl": code,
+                    "src": f"Source sentence number {index}.",
+                    "trg": f"Zdanie numer {index} po {"polsku" if code == "pl" else "niemiecku"}.",
+                }, ensure_ascii=False))
+            (smol / "pl_de.jsonl").write_text("\n".join(lines), encoding="utf-8")
+            flores = root / "flores.csv"
+            flores.write_text("text,language\n", encoding="utf-8")
+            output = root / "out"
+            exit_code = build_main([
+                "--openlid-dir", str(empty),
+                "--smol-dir", str(root / "smol"),
+                "--out", str(output),
+                "--languages", str(ROOT / "data" / "languages.json"),
+                "--flores-csv", str(flores),
+                "--cap", "10",
+                "--valid-per-language", "2",
+                "--min-chars", "3",
+            ])
+            self.assertEqual(exit_code, 0)
+            manifest = json.loads((output / "manifest.json").read_text(encoding="utf-8"))
+            total = manifest["train_rows"] + manifest["valid_rows"]
+            # The builder keeps a stable 50% hash sample, so allow a wide band.
+            self.assertGreaterEqual(total, 8)
+            self.assertLessEqual(total, 40)
+            self.assertIn("smol", manifest["sources"])
+            with (output / "train.csv").open(encoding="utf-8") as stream:
+                reader = list(csv.DictReader(stream))
+            self.assertTrue(reader)
+            self.assertEqual(set(reader[0]), {"text", "language"})
+
+
+if __name__ == "__main__":
+    unittest.main()
