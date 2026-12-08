@@ -1,0 +1,90 @@
+# Datasets: what we may train on, what is evaluation-only
+
+This page records the source decisions behind the corpus, so a future change
+does not have to rediscover them. Dates are absolute; "owner" means the project
+owner.
+
+## Training sources
+
+| Source | Hugging Face ID | Licence (as published) | Status |
+| --- | --- | --- | --- |
+| MADLAD-400 | `allenai/MADLAD-400` | Dataset card states CC-BY-4.0; the Hugging Face metadata field says `odc-by`. Both require attribution. | Already used by `prepare_multidomain_data.py` |
+| FineWeb-2 | `HuggingFaceFW/fineweb-2` | ODC-By 1.0, plus Common Crawl Terms of Use | Already used, partially |
+| OpenLID-v3 | `HPLT/OpenLID-v3` | Per source; see the `licenses` directory in `hplt-project/openlid`. Minimum is free non-commercial research use; the model is GPL-3.0. | **Owner approved 2026-12-08** for training data use |
+| SMOL (smolsent) | `google/smol` | CC-BY-4.0 | **Owner approved 2026-12-08** |
+
+Notes that matter before shipping weights trained on these:
+
+- OpenLID-v3 mixes sources with different terms. Rows whose `source` is
+  `bhojpuri`, `manipuri`, `pilar` or `koumankanmtdyufr` are dropped by
+  `tools/build_extra_corpus.py` because they are non-commercial or still
+  undecided. If a label's only good data comes from one of them, the label is
+  data-starved on purpose rather than licence-encumbered.
+- SMOL ships sentence pairs (`smolsent/`, fields `sl`, `tl`, `src`, `trg`).
+  Only the non-English side (`trg`, labelled by `tl`) is used. The `gatitos/`
+  files are token-level glosses and are not used for training.
+- Both sources are weak-label data: OpenLID labels come from automated
+  curation, SMOL from professional translation. They add coverage, not
+  verified ground truth.
+
+## Evaluation-only sources (never train on these)
+
+| Source | Hugging Face ID | Why |
+| --- | --- | --- |
+| CommonLID | `commoncrawl/CommonLID` | Common Crawl ToU; the card explicitly forbids training use and re-hosting |
+| FLORES-200 | `facebook/flores`, `openlanguagedata/flores_plus` | CC-BY-SA-4.0, and project policy keeps devtest out of every fitting step |
+| WiLI-2018 / MASSIVE | local archives | Split policy: training uses train/validation parts only |
+
+Training on an evaluation set would invalidate the only independent
+measurements we have. CommonLID is the web-domain check (Exp J); FLORES devtest
+is the reporting set; FLORES dev may select checkpoints and thresholds.
+
+## How to fetch
+
+```bash
+# OpenLID-v3 parquet (195 scripts, ~6.2 GB)
+.venv/bin/python - <<'PY'
+import json, urllib.request
+url = "https://huggingface.co/api/datasets/HPLT/OpenLID-v3"
+data = json.load(urllib.request.urlopen(url))
+for entry in data["siblings"]:
+    name = entry["rfilename"]
+    if name.startswith("data/") and name.endswith(".parquet"):
+        print(name)
+PY
+# download each into data/raw_openlid/{lang}_{Script}.parquet
+
+# SMOL sentence pairs into data/raw_smol/smolsent/*.jsonl
+# (files named {lang}_en.jsonl or {lang}_{lang2}.jsonl under smolsent/)
+
+# CommonLID (gated: accept the dataset card terms while logged in)
+# files are data/{iso3}-commonlid.jsonl, place them in reports/commonlid/
+```
+
+gated sources need an account that has accepted the dataset terms; the token
+itself is not enough. Do not commit downloaded data; `.gitignore` excludes
+`data/raw_*`.
+
+## Building a training corpus from them
+
+```bash
+.venv/bin/python tools/build_extra_corpus.py \
+  --openlid-dir data/raw_openlid --smol-dir data/raw_smol \
+  --out data/prepared_extra --cap 50000
+.venv/bin/python train_model.py --data-dir data/prepared_extra ...
+```
+
+The builder removes FLORES text (exact key and 5-word shingle overlap), drops
+letterless rows after cleanup, caps rows per language, and writes a manifest
+with source counts and per-language totals.
+
+## Evaluation
+
+```bash
+.venv/bin/python tools/evaluate_commonlid.py --model model.npz \
+  --data-dir reports/commonlid --output reports/commonlid/v23.json
+```
+
+The script scores only lines whose gold tag maps to our label set and reports
+the skipped remainder, so the number is honestly partial (55 of 108 tags for
+the 100-code model).
