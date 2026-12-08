@@ -18,7 +18,7 @@ only — never fastText.
 
 import re
 from dataclasses import dataclass
-from typing import Callable, List, Mapping, Sequence, Tuple
+from typing import Callable, List, Sequence, Tuple
 
 from ticket_text import (
     extract_ticket_text,

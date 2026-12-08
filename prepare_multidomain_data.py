@@ -1307,7 +1307,7 @@ CONTEXT: dict = {}
 
 def source_plan(label: str, ctx: dict) -> dict[str, list[tuple[str, Callable]]]:
     """Sources per domain for one label as (name, factory) pairs."""
-    lock, stats, seed, raw_dir = ctx["lock"], ctx["stats"], ctx["seed"], ctx["raw_dir"]
+    lock, stats, seed = ctx["lock"], ctx["stats"], ctx["seed"]
     plan: dict[str, list] = {d: [] for d in DOMAINS}
     extra = ctx.get("extra_sources", {}).get(label)
 
