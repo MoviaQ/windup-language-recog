@@ -855,6 +855,9 @@ correctly, they cannot explain the level of the score.
 - With the shipped acceptance policy the model answers 86.4% of mapped web lines at 99.64%
   precision; the policy withholds almost every wrong answer (15,240 raw errors become 1,084
   accepted ones). That is the product-relevant pair for web traffic.
+- Accepted coverage on the web is uneven in the same direction as FLORES: `en` 49.4%,
+  `ms` 66.2%, `es` 68.9%, `de` 83.2%, `ar` 96.4%. English is the clearest product gap; its raw
+  web accuracy is 84.3% and half of English web lines are withheld.
 - **Not comparable with published CommonLID numbers.** The paper scores each system over its own
   supported label set across 109 varieties and reports macro-F1 (GlotLID 60.4 over all varieties,
   68.6 on covered ones; OpenLID-v2 47.4 / 68.0). A public harness that runs those systems on
