@@ -9,6 +9,7 @@ import hashlib
 import re
 import threading
 import unicodedata
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -113,16 +114,32 @@ def load_model(model_path: str | Path):
     return numpy_runtime.from_checkpoint(checkpoint)
 
 
+_CJK_PARTS = ("CJK", "HIRAGANA", "KATAKANA", "HANGUL")
+_LATIN = "LATIN"
+
+
+@lru_cache(maxsize=4096)
+def is_cjk_char(char: str) -> bool:
+    """True for CJK ideographs, kana and Hangul (cached per character)."""
+    name = unicodedata.name(char, "")
+    return any(part in name for part in _CJK_PARTS)
+
+
+@lru_cache(maxsize=4096)
+def is_latin_char(char: str) -> bool:
+    return _LATIN in unicodedata.name(char, "")
+
+
 def evidence_profile(text, *, case_sensitive=False):
     """Shared training/runtime profile for lexical evidence; no language labels."""
     from ticket_text import normalize_ticket_text
 
     text = normalize_ticket_text(text)
     words = re.findall(r"[^\W\d_]+", text)
-    single = words[0] if len(words) == 1 and all("LATIN" in unicodedata.name(c, "") for c in words[0]) else None
+    single = words[0] if len(words) == 1 and all(is_latin_char(c) for c in words[0]) else None
     if single is not None and not case_sensitive:
         single = single.casefold()
-    cjk = sum("CJK" in unicodedata.name(c, "") or "HIRAGANA" in unicodedata.name(c, "") or "KATAKANA" in unicodedata.name(c, "") or "HANGUL" in unicodedata.name(c, "") for c in text)
+    cjk = sum(is_cjk_char(c) for c in text)
     return ("long" if len(words) > 3 or cjk >= 8 else "short"), single
 
 
