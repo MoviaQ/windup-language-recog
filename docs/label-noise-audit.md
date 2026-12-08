@@ -175,3 +175,33 @@ corpus.
 of rows are confident disagreements, and most of that is close-language
 confusion that a cleaning rule must not delete. Cleaning alone is unlikely to
 move accuracy much; domain robustness and distillation are the larger levers.
+
+## E1.1 English cleaning (2026-12-08)
+
+`tools/clean_english.py` turns this audit into a removal list. Rule (from
+research notes E1.1): teacher confident (`teacher_mass >= 0.9`) says `en`,
+teacher answer differs from the stored label, and our model also disagrees
+with the stored label. Rows whose stored language is in `--ambiguous-pairs`
+are held for manual review instead of written to the list.
+
+Dry run on `reports/audit_v3/disagreements.csv` (no `--model`, teacher side
+only): 31 `en` candidates — `sn` 10, `tn` 3, `yo` 3, and 1 each in `de`,
+`fi`, `ga`, `ig`, `is`, `jv`, `lb`, `nl`, `om`, `su`, `tl`, `uz`, plus `bs`
+1 and `id` 1 held for review. With `--model model.npz` (our-model conjunct
+enforced, on 400-char truncated texts): 15 safe + 2 held; our model agrees
+with the stored label on the other 14, so they stay.
+
+Safety: NOT unconditionally safe — 2 of 31 candidates (`bs` 1, `id` 1) touch
+ambiguous pairs. Both read as genuine English fragments on inspection, but
+the rule must keep them out of any automatic delete until a human confirms.
+Output goes to `reports/audit_v3/to_remove_en.txt` (one `text_key` per line);
+`reports/` is git-ignored, nothing is deleted by the tool.
+
+## Human verdict 2026-12-08 (E1.1 held rows)
+Both auto-held rows were inspected and are genuine English: the `bs` row
+("Sean paul She doesn...") and the `id` row (a photo caption about Egypt's
+New Kingdom). Neither is a legitimate `bs`/`id` text, so both are cleared
+for removal — pass `--include-ambiguous` when building the removal list.
+Total E1.1 removal: 17 rows out of the 20,000-row audit sample (~0.16%
+English contamination, too small to move metrics alone; the real lever is
+distillation, E1.2).
