@@ -833,6 +833,8 @@ is raw top-1 accuracy, not the macro-F1 the CommonLID paper reports.
 | Raw accuracy | 350,463 | **95.65%** |
 | Macro accuracy over labels | 57 | 93.27% |
 | Macro F1 over labels | 57 | **85.01%** |
+| Coverage with the release policy | 350,463 | 86.39% |
+| Accepted precision / errors | 302,675 accepted | **99.64% / 1,084** |
 | Skipped, tag outside our 100 | 21,661 (+693 letterless) | — |
 
 Weakest well-represented labels (accuracy / lines): `en` 0.843 / 27,230, `es` 0.904 / 4,218,
@@ -850,6 +852,9 @@ correctly, they cannot explain the level of the score.
   web share.
 - English is the weakest well-represented label: 84.3% on 27,230 web lines. Same failure the v22
   card described, and the same one the E1.1 audit measured; the fix is corpus cleaning.
+- With the shipped acceptance policy the model answers 86.4% of mapped web lines at 99.64%
+  precision; the policy withholds almost every wrong answer (15,240 raw errors become 1,084
+  accepted ones). That is the product-relevant pair for web traffic.
 - **Not comparable with published CommonLID numbers.** The paper scores each system over its own
   supported label set across 109 varieties and reports macro-F1 (GlotLID 60.4 over all varieties,
   68.6 on covered ones; OpenLID-v2 47.4 / 68.0). A public harness that runs those systems on

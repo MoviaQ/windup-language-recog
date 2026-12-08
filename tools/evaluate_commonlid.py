@@ -64,6 +64,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--label-map", type=Path, default=ROOT / "data" / "glotlid_labels.json")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--limit-per-language", type=int, default=0)
+    parser.add_argument(
+        "--acceptance",
+        action="store_true",
+        help="apply the stored und policy (predict_details) and report coverage "
+        "and accepted precision instead of raw top-1 only",
+    )
     args = parser.parse_args(argv)
 
     from language_detector import LanguageDetector
@@ -108,22 +114,39 @@ def main(argv: list[str] | None = None) -> int:
     detector = LanguageDetector(args.model)
     predictions: list[str | None] = []
     unscoreable = 0
+    accepted_flags: list[bool] = []
     texts = [text for text, _ in rows]
-    for start in range(0, len(texts), 256):
-        chunk = texts[start : start + 256]
-        try:
-            predictions.extend(detector.predict_many(chunk, batch_size=256))
-        except ValueError:
-            # One row can become letterless after ticket cleanup; isolate it.
-            for text in chunk:
-                try:
-                    predictions.append(detector.predict(text))
-                except ValueError:
-                    predictions.append(None)
-    unscoreable = sum(1 for value in predictions if value is None)
-    scored = [(row, predicted) for row, predicted in zip(rows, predictions) if predicted is not None]
-    rows = [row for row, _ in scored]
-    predictions = [predicted for _, predicted in scored]
+    if args.acceptance:
+        for text in texts:
+            try:
+                details = detector.predict_details(text)
+            except ValueError:
+                predictions.append(None)
+                accepted_flags.append(False)
+                continue
+            predictions.append(str(details["best_language"]))
+            accepted_flags.append(details["language"] != "und")
+        scored = [index for index, value in enumerate(predictions) if value is not None]
+        unscoreable = len(predictions) - len(scored)
+        rows = [rows[index] for index in scored]
+        predictions = [predictions[index] for index in scored]
+        accepted_flags = [accepted_flags[index] for index in scored]
+    else:
+        for start in range(0, len(texts), 256):
+            chunk = texts[start : start + 256]
+            try:
+                predictions.extend(detector.predict_many(chunk, batch_size=256))
+            except ValueError:
+                # One row can become letterless after ticket cleanup; isolate it.
+                for text in chunk:
+                    try:
+                        predictions.append(detector.predict(text))
+                    except ValueError:
+                        predictions.append(None)
+        unscoreable = sum(1 for value in predictions if value is None)
+        scored = [(row, predicted) for row, predicted in zip(rows, predictions) if predicted is not None]
+        rows = [row for row, _ in scored]
+        predictions = [predicted for _, predicted in scored]
     correct = Counter()
     total = Counter()
     predicted_counts = Counter()
@@ -159,9 +182,25 @@ def main(argv: list[str] | None = None) -> int:
         "top_skipped_tags": dict(skipped_tags.most_common(20)),
         "per_language": per_language,
     }
+    if args.acceptance:
+        accepted_total = sum(accepted_flags)
+        accepted_correct = sum(
+            1 for (_, gold), predicted, accepted in zip(rows, predictions, accepted_flags)
+            if accepted and predicted == gold
+        )
+        report["acceptance"] = {
+            "coverage": accepted_total / len(rows),
+            "accepted_precision": accepted_correct / accepted_total if accepted_total else 0.0,
+            "accepted_errors": accepted_total - accepted_correct,
+        }
     print(f"rows: {len(rows)} over {len(per_language)} labels; "
           f"accuracy {overall:.4f}, macro accuracy {macro:.4f}, macro F1 {macro_f1:.4f}; "
           f"skipped {sum(skipped_tags.values())} lines outside the label set")
+    if args.acceptance:
+        acc = report["acceptance"]
+        print(f"acceptance: coverage {acc['coverage']:.4f}, "
+              f"accepted precision {acc['accepted_precision']:.4f}, "
+              f"errors {acc['accepted_errors']}")
     worst = sorted(per_language.items(), key=lambda item: item[1]["accuracy"])[:10]
     for code, stats in worst:
         print(f"  {code}: {stats['accuracy']:.3f} on {stats['lines']} lines")
