@@ -832,7 +832,8 @@ is raw top-1 accuracy, not the macro-F1 the CommonLID paper reports.
 |---|---:|---:|
 | Raw accuracy | 350,463 | **95.65%** |
 | Macro accuracy over labels | 57 | 93.27% |
-| Skipped, tag outside our 100 | 22,354 | — |
+| Macro F1 over labels | 57 | **85.01%** |
+| Skipped, tag outside our 100 | 21,661 (+693 letterless) | — |
 
 Weakest well-represented labels (accuracy / lines): `en` 0.843 / 27,230, `es` 0.904 / 4,218,
 `ms` 0.903 / 28,555, `af` 0.875 / 88. Strong: `ar` 0.988 / 42,438.

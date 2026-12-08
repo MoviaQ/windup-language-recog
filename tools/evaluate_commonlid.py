@@ -40,6 +40,21 @@ MACROLANGUAGE_ALIASES = {
 }
 
 
+def build_label_inverse(languages: list[str], label_map: dict) -> dict[str, str]:
+    """Gold tag -> our code, from GlotLID label stems plus macrolanguage aliases."""
+    language_set = set(languages)
+    inverse: dict[str, str] = {}
+    for code, labels in label_map.items():
+        if code not in language_set:
+            continue
+        for label in labels:
+            inverse.setdefault(label.split("_")[0], code)
+    for tag, code in MACROLANGUAGE_ALIASES.items():
+        if code in language_set:
+            inverse.setdefault(tag, code)
+    return inverse
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -56,15 +71,7 @@ def main(argv: list[str] | None = None) -> int:
     document = json.loads(args.languages.read_text(encoding="utf-8"))
     languages = list(document) if isinstance(document, dict) else list(document)
     label_map = json.loads(args.label_map.read_text(encoding="utf-8"))["labels"]
-    inverse: dict[str, str] = {}
-    for code, labels in label_map.items():
-        if code not in languages:
-            continue
-        for label in labels:
-            inverse.setdefault(label.split("_")[0], code)
-    for tag, code in MACROLANGUAGE_ALIASES.items():
-        if code in languages:
-            inverse.setdefault(tag, code)
+    inverse = build_label_inverse(languages, label_map)
 
     rows: list[tuple[str, str]] = []
     skipped_tags: Counter = Counter()
@@ -119,22 +126,33 @@ def main(argv: list[str] | None = None) -> int:
     predictions = [predicted for _, predicted in scored]
     correct = Counter()
     total = Counter()
+    predicted_counts = Counter()
     for (text, gold), predicted in zip(rows, predictions):
         total[gold] += 1
+        predicted_counts[predicted] += 1
         if predicted == gold:
             correct[gold] += 1
     overall = sum(correct.values()) / len(rows)
-    per_language = {
-        code: {"lines": total[code], "accuracy": correct[code] / total[code]}
-        for code in sorted(total)
-    }
+    per_language = {}
+    for code in sorted(total):
+        precision = correct[code] / predicted_counts[code] if predicted_counts[code] else 0.0
+        recall = correct[code] / total[code]
+        f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
+        per_language[code] = {
+            "lines": total[code],
+            "accuracy": recall,
+            "precision": precision,
+            "f1": f1,
+        }
     macro = sum(value["accuracy"] for value in per_language.values()) / len(per_language)
+    macro_f1 = sum(value["f1"] for value in per_language.values()) / len(per_language)
     report = {
         "model": str(args.model),
         "rows_evaluated": len(rows),
         "labels_covered": len(per_language),
         "accuracy": overall,
         "macro_accuracy": macro,
+        "macro_f1": macro_f1,
         "bad_lines_after_cleanup": unscoreable,
         "letterless_lines": letterless,
         "skipped_out_of_label_set": sum(skipped_tags.values()),
@@ -142,7 +160,7 @@ def main(argv: list[str] | None = None) -> int:
         "per_language": per_language,
     }
     print(f"rows: {len(rows)} over {len(per_language)} labels; "
-          f"accuracy {overall:.4f}, macro {macro:.4f}; "
+          f"accuracy {overall:.4f}, macro accuracy {macro:.4f}, macro F1 {macro_f1:.4f}; "
           f"skipped {sum(skipped_tags.values())} lines outside the label set")
     worst = sorted(per_language.items(), key=lambda item: item[1]["accuracy"])[:10]
     for code, stats in worst:
