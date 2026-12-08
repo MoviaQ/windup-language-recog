@@ -15,11 +15,18 @@ owner.
 
 Notes that matter before shipping weights trained on these:
 
-- OpenLID-v3 mixes sources with different terms. Rows whose `source` is
-  `bhojpuri`, `manipuri`, `pilar` or `koumankanmtdyufr` are dropped by
-  `tools/build_extra_corpus.py` because they are non-commercial or still
-  undecided. If a label's only good data comes from one of them, the label is
-  data-starved on purpose rather than licence-encumbered.
+- OpenLID-v3 mixes sources with different terms and the corpus uses the
+  allowlist in `prepare_multidomain_data.py` (`OPENLID_ALLOWED_TAGS`): mt560,
+  setimes, globalvoices, nllbSeed, mizan, tico, jojajovai, americas-nli, pali,
+  wili2018, tatoeba, commonvoice, hkcancor, Vukuzenzele. Everything else is
+  excluded by name, including the non-commercial tags (xlsum, leipzig, til,
+  afriqa) and sources the owner rejected (lti, tep, madar, iadd, voa).
+  `tools/build_extra_corpus.py` imports that same allowlist; `--openlid-sources
+  all` exists only for experiments that must not ship.
+- Because the allowlist overlaps what the main pipeline already streams, a
+  corpus built from OpenLID alone largely re-adds sources already in
+  `data/prepared_v3`. The genuinely new material is SMOL; plan experiments as
+  "v3 plus SMOL", not "extra only".
 - SMOL ships sentence pairs (`smolsent/`, fields `sl`, `tl`, `src`, `trg`).
   Only the non-English side (`trg`, labelled by `tl`) is used. The `gatitos/`
   files are token-level glosses and are not used for training.

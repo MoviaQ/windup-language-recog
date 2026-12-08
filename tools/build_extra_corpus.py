@@ -44,6 +44,18 @@ ROOT = Path(__file__).resolve().parent.parent
 EXCLUDED_SOURCES = {"pilar", "koumankanmtdyufr", "bhojpuri", "manipuri"}
 
 
+def allowed_openlid_sources() -> set[str]:
+    """OpenLID tags with a permissive licence, shared with the main pipeline.
+
+    prepare_multidomain_data keeps the authoritative allowlist (each tag with
+    its licence). Reusing it means this builder cannot silently pull a
+    non-commercial source (xlsum, leipzig, til, afriqa, ...) into training.
+    """
+    from prepare_multidomain_data import OPENLID_ALLOWED_TAGS
+
+    return set(OPENLID_ALLOWED_TAGS)
+
+
 def flores_keys(flores_csv: Path, shingle: int = 5) -> set[str]:
     """Exact keys plus shingle keys of every FLORES line (leak guard)."""
     exact: set[str] = set()
@@ -92,6 +104,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--min-chars", type=int, default=8)
     parser.add_argument("--seed", type=int, default=43)
     parser.add_argument("--no-smol", action="store_true")
+    parser.add_argument(
+        "--openlid-sources",
+        choices=("allowlist", "all"),
+        default="allowlist",
+        help="allowlist keeps only OpenLID tags with a permissive licence "
+        "(shared with prepare_multidomain_data); 'all' is for experiments that "
+        "must not ship and still drops the named excluded sources",
+    )
     args = parser.parse_args(argv)
     languages = load_language_list(args.languages)
     label_map = json.loads(args.label_map.read_text(encoding="utf-8"))["labels"]
@@ -139,6 +159,7 @@ def main(argv: list[str] | None = None) -> int:
 
     # OpenLID-v3 parquet
     parquet_files = sorted(args.openlid_dir.glob("*.parquet")) if args.openlid_dir.is_dir() else []
+    allowed_sources = allowed_openlid_sources() if parquet_files else set()
     if parquet_files:
         try:
             import pyarrow.parquet as pq
@@ -156,6 +177,9 @@ def main(argv: list[str] | None = None) -> int:
             for text, source in zip(texts, source_column):
                 if source in EXCLUDED_SOURCES:
                     dropped["excluded_source"] += 1
+                    continue
+                if args.openlid_sources == "allowlist" and source not in allowed_sources:
+                    dropped["source_not_allowlisted"] += 1
                     continue
                 add(code, text, f"openlid:{source}")
 
