@@ -13,7 +13,7 @@ import numpy as np
 import torch
 from torch import nn
 
-from dataset_utils import add_word_rows, read_csv
+from dataset_utils import add_word_rows, read_csv, text_key
 from language_detector import build_model, encode
 from scl_loss import supcon_loss, update_bank
 
@@ -73,6 +73,7 @@ class StreamingDataset:
         word_row_share: float = 0.0,
         word_row_min_chars: int = 3,
         word_row_seed: int = 42,
+        teacher_by_key: dict | None = None,
     ):
         lookup = {language: index for index, language in enumerate(languages)}
         self.texts: list[str] = []
@@ -93,6 +94,11 @@ class StreamingDataset:
         if not self.texts:
             raise ValueError("Dataset is empty.")
         before = len(targets)
+        teacher_topk = (
+            [_lookup_teacher(teacher_by_key, text) for text in self.texts]
+            if teacher_by_key is not None
+            else None
+        )
         self.texts, targets = add_word_rows(
             self.texts,
             targets,
@@ -101,6 +107,10 @@ class StreamingDataset:
             seed=word_row_seed,
             preprocessing=config.get("preprocessing", "none"),
         )
+        if teacher_topk is not None:
+            # Augmented word rows have no teacher entry: plain CE for them.
+            teacher_topk = teacher_topk + [None] * (len(targets) - len(teacher_topk))
+        self.teacher_topk = teacher_topk
         self.word_rows_added = len(targets) - before
         self.targets = torch.tensor(targets, dtype=torch.long)
         self.counts = Counter({languages[i]: c for i, c in Counter(targets).items()})
@@ -156,6 +166,7 @@ class EncodedDataset:
         word_row_share: float = 0.0,
         word_row_min_chars: int = 3,
         word_row_seed: int = 42,
+        teacher_by_key: dict | None = None,
     ):
         signature = hashlib.sha256(
             json.dumps(
@@ -184,6 +195,11 @@ class EncodedDataset:
         texts = [row["text"] for row in rows]
         targets = [lookup[row["language"]] for row in rows]
         before = len(targets)
+        teacher_topk = (
+            [_lookup_teacher(teacher_by_key, text) for text in texts]
+            if teacher_by_key is not None
+            else None
+        )
         texts, targets = add_word_rows(
             texts,
             targets,
@@ -193,6 +209,10 @@ class EncodedDataset:
             preprocessing=config.get("preprocessing", "none"),
         )
         self.word_rows_added = len(targets) - before
+        if teacher_topk is not None:
+            # Augmented word rows have no teacher entry: plain CE for them.
+            teacher_topk = teacher_topk + [None] * (len(targets) - len(teacher_topk))
+        self.teacher_topk = teacher_topk
         self.targets = torch.tensor(targets, dtype=torch.long)
         self.counts = Counter(languages[target] for target in targets)
         prefix = ROOT / "data" / "cache" / signature.hexdigest()[:24]
@@ -251,6 +271,170 @@ def _jsonable(value):
     if isinstance(value, list):
         return [_jsonable(item) for item in value]
     return value
+
+
+def _lookup_teacher(teacher_by_key: dict | None, text: str):
+    """Top-k teacher pairs for a training text, or None when absent.
+
+    Matches the normalized ``text_key`` first, then the raw text, so the
+    teacher CSV may use either a ``text_key`` or a ``text`` column.
+    """
+    if teacher_by_key is None:
+        return None
+    hit = teacher_by_key.get(text_key(text))
+    if hit is None:
+        hit = teacher_by_key.get(text)
+    return hit
+
+
+def parse_teacher_topk(cell: str) -> list[tuple[int, float]]:
+    """Parse one teacher-topk cell (JSON).
+
+    Accepts a dict ``{"class": value}`` or a list of ``[class, value]``
+    pairs (plain lists or ``{"index": ..., "logit"|"prob"|"value": ...}``
+    dicts). Values are teacher logits; the missing classes get probability
+    0 in :func:`dense_teacher_probs`.
+    """
+    try:
+        data = json.loads(cell)
+    except json.JSONDecodeError as error:
+        raise ValueError(f"Teacher top-k is not valid JSON: {cell[:80]!r}") from error
+    if isinstance(data, dict):
+        pairs = list(data.items())
+    elif isinstance(data, list):
+        pairs = []
+        for entry in data:
+            if isinstance(entry, dict):
+                index = entry.get("index", entry.get("class", entry.get("label")))
+                value = entry.get(
+                    "logit", entry.get("prob", entry.get("value"))
+                )
+                pairs.append((index, value))
+            else:
+                pairs.append((entry[0], entry[1]))
+    else:
+        raise ValueError(f"Teacher top-k must be a JSON dict or list: {cell[:80]!r}")
+    parsed = []
+    for index, value in pairs:
+        if index is None or value is None:
+            raise ValueError(f"Teacher top-k entry needs a class and a value: {cell[:80]!r}")
+        number = float(value)
+        if number != number or number in (float("inf"), float("-inf")):
+            raise ValueError(f"Teacher logit must be finite: {value!r}")
+        parsed.append((int(index), number))
+    if not parsed:
+        raise ValueError("Teacher top-k is empty.")
+    return parsed
+
+
+def load_teacher_csv(path: Path) -> dict[str, list[tuple[int, float]]]:
+    """Load a teacher CSV (research E1.2).
+
+    Columns are either ``text_key`` + ``topk`` or ``text`` + ``teacher_topk``;
+    each top-k cell holds JSON (see :func:`parse_teacher_topk`). Rows with an
+    empty key or cell are skipped; a file with no usable rows is refused.
+    """
+    with path.open(encoding="utf-8", newline="") as stream:
+        reader = csv.DictReader(stream)
+        fields = set(reader.fieldnames or [])
+        if {"text_key", "topk"} <= fields:
+            key_column, value_column, normalize = "text_key", "topk", False
+        elif {"text", "teacher_topk"} <= fields:
+            key_column, value_column, normalize = "text", "teacher_topk", True
+        else:
+            raise ValueError(
+                "Teacher CSV needs text_key/topk or text/teacher_topk columns, "
+                f"got: {sorted(fields)}"
+            )
+        table: dict[str, list[tuple[int, float]]] = {}
+        for row in reader:
+            raw_key = (row.get(key_column) or "").strip()
+            cell = (row.get(value_column) or "").strip()
+            if not raw_key or not cell:
+                continue
+            key = text_key(raw_key) if normalize else raw_key
+            table[key] = parse_teacher_topk(cell)
+    if not table:
+        raise ValueError(f"Teacher CSV has no usable rows: {path}")
+    return table
+
+
+def dense_teacher_probs(
+    topk: list[tuple[int, float]], num_classes: int, temperature: float = 1.0
+) -> torch.Tensor:
+    """Top-k teacher logits as a full probability vector (missing classes get 0).
+
+    Applies temperature the distillation way: ``softmax(logits / T)``.
+    A single-entry top-k becomes a one-hot vector.
+    """
+    if temperature <= 0:
+        raise ValueError("Distillation temperature must be positive.")
+    logits = torch.full((num_classes,), float("-inf"))
+    for index, value in topk:
+        index = int(index)
+        if not 0 <= index < num_classes:
+            raise ValueError(f"Teacher class {index} outside {num_classes} classes.")
+        logits[index] = float(value)
+    return torch.softmax(logits / temperature, dim=0)
+
+
+def gather_teacher_batch(
+    teacher_topk: list | None,
+    indices: torch.Tensor,
+    num_classes: int,
+    temperature: float,
+) -> tuple[torch.Tensor | None, torch.Tensor | None]:
+    """Dense (B, C) teacher probabilities plus a mask of rows that have one.
+
+    Returns ``(None, None)`` when distillation is off or no batch row has a
+    teacher; such rows train on the hard label alone.
+    """
+    if teacher_topk is None:
+        return None, None
+    selected = [teacher_topk[int(i)] for i in indices.tolist()]
+    if not any(entry is not None for entry in selected):
+        return None, None
+    dense = torch.zeros((len(selected), num_classes))
+    mask = torch.zeros(len(selected), dtype=torch.bool)
+    for row, entry in enumerate(selected):
+        if entry is None:
+            continue
+        dense[row] = dense_teacher_probs(entry, num_classes, temperature)
+        mask[row] = True
+    return dense, mask
+
+
+def distillation_loss(
+    student_logits: torch.Tensor,
+    targets: torch.Tensor,
+    teacher_probs: torch.Tensor | None,
+    has_teacher: torch.Tensor | None,
+    *,
+    criterion: nn.Module,
+    distill_weight: float,
+    distill_temp: float,
+) -> torch.Tensor:
+    """``(1-w) * CE(hard) + w * T^2 * KL(teacher || student)`` per batch.
+
+    Research E1.2: the teacher term uses ``KL(softmax(teacher/T) ||
+    log_softmax(student/T))`` scaled by ``T^2``. Rows without a teacher
+    contribute plain CE. With ``distill_weight == 0`` (or no teacher batch)
+    this is exactly ``criterion(logits, targets)``, i.e. today's behavior.
+    """
+    if not distill_weight or teacher_probs is None or has_teacher is None:
+        return criterion(student_logits, targets)
+    hard = nn.functional.cross_entropy(
+        student_logits, targets, weight=criterion.weight, reduction="none"
+    )
+    soft = (
+        nn.functional.kl_div(
+            (student_logits / distill_temp).log_softmax(dim=1),
+            teacher_probs,
+            reduction="none",
+        ).sum(dim=1)
+        * distill_temp**2
+    )
+    return torch.where(has_teacher, (1.0 - distill_weight) * hard + distill_weight * soft, hard).mean()
 
 
 def temperature_row_probabilities(
@@ -356,6 +540,27 @@ def main() -> None:
         default=2048,
         help="Embeddings kept in the contrastive memory bank.",
     )
+    parser.add_argument(
+        "--teacher-csv",
+        type=Path,
+        default=None,
+        help="Teacher top-k CSV for distillation (research E1.2): columns "
+        "text_key/topk or text/teacher_topk, top-k cells as JSON. "
+        "Only used when --distill-weight is positive.",
+    )
+    parser.add_argument(
+        "--distill-weight",
+        type=float,
+        default=0.0,
+        help="Weight w of the distillation term (research E1.2): "
+        "(1-w)*CE(hard) + w*T^2*KL(teacher || student). 0 disables.",
+    )
+    parser.add_argument(
+        "--distill-temp",
+        type=float,
+        default=1.0,
+        help="Distillation temperature T (research E1.2).",
+    )
     parser.add_argument("--short-only", action="store_true")
     parser.add_argument(
         "--valid-csv",
@@ -395,6 +600,12 @@ def main() -> None:
         parser.error("--scl-temperature must be positive.")
     if args.scl_weight and args.scl_memory < 1:
         parser.error("--scl-memory must be positive.")
+    if not 0.0 <= args.distill_weight <= 1.0:
+        parser.error("--distill-weight must be in [0, 1].")
+    if args.distill_weight and args.distill_temp <= 0:
+        parser.error("--distill-temp must be positive.")
+    if args.distill_weight and args.teacher_csv is None:
+        parser.error("--distill-weight needs --teacher-csv.")
     if args.sampling_alpha is not None:
         if not 0 < args.sampling_alpha <= 1:
             parser.error("--sampling-alpha must be in (0, 1].")
@@ -458,6 +669,16 @@ def main() -> None:
         if (args.data_dir / f"valid{suffix}.csv").exists()
     ]
     print(f"Languages: {len(languages)}; preparing feature caches...", flush=True)
+    teacher_by_key = None
+    if args.teacher_csv is not None:
+        if not args.distill_weight:
+            print(
+                "Ignoring --teacher-csv because --distill-weight is 0.",
+                flush=True,
+            )
+        else:
+            teacher_by_key = load_teacher_csv(args.teacher_csv)
+            print(f"Teacher entries: {len(teacher_by_key)}", flush=True)
     if args.stream_workers:
         training = StreamingDataset(
             train_files,
@@ -468,6 +689,7 @@ def main() -> None:
             word_row_share=args.word_row_share,
             word_row_min_chars=args.word_row_min_chars,
             word_row_seed=args.seed,
+            teacher_by_key=teacher_by_key,
         )
     else:
         training = EncodedDataset(
@@ -479,9 +701,13 @@ def main() -> None:
             word_row_share=args.word_row_share,
             word_row_min_chars=args.word_row_min_chars,
             word_row_seed=args.seed,
+            teacher_by_key=teacher_by_key,
         )
     if training.word_rows_added:
         print(f"Word rows added: {training.word_rows_added}", flush=True)
+    if teacher_by_key is not None:
+        matched = sum(1 for entry in training.teacher_topk if entry is not None)
+        print(f"Teacher coverage: {matched}/{len(training)} rows", flush=True)
     validation = EncodedDataset(
         valid_files, languages, config, args.train_length, args.encode_workers
     )
@@ -526,11 +752,22 @@ def main() -> None:
                 cumulative = keep.long().cumsum(0)
                 inputs = (inputs[0][keep], cumulative[inputs[1]] - 1)
             targets = training.targets[indices]
+            teacher_probs, has_teacher = gather_teacher_batch(
+                training.teacher_topk, indices, len(languages), args.distill_temp
+            )
             if args.scl_weight:
                 logits, embeddings = model(*inputs, return_embedding=True)
             else:
                 logits = model(*inputs)
-            loss = criterion(logits, targets)
+            loss = distillation_loss(
+                logits,
+                targets,
+                teacher_probs,
+                has_teacher,
+                criterion=criterion,
+                distill_weight=args.distill_weight,
+                distill_temp=args.distill_temp,
+            )
             if args.scl_weight:
                 contrastive = supcon_loss(
                     embeddings,
