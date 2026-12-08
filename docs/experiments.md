@@ -807,3 +807,49 @@ Paired accuracy difference, ours − GlotLID restricted: 185 labels −0.18 pp (
 - Two seeds. On the 185 labels the seed spread is 0.29 pp accuracy and 0.39 pp macro F1; `bs` moves 46.8 → 39.3 and `taq` 81.7 → 75.9 between the two corpora with the same recipe, so per-label differences below ~1 pp are noise. The short-text gain (about 2 pp over M1 on both the 188 and the 185 populations) and the old-100 recovery are larger than the spread; the 0.8 pp deficit on the 183 GlotLID-reachable labels is reproduced by both seeds (−0.80 and −0.59 accuracy).
 - No acceptance policy; coverage is 100% by construction.
 - The committed summary is [m2-baseline-results.json](m2-baseline-results.json); per-label gaps are in [m2-per-label-diff.csv](m2-per-label-diff.csv). Seed 43's devtest report is in `reports/m2/seed43/` (local, ignored); the committed summary carries both seeds.
+
+## Exp J: CommonLID web-domain evaluation of v23
+
+**Question.** Every number above comes from FLORES (professionally translated prose) or the
+public WiLI/MASSIVE set. DIVERS-Bench and CommonLID both show that web text costs LID systems
+tens of points. How does the shipped v23 do on human-annotated web lines?
+
+**Data.** CommonLID (`commoncrawl/CommonLID`, Common Crawl Terms of Use, evaluation only —
+it is never used for training). 108 JSONL files were downloaded after the owner accepted the
+licence. Tags are ISO 639-3; the GlotLID label map provides the inverse to our 100 codes.
+
+**Method.** `tools/evaluate_commonlid.py` (commit with this entry) loads every line whose gold
+tag maps to one of our codes, skips lines whose tag is outside the label set (counted, not
+hidden), and scores the bundled `model.npz` with `predict_many`. Letterless lines are counted
+separately and excluded from accuracy. No acceptance policy is applied: this is raw top-1.
+
+**Result (2026-12-08).** 298,056 lines over 55 of our labels:
+
+| Slice | Lines | Value |
+|---|---:|---:|
+| Raw accuracy | 298,056 | **95.93%** |
+| Macro accuracy over labels | 55 | 93.26% |
+| Skipped, tag outside our 100 | 74,772 | — |
+
+Weakest labels (accuracy / lines): `en` 0.843 / 27,230, `af` 0.875 / 88, `ko` 0.875 / 8,
+`es` 0.904 / 4,218, `bg` 0.917 / 109, `ms` 0.918 / 343, `mr` 0.931 / 1,060.
+
+**Reading.**
+
+- The web domain costs about 3.4 pp against FLORES devtest full sentences (99.33% raw), far
+  less than the 30-point drops DIVERS-Bench reports for systems trained on clean parallel text.
+  Part of that resilience is the corpus's web share (40% of training rows).
+- English is the weakest well-represented label: 84.3% on 27,230 web lines. This is the same
+  failure the v22 card described ("other labels' data contains English") and the same thing
+  E1.1's audit measured; the fix is corpus cleaning, not the acceptance policy.
+- Only 55 labels are directly comparable because CommonLID's tag set and ours intersect that
+  way; `skipped` lines are not failures, but they mean this is not a full CommonLID score.
+
+**Caveats.**
+
+- One model, one run. No bootstrap interval or McNemar pairing was computed (there is no second
+  system on the same lines here).
+- CommonLID is imbalanced (English alone is 9% of scored lines); the macro number is the fairer
+  summary.
+- The measurement is raw top-1. With the release acceptance policy, coverage would drop and
+  accepted precision would rise; that run is not done.
