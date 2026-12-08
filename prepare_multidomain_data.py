@@ -85,6 +85,8 @@ HF_REVISIONS = {
     "wikipedia": ("wikimedia/wikipedia", "b04c8d1ceb2f5cd4588862100d08de323dccfbaa"),
     "openlid": ("HPLT/OpenLID-v3", "f1d299cf94df009e25bea88664753fb4dbcad1bc"),
     "fineweb2": ("HuggingFaceFW/fineweb-2", "af9c13333eb981300149d5ca60a8e9d659b276b9"),
+    "mt560jula": ("michsethowusu/english-jula_sentence-pairs_mt560",
+                  "53afee9757b57d9e4f8778c30410503c61b7f673"),
 }
 WIKI_DUMP = "20231101"
 FLORES_URL = "https://dl.fbaipublicfiles.com/nllb/flores200_dataset.tar.gz"
@@ -118,6 +120,8 @@ LICENCES = {
     "opus_setimes": "CC BY-SA 3.0 (SETimes via OPUS)",
     "openlid": "Per source tag, see OPENLID_ALLOWED_TAGS; OpenLID-v3 compilation",
     "flores": "CC BY-SA 4.0 (FLORES-200; used only to filter, never as training data)",
+    "mt560jula": "CC BY 4.0 English-Jula pairs derived from OPUS MT560 (Apache-2.0 compilation; "
+                 "owner-accepted JW300 risk)",
 }
 
 # OpenLID-v3 source tags. Licences from the dataset's LICENSE.md table.
@@ -211,6 +215,11 @@ def resolve_label(raw: str, labels: Iterable[str]) -> tuple[str | None, str]:
 MADLAD_CODES = {"nb": ["no"], "tl": ["fil"], "ku": ["ku", "ckb"], "zh": ["zh"]}
 WIKI_CODES = {"nb": ["no"], "ku": ["ku", "ckb"], "nn": ["nn"]}
 FINEWEB2_SLICES = {"uz": ["uzn_Cyrl"], "sr": ["srp_Latn"], "ku": ["ckb_Arab", "kmr_Latn"], "nn": ["nno_Latn"]}
+# Per-label orthographic variants: each accepted row is duplicated with the
+# characters of the other standard orthography. dyu is written with ɛ/ɔ/ɲ in
+# Mali/Burkina and with è/ô/ny in the Ivorian publications that FLORES follows;
+# the corpus has only the first, so the model learns the wrong spelling.
+ORTHOGRAPHIC_VARIANTS = {"dyu": (("ɛ", "è"), ("ɔ", "ô"), ("ɲ", "ny"))}
 OPENLID_FILES = {
     "af": ["afr_Latn"], "am": ["amh_Ethi"], "ar": ["ara_Arab"], "as": ["asm_Beng"],
     "az": ["azj_Latn"], "be": ["bel_Cyrl"], "bg": ["bul_Cyrl"], "bn": ["ben_Beng"],
@@ -597,6 +606,17 @@ def cross_label_conflicts(hashes: np.ndarray, labels: np.ndarray) -> np.ndarray:
     return values[counts > 1]
 
 
+def orthographic_variant(label: str, text: str) -> str | None:
+    """The same text in the label's other standard orthography, if it differs."""
+    pairs = ORTHOGRAPHIC_VARIANTS.get(label)
+    if not pairs:
+        return None
+    variant = text
+    for source, target in pairs:
+        variant = variant.replace(source, target)
+    return variant if variant != text else None
+
+
 def allocate(mix: dict[str, float], available: dict[str, int], total: int) -> dict[str, int]:
     """Split ``total`` over domains by ``mix``; deficits move to domains with spare rows."""
     alloc = {d: 0 for d in mix}
@@ -955,6 +975,27 @@ def wikipedia_docs(code: str, lock: Lock, rng: random.Random, stats: Counter) ->
     yield from parquet_docs("wikipedia", files, "text", lock, rng, stats)
 
 
+def mt560_jula_docs(lock: Lock, stats: Counter) -> Iterator[list[str]]:
+    """Jula side of the English-Jula MT560 pairs (Côte d'Ivoire, CC BY 4.0)."""
+    import io
+
+    import pyarrow.parquet as pq
+
+    path = "data/train-00000-of-00001.parquet"
+    entry = next((e for e in hf_tree("mt560jula", "data") if e["path"] == path), None)
+    if entry is None:
+        stats["source_missing:mt560jula"] += 1
+        return
+    stream = HashedStream(hf_url("mt560jula", path))
+    try:
+        table = pq.read_table(io.BytesIO(stream.readall()), columns=["dyu"])
+    finally:
+        stream_record(lock, f"mt560jula:{path}", stream, entry.get("lfs", {}).get("oid"))
+    for text in table.column("dyu").to_pylist():
+        if text and text.strip():
+            yield [text]
+
+
 def fineweb2_docs(name: str, lock: Lock, rng: random.Random, stats: Counter) -> Iterator[list[str]]:
     files = [e for e in hf_tree("fineweb2", f"data/{name}/train") if e["path"].endswith(".parquet")]
     if not files:
@@ -1299,6 +1340,8 @@ def source_plan(label: str, ctx: dict) -> dict[str, list[tuple[str, Callable]]]:
     if label in OPUS_SETIMES_LABELS:
         plan["other"].append((f"opus_setimes:{label}", lambda: gzip_line_docs(
             f"opus_setimes:{label}", OPUS_SETIMES_URL.format(lang=label), lock, stats)))
+    if label == "dyu":
+        plan["other"].append(("mt560_jula", lambda: mt560_jula_docs(lock, stats)))
     return plan
 
 
@@ -1411,6 +1454,13 @@ def collect_language(label: str) -> dict:
         if deficit:
             stats[f"collect_deficit:{domain}"] += deficit
         carry = deficit if later else 0
+    if label in ORTHOGRAPHIC_VARIANTS:
+        variants = []
+        for domain, name, text in rows:
+            variant = orthographic_variant(label, text)
+            if variant:
+                variants.append((domain, f"{name}:alt-orthography", variant))
+        rows.extend(variants)
     work = ctx["work"] / "cand"
     work.mkdir(parents=True, exist_ok=True)
     with (work / f"{label}.tsv").open("w", encoding="utf-8") as handle:
@@ -1862,6 +1912,8 @@ def main(argv: list[str] | None = None) -> None:
         "used_by": "See docs/experiments.md for the models trained on this build.",
         "config": {k: (str(v) if isinstance(v, Path) else v) for k, v in vars(args).items()},
         "domain_mix": mix,
+        "orthographic_variants": {k: [list(pair) for pair in v]
+                                  for k, v in ORTHOGRAPHIC_VARIANTS.items()},
         "label_decisions": {"aliases": LABEL_ALIASES, "dropped_codes": DROPPED_CODES,
                             "expected_scripts": {l: list(expected_scripts(l)) for l in labels},
                             "unspaced_labels": sorted(UNSPACED_LABELS)},
