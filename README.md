@@ -101,6 +101,7 @@ Known weak spots: Bosnian and Croatian are usually withheld (`und`), English and
 - [Ticket guard (optional support-ticket veto)](docs/ticket-guard.md)
 - [FLORES-200 benchmark method](docs/flores-benchmark.md)
 - [Experiments and selection records](docs/experiments.md)
+- [Datasets and licences](docs/datasets.md)
 - [Reproduce public-data training](docs/training.md)
 - [Learn PyTorch with this model](docs/pytorch-tutorial.md)
 - [Historical v21 diagnostics](docs/benchmark.md)
