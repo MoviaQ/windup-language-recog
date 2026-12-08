@@ -816,40 +816,52 @@ tens of points. How does the shipped v23 do on human-annotated web lines?
 
 **Data.** CommonLID (`commoncrawl/CommonLID`, Common Crawl Terms of Use, evaluation only —
 it is never used for training). 108 JSONL files were downloaded after the owner accepted the
-licence. Tags are ISO 639-3; the GlotLID label map provides the inverse to our 100 codes.
+licence: 373,226 usable lines. Tags are ISO 639-3; the GlotLID label map provides the inverse to
+our 100 codes, with explicit aliases for macrolanguage tags (`msa`→`ms`, `ara`→`ar`, `swa`→`sw`,
+`mlg`→`mg`, `orm`→`om`, `est`→`et`). Without those aliases the first run silently dropped 52k
+lines (28k Malay, 16k Arabic) and scored a skewed subset.
 
-**Method.** `tools/evaluate_commonlid.py` (commit with this entry) loads every line whose gold
-tag maps to one of our codes, skips lines whose tag is outside the label set (counted, not
-hidden), and scores the bundled `model.npz` with `predict_many`. Letterless lines are counted
-separately and excluded from accuracy. No acceptance policy is applied: this is raw top-1.
+**Method.** `tools/evaluate_commonlid.py` loads every line whose gold tag maps to one of our
+codes, skips the rest (counted, not hidden), and scores the bundled `model.npz` with
+`predict_many`. Letterless lines are counted separately. No acceptance policy is applied: this
+is raw top-1 accuracy, not the macro-F1 the CommonLID paper reports.
 
-**Result (2026-12-08).** 298,056 lines over 55 of our labels:
+**Result (2026-12-08, corrected mapping).** 350,463 lines over 57 of our labels:
 
 | Slice | Lines | Value |
 |---|---:|---:|
-| Raw accuracy | 298,056 | **95.93%** |
-| Macro accuracy over labels | 55 | 93.26% |
-| Skipped, tag outside our 100 | 74,772 | — |
+| Raw accuracy | 350,463 | **95.65%** |
+| Macro accuracy over labels | 57 | 93.27% |
+| Skipped, tag outside our 100 | 22,354 | — |
 
-Weakest labels (accuracy / lines): `en` 0.843 / 27,230, `af` 0.875 / 88, `ko` 0.875 / 8,
-`es` 0.904 / 4,218, `bg` 0.917 / 109, `ms` 0.918 / 343, `mr` 0.931 / 1,060.
+Weakest well-represented labels (accuracy / lines): `en` 0.843 / 27,230, `es` 0.904 / 4,218,
+`ms` 0.903 / 28,555, `af` 0.875 / 88. Strong: `ar` 0.988 / 42,438.
+
+**Leak check.** CommonLID samples include MADLAD-400 lines and our corpus uses MADLAD-400, so
+`tools/check_benchmark_overlap.py` compared the 362,504 clean benchmark keys against
+`data/prepared_v3/train.csv`: **1,765 exact matches (0.49%)**. Even if every match were answered
+correctly, they cannot explain the level of the score.
 
 **Reading.**
 
-- The web domain costs about 3.4 pp against FLORES devtest full sentences (99.33% raw), far
-  less than the 30-point drops DIVERS-Bench reports for systems trained on clean parallel text.
-  Part of that resilience is the corpus's web share (40% of training rows).
-- English is the weakest well-represented label: 84.3% on 27,230 web lines. This is the same
-  failure the v22 card described ("other labels' data contains English") and the same thing
-  E1.1's audit measured; the fix is corpus cleaning, not the acceptance policy.
-- Only 55 labels are directly comparable because CommonLID's tag set and ours intersect that
-  way; `skipped` lines are not failures, but they mean this is not a full CommonLID score.
+- The web domain costs about 3.7 pp against FLORES devtest full sentences (99.33% raw). That is
+  far less than the 30-point drops DIVERS-Bench reports, and consistent with the corpus's 40%
+  web share.
+- English is the weakest well-represented label: 84.3% on 27,230 web lines. Same failure the v22
+  card described, and the same one the E1.1 audit measured; the fix is corpus cleaning.
+- **Not comparable with published CommonLID numbers.** The paper scores each system over its own
+  supported label set across 108 varieties and reports macro-F1 (GlotLID 78.5% accuracy,
+  OpenLID-v3 74.4%). Our 95.65% covers 57 labels and 94% of them are large, well-resourced ones;
+  it says "where v23 can name a language on the web, it is usually right", not "v23 beats
+  GlotLID on CommonLID".
+- 22,354 lines stay outside the label set (e.g. `arg`, `bre`, `arz`, `bik`, `lug`) because the
+  100-code model has no such label.
 
 **Caveats.**
 
-- One model, one run. No bootstrap interval or McNemar pairing was computed (there is no second
-  system on the same lines here).
-- CommonLID is imbalanced (English alone is 9% of scored lines); the macro number is the fairer
-  summary.
-- The measurement is raw top-1. With the release acceptance policy, coverage would drop and
-  accepted precision would rise; that run is not done.
+- One model, one run. No bootstrap interval or McNemar pairing (there is no second system run on
+  the same lines here).
+- Accuracy is not macro-F1; the macro accuracy above is a different statistic and should not be
+  placed next to the paper's F1 column.
+- Raw top-1 only. With the release acceptance policy, coverage would drop and accepted precision
+  would rise; that run is not done.

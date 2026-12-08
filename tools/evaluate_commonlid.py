@@ -26,6 +26,19 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+# CommonLID tags use ISO 639-3 macrolanguage codes for some languages whose
+# GlotLID labels name a specific member (Malay is ``zsm``, Arabic ``arb``).
+# Without these aliases 52k lines (28k Malay, 16k Arabic) were skipped and
+# the reported accuracy was computed on a skewed subset.
+MACROLANGUAGE_ALIASES = {
+    "msa": "ms",
+    "ara": "ar",
+    "swa": "sw",
+    "mlg": "mg",
+    "orm": "om",
+    "est": "et",
+}
+
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__,
@@ -49,6 +62,9 @@ def main(argv: list[str] | None = None) -> int:
             continue
         for label in labels:
             inverse.setdefault(label.split("_")[0], code)
+    for tag, code in MACROLANGUAGE_ALIASES.items():
+        if code in languages:
+            inverse.setdefault(tag, code)
 
     rows: list[tuple[str, str]] = []
     skipped_tags: Counter = Counter()
