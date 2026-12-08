@@ -122,7 +122,7 @@ Against NLLB lid218e (restricted to these 100 codes), the v22 comparison is +0.1
 | Macro accuracy over covered labels | 57 | 93.27% |
 | English | 27,230 | 84.3% |
 
-These are raw top-1 accuracy on the 57 labels the model covers, not the macro-F1 the CommonLID paper reports for full-coverage systems (GlotLID 78.5%, OpenLID-v3 74.4%); the subsets differ. Lines whose gold tag is outside the 100-code label set (22,354) are excluded and counted. Exact overlap with the training corpus is 0.49% (1,765 lines).
+These are raw top-1 accuracy on the 57 labels the model covers, not the macro-F1 the CommonLID paper reports for full-coverage systems (GlotLID 60.4 macro-F1 over all 109 varieties, 68.6 on covered ones); the subsets and the statistic differ. Lines whose gold tag is outside the 100-code label set (22,354) are excluded and counted. Exact overlap with the training corpus is 0.49% (1,765 lines).
 
 **Nynorsk** (not a label). Accepted means answered as some label:
 

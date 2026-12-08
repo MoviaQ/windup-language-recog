@@ -79,10 +79,20 @@ class SimulateMirrorTest(unittest.TestCase):
     def test_simulate_matches_predict_details(self):
         rng = np.random.default_rng(3)
         alphabet = "abcdefghij"
-        texts = [
-            "".join(rng.choice(list(alphabet), size=int(rng.integers(1, 40))))
-            for _ in range(150)
+        short = [
+            "".join(rng.choice(list(alphabet), size=int(rng.integers(1, 6))))
+            for _ in range(100)
         ]
+        # Long texts (> three words) exercise the per-length margin floor,
+        # which a single-word fixture never reaches.
+        long_texts = [
+            " ".join(
+                "".join(rng.choice(list(alphabet), size=int(rng.integers(2, 9))))
+                for _ in range(6)
+            )
+            for _ in range(100)
+        ]
+        texts = short + long_texts
         with __import__("tempfile").TemporaryDirectory() as directory:
             # First pass: a placeholder policy just to read the model's scores.
             placeholder = Path(directory) / "placeholder.npz"

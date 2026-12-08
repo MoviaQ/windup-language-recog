@@ -68,6 +68,7 @@ def main(argv: list[str] | None = None) -> int:
 
     rows: list[tuple[str, str]] = []
     skipped_tags: Counter = Counter()
+    letterless = 0
     files = sorted(args.data_dir.glob("*-commonlid.jsonl"))
     if not files:
         raise SystemExit(f"No CommonLID files in {args.data_dir}")
@@ -92,7 +93,7 @@ def main(argv: list[str] | None = None) -> int:
                 per_language_seen[code] += 1
             text = str(row.get("text") or "")
             if not any(char.isalpha() for char in text):
-                skipped_tags["<letterless>"] += 1
+                letterless += 1
                 continue
             rows.append((text, code))
     if not rows:
@@ -135,6 +136,7 @@ def main(argv: list[str] | None = None) -> int:
         "accuracy": overall,
         "macro_accuracy": macro,
         "bad_lines_after_cleanup": unscoreable,
+        "letterless_lines": letterless,
         "skipped_out_of_label_set": sum(skipped_tags.values()),
         "top_skipped_tags": dict(skipped_tags.most_common(20)),
         "per_language": per_language,

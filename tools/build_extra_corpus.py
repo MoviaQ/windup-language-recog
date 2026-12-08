@@ -7,11 +7,11 @@ Sources (both approved by the owner on 2026-12-08):
   ``pilar`` (ast, CC0) and ``koumankanmtdyufr`` (bm) are pending a licence
   decision and abort their files in past builds; here they are dropped row
   by row instead of dropping the whole language.
-* SMOL sentence pairs (``data/raw_smol/smolsent__en_XX.jsonl`` and
-  ``gatitos__en_XX.jsonl``). SMOL is professionally translated; there is no
-  language label per line, so English sides are dropped and the non-English
-  side is labelled by the filename. GATITOS token-level rows are skipped
-  (they are word lists, not sentences).
+* SMOL sentence pairs (``data/raw_smol/smolsent/*.jsonl``, fields
+  ``sl``/``tl``/``src``/``trg``). The non-English side (``trg``, labelled by
+  ``tl``) is used; files that translate into English (``xx_en``) contribute
+  only their English side, so the other direction is lost for those pairs.
+  GATITOS token-level rows are not used (they are word lists, not sentences).
 
 Everything is capped per language, cleaned with the release preprocessing,
 filtered for duplicate/empty rows, and written as ``train.csv``/``valid.csv``
@@ -42,6 +42,13 @@ from ticket_text import normalize_ticket_text  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 EXCLUDED_SOURCES = {"pilar", "koumankanmtdyufr", "bhojpuri", "manipuri"}
+
+
+def excluded_openlid_sources() -> set[str]:
+    """Tags the main pipeline rejects, with the reason (licence or owner)."""
+    from prepare_multidomain_data import OPENLID_EXCLUDED_TAGS
+
+    return set(OPENLID_EXCLUDED_TAGS)
 
 
 def allowed_openlid_sources() -> set[str]:
@@ -78,9 +85,47 @@ def is_leak(text_key_value: str, flores: set[str], shingle: int = 5) -> bool:
     return False
 
 
+# ISO 639-3 codes that mean one of our labels but are not the GlotLID stems.
+SOURCE_ALIASES = {
+    "ara": "ar",   # macrolanguage; GlotLID labels the standard as arb
+    "fil": "tl",   # Filipino and Tagalog share the shipped label
+    "uzn": "uz",   # Northern Uzbek
+    "ckb": "ku",   # Sorani is the shipped Kurdish label
+    "nob": "nb",
+    "zsm": "ms",
+    "swh": "sw",
+    "plt": "mg",
+    "gaz": "om",
+    "hbs": None,   # BCMS macrolanguage: deliberately not mapped
+}
+
+# Codes that exist upstream but must not be folded into a broader label:
+# they are distinct varieties (or another language) and would add label noise.
+SOURCE_DROPPED_CODES = {
+    "azb": "Southern Azerbaijani, not az",
+    "arz": "Egyptian Arabic, not MSA",
+    "acm": "Mesopotamian Arabic",
+    "ajp": "South Levantine Arabic",
+    "apc": "North Levantine Arabic",
+    "ary": "Moroccan Arabic",
+    "arb": "",     # handled by the label map, kept here only for clarity
+}
+
+
+def normalise_source_code(code: str) -> str:
+    """Strip region/script suffixes: ``ar-MA`` -> ``ar``, ``zh-Hant`` -> ``zh``."""
+    base = code.replace("_", "-").split("-")[0].lower()
+    return SOURCE_ALIASES.get(base, base)
+
+
 def code_from_script(label: str, inverse: dict[str, str]) -> str | None:
     """``kab_Latn`` -> our two-letter code via the GlotLID label map."""
-    return inverse.get(label) or inverse.get(label.split("_")[0])
+    if label in inverse:
+        return inverse[label]
+    stem = label.split("_")[0]
+    if stem in SOURCE_DROPPED_CODES:
+        return None
+    return inverse.get(stem) or SOURCE_ALIASES.get(stem)
 
 
 def load_language_list(path: Path) -> list[str]:
@@ -124,9 +169,16 @@ def main(argv: list[str] | None = None) -> int:
             inverse.setdefault(label.split("_")[0], code)
     language_set = set(languages)
     flores: set[str] = set()
+    used_flores: list[str] = []
     for csv_path in args.flores_csv:
         if csv_path.is_file():
             flores |= flores_keys(csv_path)
+            used_flores.append(str(csv_path))
+    if not used_flores:
+        raise SystemExit(
+            "No FLORES CSV found for the leak guard (--flores-csv); refusing to "
+            "build a corpus that cannot be checked against the benchmarks."
+        )
     print(f"languages: {len(languages)}; FLORES leak keys: {len(flores)}", flush=True)
 
     # Deterministic per-row draw so a re-run keeps the same subset.
@@ -157,9 +209,35 @@ def main(argv: list[str] | None = None) -> int:
         per_language[code].append(cleaned)
         sources[source] += 1
 
+    # SMOL first: it is small (roughly 1-5k sentences per language), and if
+    # OpenLID ran first its cap would fill before any SMOL row is read.
+    # SMOL sentence pairs: {sl: "en", tl: <code>, src: English, trg: <language>}
+    if not args.no_smol and args.smol_dir.is_dir():
+        for path in sorted(args.smol_dir.glob("smolsent/*.jsonl")):
+            for line in path.open(encoding="utf-8"):
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    row = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                raw_code = str(row.get("tl") or "")
+                if raw_code.split("-")[0].lower() in SOURCE_DROPPED_CODES:
+                    dropped["smol_dropped_variety"] += 1
+                    continue
+                code = normalise_source_code(raw_code)
+                if code not in language_set:
+                    dropped["smol_unmapped"] += 1
+                    continue
+                text = row.get("trg") or ""
+                if text:
+                    add(code, str(text), "smol")
+
     # OpenLID-v3 parquet
     parquet_files = sorted(args.openlid_dir.glob("*.parquet")) if args.openlid_dir.is_dir() else []
     allowed_sources = allowed_openlid_sources() if parquet_files else set()
+    excluded_sources = excluded_openlid_sources() if parquet_files else set()
     if parquet_files:
         try:
             import pyarrow.parquet as pq
@@ -178,29 +256,13 @@ def main(argv: list[str] | None = None) -> int:
                 if source in EXCLUDED_SOURCES:
                     dropped["excluded_source"] += 1
                     continue
+                if source in excluded_sources:
+                    dropped["source_excluded_by_policy"] += 1
+                    continue
                 if args.openlid_sources == "allowlist" and source not in allowed_sources:
                     dropped["source_not_allowlisted"] += 1
                     continue
                 add(code, text, f"openlid:{source}")
-
-    # SMOL sentence pairs: {sl: "en", tl: <code>, src: English, trg: <language>}
-    if not args.no_smol and args.smol_dir.is_dir():
-        for path in sorted(args.smol_dir.glob("smolsent/*.jsonl")):
-            for line in path.open(encoding="utf-8"):
-                line = line.strip()
-                if not line:
-                    continue
-                try:
-                    row = json.loads(line)
-                except json.JSONDecodeError:
-                    continue
-                code = str(row.get("tl") or "")
-                if code not in language_set:
-                    dropped["smol_unmapped"] += 1
-                    continue
-                text = row.get("trg") or ""
-                if text:
-                    add(code, str(text), "smol")
 
     args.out.mkdir(parents=True, exist_ok=True)
     rng = __import__("random").Random(args.seed)
@@ -208,6 +270,18 @@ def main(argv: list[str] | None = None) -> int:
     valid_rows: list[tuple[str, str]] = []
     for code in languages:
         rows = per_language.get(code, [])
+        # The same cleaned text can arrive from several upstream files; it
+        # must not sit in both train and valid.
+        seen: set[str] = set()
+        unique_rows = []
+        for text in rows:
+            key = text_key(text)
+            if key in seen:
+                dropped["duplicate_rows"] += 1
+                continue
+            seen.add(key)
+            unique_rows.append(text)
+        rows = unique_rows
         rng.shuffle(rows)
         capped = rows[: args.cap]
         valid_count = min(args.valid_per_language, max(1, args.cap // 10))
@@ -226,6 +300,11 @@ def main(argv: list[str] | None = None) -> int:
         "train_rows": len(train_rows),
         "valid_rows": len(valid_rows),
         "cap_per_language": args.cap,
+        "openlid_sources_mode": args.openlid_sources,
+        "flores_guard_files": used_flores,
+        "smol_files": len(list((args.smol_dir / "smolsent").glob("*.jsonl")))
+        if (args.smol_dir / "smolsent").is_dir() else 0,
+        "openlid_files": len(parquet_files),
         "sources": dict(sources.most_common()),
         "dropped": dict(dropped.most_common()),
         "per_language": dict(sorted(counts.items(), key=lambda item: -item[1])),
