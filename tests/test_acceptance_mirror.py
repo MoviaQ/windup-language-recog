@@ -7,7 +7,6 @@ calibrated model and checks that the simulation accepts exactly the texts the
 detector answers.
 """
 
-import json
 import sys
 import unittest
 from pathlib import Path
