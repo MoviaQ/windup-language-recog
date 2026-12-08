@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import json
 import math
 import sys
@@ -66,9 +67,14 @@ def main(argv: list[str] | None = None) -> int:
                         help="our-classes kept per row (by probability mass)")
     parser.add_argument("--limit", type=int, default=0,
                         help="score only the first N rows per file (0 = all)")
+    parser.add_argument("--sample-rate", type=float, default=1.0,
+                        help="keep this fraction of rows, drawn by a stable hash of "
+                        "the text key (spreads across the file; 1.0 = all)")
     args = parser.parse_args(argv)
     if args.top_k < 1 or args.keep < 1 or args.limit < 0:
         parser.error("--top-k and --keep must be positive, --limit non-negative")
+    if not 0 < args.sample_rate <= 1:
+        parser.error("--sample-rate must be in (0, 1]")
     languages = json.loads(args.languages.read_text(encoding="utf-8"))
     index_of = {code: position for position, code in enumerate(languages)}
     inverse = load_inverse(args.mapping, languages)
@@ -88,6 +94,13 @@ def main(argv: list[str] | None = None) -> int:
                     rows_in += 1
                     if args.limit and rows_in > args.limit:
                         break
+                    key = text_key(text)
+                    if args.sample_rate < 1:
+                        digest = hashlib.blake2b(key.encode("utf-8"), digest_size=8).digest()
+                        draw = int.from_bytes(digest, "little") % 1_000_000
+                        if draw >= args.sample_rate * 1_000_000:
+                            skipped += 1
+                            continue
                     try:
                         labels, probabilities = score(text)
                     except Exception:  # noqa: BLE001 - one bad row must not kill a 15M-row dump
@@ -106,7 +119,7 @@ def main(argv: list[str] | None = None) -> int:
                         {index_of[code]: math.log(probability) for code, probability in best},
                         sort_keys=True,
                     )
-                    writer.writerow({"text_key": text_key(text), "topk": cell})
+                    writer.writerow({"text_key": key, "topk": cell})
                     rows_out += 1
                     if rows_in % 500000 == 0:
                         elapsed = time.perf_counter() - start
