@@ -84,7 +84,7 @@ Text → local cleanup → hashed character n-grams + words
      → optional language/length confidence cutoffs → language code or und
 ```
 
-The release uses 131,072 hash buckets, 64-dimensional embeddings stored as int8, character n-grams of lengths 1–5, and weighted whole-word features. No vocabulary download or transformer runtime is needed. In one measured run, a process using the model needed about 56 MB of RAM, and median latency was about 0.43 ms per text on one CPU thread. See [architecture](docs/architecture.md) for the design and [the PyTorch tutorial](docs/pytorch-tutorial.md) for tensors, gradients, and a small training exercise.
+The release uses 131,072 hash buckets, 64-dimensional embeddings stored as int8, character n-grams of lengths 1–5, and weighted whole-word features. No vocabulary download or transformer runtime is needed. In the v23 measurement a process using the model needed about 56 MB of RAM, and median latency was 0.19 ms per text on one CPU thread (p95 0.58 ms); the model card records the measurement conditions. See [architecture](docs/architecture.md) for the design and [the PyTorch tutorial](docs/pytorch-tutorial.md) for tensors, gradients, and a small training exercise.
 
 ## Quality and limitations
 
