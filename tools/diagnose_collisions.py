@@ -31,6 +31,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from language_detector import ngram_bucket, word_bucket  # noqa: E402
+
 # v23 release config: EmbeddingBag 131072 x 64, n-grams 1-5 + words.
 BUCKETS = 131072
 NGRAMS = (1, 2, 3, 4, 5)
@@ -39,11 +41,11 @@ PREPROCESSING = "ticket_v2"
 
 
 def _bucket_ngram(piece: str, buckets: int) -> int:
-    return int.from_bytes(hashlib.blake2b(piece.encode(), digest_size=8).digest(), "little") % buckets
+    return ngram_bucket(piece, buckets)
 
 
 def _bucket_word(word: str, buckets: int) -> int:
-    return int.from_bytes(hashlib.blake2b(("\x00W" + word).encode(), digest_size=8).digest(), "little") % buckets
+    return word_bucket(word, buckets)
 
 
 def main() -> None:

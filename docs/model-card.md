@@ -114,6 +114,16 @@ Against NLLB lid218e (restricted to these 100 codes), the v22 comparison is +0.1
 | Accepted errors | **395** | 409 |
 | ≤3 words: raw / coverage / errors | **95.86% / 81.18% / 17** | 94.05% / 74.45% / 27 |
 
+**CommonLID web benchmark** (evaluation-only data, raw top-1, no acceptance policy; see Exp J in [experiments](experiments.md)):
+
+| Slice | Lines | v23 |
+|---|---:|---:|
+| Raw accuracy | 298,056 | **95.93%** |
+| Macro accuracy over covered labels | 55 | 93.26% |
+| English | 27,230 | 84.3% |
+
+Lines whose gold tag is outside the 100-code label set (74,772) are excluded from accuracy and counted, so this is not a full CommonLID score.
+
 **Nynorsk** (not a label). Accepted means answered as some label:
 
 | Set | v23 accepted | v22 accepted |

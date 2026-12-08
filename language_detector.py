@@ -36,6 +36,20 @@ def __getattr__(name):
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
+def ngram_bucket(piece: str, buckets: int = BUCKETS) -> int:
+    """Hash bucket of one character n-gram (single source of truth)."""
+    return int.from_bytes(
+        hashlib.blake2b(piece.encode(), digest_size=8).digest(), "little"
+    ) % buckets
+
+
+def word_bucket(word: str, buckets: int = BUCKETS) -> int:
+    """Hash bucket of one whole word (separate namespace from n-grams)."""
+    return int.from_bytes(
+        hashlib.blake2b(("\x00W" + word).encode(), digest_size=8).digest(), "little"
+    ) % buckets
+
+
 def encode(
     text: str,
     *,
@@ -60,10 +74,7 @@ def encode(
         raise ValueError("Text must contain at least one letter.")
     text = " " + text + " "
     features = [
-        int.from_bytes(
-            hashlib.blake2b(text[i : i + n].encode(), digest_size=8).digest(), "little"
-        )
-        % buckets
+        ngram_bucket(text[i : i + n], buckets)
         for n in ngrams
         for i in range(len(text) - n + 1)
     ]
@@ -75,13 +86,7 @@ def encode(
                 if key not in _word_cache:
                     if len(_word_cache) >= 10000:
                         _word_cache.clear()
-                    _word_cache[key] = (
-                        int.from_bytes(
-                            hashlib.blake2b(("\x00W" + word).encode(), digest_size=8).digest(),
-                            "little",
-                        )
-                        % buckets
-                    )
+                    _word_cache[key] = word_bucket(word, buckets)
                 index = _word_cache[key]
             features.extend([index] * word_repeat)
     return features
