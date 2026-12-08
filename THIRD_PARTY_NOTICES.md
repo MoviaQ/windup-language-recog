@@ -32,6 +32,7 @@ The preparation script extracts utterances, maps locale prefixes to supported la
 | [FineWeb-2](https://huggingface.co/datasets/HuggingFaceFW/fineweb-2) (revision `af9c1333`) | row groups of uzn_Cyrl, srp_Latn, nno_Latn, ckb_Arab, kmr_Latn | ODC-BY 1.0; Common Crawl terms of use apply |
 | [Wikipedia](https://huggingface.co/datasets/wikimedia/wikipedia) dump 20231101 (revision `b04c8d1c`) | row groups per language edition | CC BY-SA 4.0 and GFDL; attribution and share-alike apply |
 | [Tatoeba](https://tatoeba.org/) per-language exports | sentences | CC BY 2.0 FR (some sentences CC0). Exports change daily; the manifest records the file sha256 and Last-Modified date |
+| [English–Jula pairs](https://huggingface.co/datasets/michsethowusu/english-jula_sentence-pairs_mt560) (revision `53afee97`) | Jula (`dyu`) side, 14,886 sentences | CC BY 4.0 as published; derived from [OPUS MT560](https://opus.nlpl.eu/MT560) and therefore inside the MT560/JW300 risk already accepted by the owner |
 | [MaCoCu](https://macocu.eu/) bs 1.0, hr 2.0, sr 1.0 ([CLARIN.SI 11356/1806–1808](http://hdl.handle.net/11356/1806)) | prefix of the corpus, paragraphs marked quality=good | CC0 1.0 |
 | bsWaC 1.1, hrWaC 2.1, srWaC 1.1 ([CLARIN.SI 11356/1062–1064](http://hdl.handle.net/11356/1064)) | prefix of the first file, paragraphs whose language attribute matches | CC BY-SA 4.0 |
 | [SETimes](https://opus.nlpl.eu/SETIMES/corpus/version/SETIMES) v2 monolingual bs/hr/sr (OPUS) | prefix | CC BY-SA 3.0 |

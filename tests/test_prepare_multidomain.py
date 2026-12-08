@@ -108,6 +108,13 @@ class LabelMappingTest(unittest.TestCase):
         self.assertEqual(prep.OPENLID_ALLOWED_TAGS["Vukuzenzele"][0], "CC BY 4.0")
 
 
+class OrthographicVariantTest(unittest.TestCase):
+    def test_dyu_switches_to_the_ivorian_spelling(self):
+        self.assertEqual(prep.orthographic_variant("dyu", "Mɔgɔ bɛ so"), "Môgô bè so")
+        self.assertIsNone(prep.orthographic_variant("dyu", "plain latin"))
+        self.assertIsNone(prep.orthographic_variant("bm", "Mɔgɔ"))
+
+
 class ContaminationTest(unittest.TestCase):
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
