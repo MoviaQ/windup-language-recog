@@ -183,6 +183,11 @@ def main(argv: list[str] | None = None) -> int:
         "per_language": per_language,
     }
     if args.acceptance:
+        accepted_by_language = Counter(
+            gold for (_, gold), accepted in zip(rows, accepted_flags) if accepted
+        )
+        for code, stats in per_language.items():
+            stats["accepted_coverage"] = accepted_by_language[code] / stats["lines"]
         accepted_total = sum(accepted_flags)
         accepted_correct = sum(
             1 for (_, gold), predicted, accepted in zip(rows, predictions, accepted_flags)
