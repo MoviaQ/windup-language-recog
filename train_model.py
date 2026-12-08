@@ -400,6 +400,8 @@ def main() -> None:
         parser.error("--word-row-min-chars must be positive.")
     if args.word_buckets < 0:
         parser.error("--word-buckets must be non-negative.")
+    if args.word_buckets and not args.word_features:
+        parser.error("--word-buckets needs --word-features; otherwise the extra rows are never used.")
     if args.scl_weight < 0:
         parser.error("--scl-weight must be non-negative.")
     if args.scl_weight and args.scl_temperature <= 0:
