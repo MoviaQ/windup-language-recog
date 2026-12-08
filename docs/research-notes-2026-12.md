@@ -228,7 +228,7 @@ przypiszemy zysku zmianie, którą testujemy.
 | Krok | Co to jest | Stan |
 |---|---|---|
 | E0.1 | audyt szumu etykiet | **wdrożone**: `tools/audit_label_noise.py`, `docs/label-noise-audit.md` |
-| E0.2 | benchmark webowy (CommonLID, DIVERS-Bench) | **wdrożone 2026-12-08**: `tools/evaluate_commonlid.py`, Exp J: v23 95,93% trafności / 93,26% macro na 298 056 liniach, 55 etykiet |
+| E0.2 | benchmark webowy (CommonLID, DIVERS-Bench) | **wdrożone 2026-12-08**: `tools/evaluate_commonlid.py`, Exp J: v23 95,65% trafności / 93,27% macro na 350 463 liniach, 57 etykiet (po poprawce aliasów makrojęzyków) |
 | E0.3 | diagnostyka kolizji (częstościowa) | przeformułowane: diagnostyka pod E2.2, nie bramka E2.1 |
 | E1.0 | izolowane słowa | **wdrożone i zmierzone**: +2,28 pp ≤20 vs kontrola, bez strat na długich; B bije v22 na każdym slice |
 | E1.1 | czyszczenie etykiet regułami | **reguła wdrożona 2026-12-08** (`tools/clean_english.py`): 17 wierszy do usunięcia z próby 20 tys.; za mało, by ruszyć metryki |

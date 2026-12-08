@@ -850,8 +850,11 @@ correctly, they cannot explain the level of the score.
 - English is the weakest well-represented label: 84.3% on 27,230 web lines. Same failure the v22
   card described, and the same one the E1.1 audit measured; the fix is corpus cleaning.
 - **Not comparable with published CommonLID numbers.** The paper scores each system over its own
-  supported label set across 108 varieties and reports macro-F1 (GlotLID 78.5% accuracy,
-  OpenLID-v3 74.4%). Our 95.65% covers 57 labels and 94% of them are large, well-resourced ones;
+  supported label set across 109 varieties and reports macro-F1 (GlotLID 60.4 over all varieties,
+  68.6 on covered ones; OpenLID-v2 47.4 / 68.0). A public harness that runs those systems on
+  CommonLID reports raw accuracy (GlotLID 78.5%, OpenLID-v3 74.4%), which is closer to our unit
+  but still computed over their full label sets. Our 95.65% covers 57 labels and 94% of them are
+  large, well-resourced ones;
   it says "where v23 can name a language on the web, it is usually right", not "v23 beats
   GlotLID on CommonLID".
 - 22,354 lines stay outside the label set (e.g. `arg`, `bre`, `arz`, `bik`, `lug`) because the

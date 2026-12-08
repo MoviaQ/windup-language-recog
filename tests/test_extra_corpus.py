@@ -45,10 +45,6 @@ class LeakFilterTest(unittest.TestCase):
         self.assertFalse(is_leak("completely different words here", flores))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class BuilderSmolTest(unittest.TestCase):
     """End-to-end build from SMOL sentence pairs only (no parquet needed)."""
 
@@ -66,11 +62,13 @@ class BuilderSmolTest(unittest.TestCase):
             lines = []
             for index in range(40):
                 code = "pl" if index % 2 == 0 else "de"
+                # text_key drops digits, so the unique part must be letters.
+                token = chr(97 + index // 26) + chr(97 + index % 26)
                 lines.append(json.dumps({
                     "sl": "en", "tl": code,
-                    "src": f"Source sentence number {index}.",
-                    "trg": "Zdanie numer {} po {}.".format(
-                        index, "polsku" if code == "pl" else "niemiecku"
+                    "src": f"Source sentence {token}.",
+                    "trg": "Zdanie {} po {}.".format(
+                        token, "polsku" if code == "pl" else "niemiecku"
                     ),
                 }, ensure_ascii=False))
             (smol / "pl_de.jsonl").write_text("\n".join(lines), encoding="utf-8")
