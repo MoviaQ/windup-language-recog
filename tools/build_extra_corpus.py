@@ -119,7 +119,10 @@ def main(argv: list[str] | None = None) -> int:
     dropped: Counter = Counter()
 
     def add(code: str, text: str, source: str) -> None:
-        if len(per_language[code]) >= args.cap * 2:
+        # The keep() hash already samples 50% deterministically, so collection
+        # order is arbitrary and the buffer can stop at the cap. This bounds
+        # memory to cap strings per language (5M rows at --cap 50000).
+        if len(per_language[code]) >= args.cap:
             return
         cleaned = normalize_ticket_text(text)
         if sum(char.isalpha() for char in cleaned) < args.min_chars:
