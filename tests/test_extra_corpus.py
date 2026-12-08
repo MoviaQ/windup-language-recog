@@ -69,7 +69,9 @@ class BuilderSmolTest(unittest.TestCase):
                 lines.append(json.dumps({
                     "sl": "en", "tl": code,
                     "src": f"Source sentence number {index}.",
-                    "trg": f"Zdanie numer {index} po {"polsku" if code == "pl" else "niemiecku"}.",
+                    "trg": "Zdanie numer {} po {}.".format(
+                        index, "polsku" if code == "pl" else "niemiecku"
+                    ),
                 }, ensure_ascii=False))
             (smol / "pl_de.jsonl").write_text("\n".join(lines), encoding="utf-8")
             flores = root / "flores.csv"
