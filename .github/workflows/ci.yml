@@ -3,6 +3,16 @@ on:
   push:
   pull_request:
 jobs:
+  lint:
+    # Error-level lint only (undefined names, unused imports, broken f-strings).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install ruff
+      - run: python -m ruff check .
   runtime:
     # The release must run with requirements.txt alone (numpy + ftfy, no PyTorch).
     runs-on: ubuntu-latest

@@ -633,7 +633,7 @@ def main(argv: list[str] | None = None) -> int:
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(report, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
 
-    print(f"| system | slice | texts | accuracy | macro F1 | macro FPR | coverage / accepted precision |")
+    print("| system | slice | texts | accuracy | macro F1 | macro FPR | coverage / accepted precision |")
     for system, result in systems.items():
         for name, entry in result.items():
             ab = entry.get("abstention")

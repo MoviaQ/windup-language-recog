@@ -1,0 +1,7 @@
+# Minimal lint gate: real errors only (undefined names, unused imports,
+# broken f-strings, syntax-level problems). Style is left to the formatter
+# plugins and to review, so this stays non-controversial.
+line-length = 120
+
+[lint]
+select = ["F", "E9"]
