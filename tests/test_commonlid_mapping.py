@@ -18,6 +18,15 @@ class CommonLidAliasTest(unittest.TestCase):
             self.assertEqual(tag, tag.lower(), tag)
             self.assertEqual(len(code), 2, code)
 
+    def test_alias_actually_changes_mapping(self):
+        languages = list(json.loads((ROOT / "data" / "languages.json").read_text(encoding="utf-8")))
+        inverse = evaluate_commonlid.build_label_inverse(languages, {"ms": ["zsm_Latn"], "ar": ["arb_Arab"]})
+        self.assertEqual(inverse.get("msa"), "ms")
+        self.assertEqual(inverse.get("ara"), "ar")
+        # A dialect variety must not be folded into the broader label.
+        self.assertNotIn("arz", inverse)
+        self.assertNotIn("azb", inverse)
+
     def test_aliases_resolve_to_shipped_codes(self):
         languages = set(json.loads((ROOT / "data" / "languages.json").read_text(encoding="utf-8")))
         for tag, code in evaluate_commonlid.MACROLANGUAGE_ALIASES.items():
