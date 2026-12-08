@@ -31,6 +31,7 @@ def _encode_ids(job: tuple[str, dict, int]) -> bytes:
             word_features=config.get("word_features", False),
             preprocessing=config.get("preprocessing", "none"),
             word_repeat=config.get("word_repeat", 4),
+            word_buckets=config.get("word_buckets", 0),
         ),
         dtype=np.int32,
     ).tobytes()
@@ -44,6 +45,7 @@ def encoding_config(config: dict) -> dict:
         "word_features": config.get("word_features", False),
         "preprocessing": config.get("preprocessing", "none"),
         "word_repeat": config.get("word_repeat", 4),
+        "word_buckets": config.get("word_buckets", 0),
     }
 
 
@@ -344,6 +346,13 @@ def main() -> None:
     )
     parser.add_argument("--word-row-min-chars", type=int, default=3)
     parser.add_argument(
+        "--word-buckets",
+        type=int,
+        default=0,
+        help="Separate hash range for whole-word features (experiment E2.2). "
+        "0 keeps the old shared table; e.g. 32768 gives words their own range.",
+    )
+    parser.add_argument(
         "--scl-weight",
         type=float,
         default=0.0,
@@ -389,6 +398,8 @@ def main() -> None:
         parser.error("--word-row-share must be in [0, 1].")
     if args.word_row_min_chars < 1:
         parser.error("--word-row-min-chars must be positive.")
+    if args.word_buckets < 0:
+        parser.error("--word-buckets must be non-negative.")
     if args.scl_weight < 0:
         parser.error("--scl-weight must be non-negative.")
     if args.scl_weight and args.scl_temperature <= 0:
@@ -441,6 +452,7 @@ def main() -> None:
         "max_length": 2000,
         "word_features": args.word_features,
         "preprocessing": args.preprocessing,
+        "word_buckets": args.word_buckets,
     }
     suffixes = (
         ("_short", "_mixed", "_ascii", "_chat")
@@ -492,7 +504,7 @@ def main() -> None:
             [training.counts[language] for language in languages],
             args.sampling_alpha,
         )
-    model = build_model(len(languages), args.buckets, args.embedding_dim, args.hidden_dim, args.arch)
+    model = build_model(len(languages), args.buckets, args.embedding_dim, args.hidden_dim, args.arch, args.word_buckets)
     optimizer = torch.optim.Adam(model.parameters(), lr=args.lr)
     # Inverse-square-root frequency weights reduce large-language dominance.
     # A declared label with no training rows would make 0 ** -0.5 undefined;

@@ -62,12 +62,13 @@ class LanguageModelMLP(nn.Module):
 
 
 def build_model(
-    languages: int, buckets: int = BUCKETS, embedding_dim: int = 32, hidden_dim: int = 128, arch: str = "linear"
+    languages: int, buckets: int = BUCKETS, embedding_dim: int = 32, hidden_dim: int = 128, arch: str = "linear", word_buckets: int = 0
 ) -> nn.Module:
+    total = buckets + (word_buckets or 0)
     if arch == "mlp":
-        return LanguageModelMLP(languages, buckets, embedding_dim, hidden_dim)
+        return LanguageModelMLP(languages, total, embedding_dim, hidden_dim)
     if arch == "linear":
-        return LanguageModel(languages, buckets, embedding_dim)
+        return LanguageModel(languages, total, embedding_dim)
     raise ValueError(f"Unknown architecture: {arch}")
 
 
@@ -207,13 +208,13 @@ def decompress_state_dict(state_dict: dict, storage: str) -> dict:
 
 def model_from_checkpoint(checkpoint):
     config = checkpoint.get("config", {})
-    model = build_model(len(checkpoint["languages"]), config.get("buckets", BUCKETS), config.get("embedding_dim", 32), config.get("hidden_dim", 128), config.get("arch", "linear"))
+    model = build_model(len(checkpoint["languages"]), config.get("buckets", BUCKETS), config.get("embedding_dim", 32), config.get("hidden_dim", 128), config.get("arch", "linear"), config.get("word_buckets", 0))
     model.load_state_dict(decompress_state_dict(checkpoint["state_dict"], config.get("weight_storage", "fp32")))
     ensemble = checkpoint.get("ensemble")
     if ensemble:
         companions = ensemble["companions"]
-        feature_keys = ("buckets", "ngrams", "max_length", "word_features", "preprocessing", "word_repeat")
-        defaults = {"buckets": BUCKETS, "ngrams": (1, 2, 3), "max_length": 2000, "word_features": False, "preprocessing": "none", "word_repeat": 4}
+        feature_keys = ("buckets", "ngrams", "max_length", "word_features", "preprocessing", "word_repeat", "word_buckets")
+        defaults = {"buckets": BUCKETS, "ngrams": (1, 2, 3), "max_length": 2000, "word_features": False, "preprocessing": "none", "word_repeat": 4, "word_buckets": 0}
         for other in companions:
             if other["languages"] != checkpoint["languages"]:
                 raise ValueError("Ensemble members must use the same language order")

@@ -34,6 +34,7 @@ FEATURE_DEFAULTS = {
     "word_features": False,
     "preprocessing": "none",
     "word_repeat": 4,
+    "word_buckets": 0,
 }
 _LAYERS = {
     "linear": ("classifier.weight", "classifier.bias"),
@@ -192,8 +193,9 @@ def _network(config: dict, arrays: dict[str, np.ndarray], languages: int) -> Net
         layers[name] = value
     embedding = Embedding(weight, scale)
     buckets = config.get("buckets", BUCKETS)
-    if embedding.shape[0] != buckets:
-        raise ValueError(f"Embedding has {embedding.shape[0]} rows, config says {buckets} buckets")
+    word_buckets = config.get("word_buckets", 0) or 0
+    if embedding.shape[0] != buckets + word_buckets:
+        raise ValueError(f"Embedding has {embedding.shape[0]} rows, config says {buckets} buckets + {word_buckets} word buckets")
     if "embedding_dim" in config and embedding.shape[1] != config["embedding_dim"]:
         raise ValueError("Embedding width does not match config embedding_dim")
     network = Network(config.get("arch", "linear"), embedding, layers)

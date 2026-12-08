@@ -59,9 +59,12 @@ def encode(
     word_features: bool = False,
     preprocessing: str = "none",
     word_repeat: int = 4,
+    word_buckets: int = 0,
 ) -> list[int]:
     if not isinstance(word_repeat, int) or isinstance(word_repeat, bool) or word_repeat < 1:
         raise ValueError("Word feature repetition must be a positive integer")
+    if not isinstance(word_buckets, int) or isinstance(word_buckets, bool) or word_buckets < 0:
+        raise ValueError("Word buckets must be a non-negative integer")
     if preprocessing == "ticket_v2":
         from ticket_text import normalize_ticket_text
 
@@ -80,13 +83,17 @@ def encode(
     ]
     if word_features:
         words = re.findall(r"[^\W\d_]+(?:['’][^\W\d_]+)*", text, flags=re.UNICODE)
+        use_separate = word_buckets > 0
         for word in words:
-            key = (word, buckets)
+            key = (word, buckets, word_buckets)
             with _word_cache_lock:
                 if key not in _word_cache:
                     if len(_word_cache) >= 10000:
                         _word_cache.clear()
-                    _word_cache[key] = word_bucket(word, buckets)
+                    if use_separate:
+                        _word_cache[key] = word_bucket(word, word_buckets, buckets)
+                    else:
+                        _word_cache[key] = word_bucket(word, buckets)
                 index = _word_cache[key]
             features.extend([index] * word_repeat)
     return features
