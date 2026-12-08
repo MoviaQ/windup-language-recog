@@ -20,7 +20,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from collections import Counter, defaultdict
+from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -118,6 +118,7 @@ def main(argv: list[str] | None = None) -> int:
         "labels_covered": len(per_language),
         "accuracy": overall,
         "macro_accuracy": macro,
+        "bad_lines_after_cleanup": unscoreable,
         "skipped_out_of_label_set": sum(skipped_tags.values()),
         "top_skipped_tags": dict(skipped_tags.most_common(20)),
         "per_language": per_language,
