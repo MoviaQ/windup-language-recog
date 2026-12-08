@@ -118,11 +118,11 @@ Against NLLB lid218e (restricted to these 100 codes), the v22 comparison is +0.1
 
 | Slice | Lines | v23 |
 |---|---:|---:|
-| Raw accuracy | 298,056 | **95.93%** |
-| Macro accuracy over covered labels | 55 | 93.26% |
+| Raw accuracy | 350,463 | **95.65%** |
+| Macro accuracy over covered labels | 57 | 93.27% |
 | English | 27,230 | 84.3% |
 
-Lines whose gold tag is outside the 100-code label set (74,772) are excluded from accuracy and counted, so this is not a full CommonLID score.
+These are raw top-1 accuracy on the 57 labels the model covers, not the macro-F1 the CommonLID paper reports for full-coverage systems (GlotLID 78.5%, OpenLID-v3 74.4%); the subsets differ. Lines whose gold tag is outside the 100-code label set (22,354) are excluded and counted. Exact overlap with the training corpus is 0.49% (1,765 lines).
 
 **Nynorsk** (not a label). Accepted means answered as some label:
 
