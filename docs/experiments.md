@@ -877,3 +877,86 @@ correctly, they cannot explain the level of the score.
   placed next to the paper's F1 column.
 - Raw top-1 only. With the release acceptance policy, coverage would drop and accepted precision
   would rise; that run is not done.
+
+## Exp K: separate word hash range (E2.2-lite), rejected
+
+**Question.** E0.3 measured that every whole-word hash shares its bucket with character
+n-grams (99.5% of occurrence mass sits in mixed buckets, zero word-only buckets). Does giving
+words their own hash range improve accuracy, especially on short text?
+
+**Setup.** v23 recipe unchanged (Exp F, seed 42, word rows 1.0, 6 epochs, patience 2) plus
+`--word-buckets 32768`: word ids are placed in `[131072, 163840)`, so the embedding table grows
+from 8,388,608 to 10,485,760 parameters (+2 MB int8). Code on branch
+`e22-separate-word-buckets`. FLORES dev selected the epoch; devtest was evaluated once.
+
+**Dev (FLORES dev macro F1), per epoch:** 97.22, 97.25, 97.29, 97.32, **97.41 (selected)**, 97.31.
+v23's control reached 97.48 on the same split.
+
+**FLORES-200 devtest, raw accuracy / macro F1 (calibrated candidate in parentheses):**
+
+| Slice | v23 | Exp K | Difference (paired) | 95% CI | p |
+|---|---:|---:|---:|---|---:|
+| full | 99.34 / 99.33 | 99.28 / 99.27 | **−0.06 pp** | −0.10..−0.01 | 0.014 |
+| ≤20 | 93.30 / 93.31 | 93.28 / 93.27 | −0.02 | −0.14..+0.11 | 0.78 |
+| 21–50 | 98.57 / 98.56 | 98.51 / 98.51 | −0.05 | −0.12..+0.01 | 0.12 |
+| 51–100 | 99.22 / 99.23 | 99.17 / 99.18 | −0.05 | −0.10..−0.00 | 0.062 |
+| >100 | 99.44 / 99.43 | 99.40 / 99.39 | −0.04 | −0.09..+0.01 | 0.097 |
+
+Paired bootstrap over sentences and McNemar on 378,502 items (`tools/compare_predictions.py`,
+`reports/e22/compare_vs_v23.json`).
+
+**Calibration.** int8 checkpoint refitted with the v22 recipe (`--negative-scale 0`): temperature
+0.9795, components language + length, held-out coverage 92.78% / accepted precision 99.845%,
+objective 502,808. The v23 fit on the same data scored 503,623 at 92.01 / 99.885.
+
+**Reading.**
+
+- **Rejected.** The separate word range loses 0.06 pp on full sentences (significant) and is
+  flat-to-negative on every other slice, while costing 25% more embedding parameters. The E0.3
+  collision diagnostic was right about the mechanism but wrong about the payoff: at 131k buckets
+  the shared table is not the binding constraint.
+- Collisions with 1-grams dominate by frequency, but the mean-pooled signal evidently has enough
+  capacity to absorb them.
+
+**Caveats.** One seed (the 0.10 pp full-sentence seed spread means 0.06 pp alone would be weak
+evidence; here it is one seed and one config, but the sign is consistent on all five slices).
+The build used `--word-buckets 32768` only; 65536 was not tried, and the E2.2 full-vocabulary
+variant was not attempted.
+
+## Exp L: GlotLID soft-label distillation, rejected at this weight
+
+**Question.** E1.3 (contrastive term) lost accuracy, but distillation is the better-supported
+lever in the LID literature: soft targets from a stronger teacher usually improve both accuracy
+and calibration at small model sizes. Does a 35%-coverage GlotLID teacher help v23's encoder?
+
+**Setup.** Teacher probabilities written by `tools/dump_teacher_topk.py`: GlotLID v4 small over
+`data/prepared_v3/train.csv`, top-5 classes kept as log-probabilities, **35% stable hash sample**
+because a full dump would add ~3 GB to the trainer. 5,219,080 of 14,922,863 rows have a teacher
+(rows without one train on plain cross-entropy). Loss `(1−w)·CE + w·T²·KL(teacher‖student)` with
+`--distill-weight 0.3 --distill-temp 2.0`. Everything else is the v23 recipe; 3 epochs (night
+budget), patience 2. Branch `e12-distillation`.
+
+**Dev (FLORES dev macro F1), per epoch:** **97.13 (selected, epoch 1)**, 97.13, 97.17 (early stop).
+Training loss kept falling (0.556 → 0.495) while dev did not improve: the soft targets pulled the
+model away from the data.
+
+**FLORES-200 devtest, raw accuracy / macro F1:**
+
+| Slice | v23 | Exp L | Difference (paired) | 95% CI | p |
+|---|---:|---:|---:|---|---:|
+| full | 99.34 / 99.33 | 99.14 / 99.14 | **−0.19 pp** | −0.24..−0.14 | 2.9e-16 |
+| ≤20 | 93.30 / 93.31 | 92.81 / 92.78 | **−0.49 pp** | −0.61..−0.37 | 1.1e-15 |
+| 21–50 | 98.57 / 98.56 | 98.31 / 98.30 | −0.26 pp | −0.32..−0.20 | 4.5e-15 |
+| 51–100 | 99.22 / 99.23 | 99.06 / 99.07 | −0.16 pp | −0.21..−0.11 | 4.9e-11 |
+| >100 | 99.44 / 99.43 | 99.23 / 99.22 | −0.21 pp | −0.26..−0.16 | 1.6e-15 |
+
+**Reading.**
+
+- **Rejected as configured.** Every slice loses significantly; the best epoch is the first, so
+  the teacher signal is not adding information the corpus lacks — it is competing with it.
+- The teacher covers only 35% of rows and its labels come from the same web data; a denser or
+  differently-sourced teacher is untested. Weight 0.3 and temperature 2.0 were the first values
+  tried, not tuned.
+- This mirrors E1.3: at 64 pooled dimensions and 100 classes, a second objective costs accuracy
+  rather than adding robustness. If distillation is revisited, change one variable at a time
+  (weight 0.05–0.1 or teacher coverage 100%), not both.
