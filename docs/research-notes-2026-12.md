@@ -232,10 +232,10 @@ przypiszemy zysku zmianie, którą testujemy.
 | E0.3 | diagnostyka kolizji (częstościowa) | przeformułowane: diagnostyka pod E2.2, nie bramka E2.1 |
 | E1.0 | izolowane słowa | **wdrożone i zmierzone**: +2,28 pp ≤20 vs kontrola, bez strat na długich; B bije v22 na każdym slice |
 | E1.1 | czyszczenie etykiet regułami | **reguła wdrożona 2026-12-08** (`tools/clean_english.py`): 17 wierszy do usunięcia z próby 20 tys.; za mało, by ruszyć metryki |
-| E1.2 | miękkie cele / destylacja | **decyzja: w kolejce** jako tańsza dźwignia treści niż E2; wymaga przebiegu nauczyciela |
+| E1.2 | miękkie cele / destylacja | **sprawdzone 2026-12-09, odrzucone w tej konfiguracji** (Exp L): −0,19 pp pełne, −0,49 pp ≤20, istotnie gorzej na każdym slice; najlepsza epoka pierwsza |
 | E1.3 | loss kontrastowy (ConLID) | **sprawdzone, odrzucone w tej konfiguracji**: −0,12 pp devtest, −0,17 pp public |
 | E2.1 | 262k × 64 | pytanie otwarte; wymaga drugiego seeda kontroli |
-| E2.2–E2.4 | osobne tablice, dane, romanizacja | **E2.2 w toku**: `--word-buckets` (branch `e22-separate-word-buckets`), E0.3: 99,5% masy w kubełkach mieszanych; A/B na krótkim korpusie +0,25 pp dev F1. E2.3: dane SMOL + OpenLID-v3 zatwierdzone przez właściciela i pobrane |
+| E2.2–E2.4 | osobne tablice, dane, romanizacja | **E2.2 odrzucone 2026-12-09** (Exp K): −0,06 pp pełne (p=0,014), wszędzie płasko lub gorzej, +25% parametrów embeddingu. E2.3: builder gotowy, ale po filtrze licencji prawie duplikuje `prepared_v3` |
 | E3.1–E3.3 | seedy/soup, skrypt, spójność dokumentu | opisane; tanie |
 
 E1.2 i E1.3 mają metodę, koszt i ryzyko, ale nie mają jeszcze specyfikacji
