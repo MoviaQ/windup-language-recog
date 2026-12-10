@@ -960,3 +960,88 @@ model away from the data.
 - This mirrors E1.3: at 64 pooled dimensions and 100 classes, a second objective costs accuracy
   rather than adding robustness. If distillation is revisited, change one variable at a time
   (weight 0.05–0.1 or teacher coverage 100%), not both.
+
+## Exp M: 262,144 buckets at full width (E2.1), rejected
+
+**Question.** Exp C tested 262k buckets only at width 32, where it helped short text and hurt long
+text. With full width 64 the capacity question is different: does more hash space help when the
+embedding stays wide?
+
+**Setup.** v23 recipe unchanged (seed 42, 6 epochs, patience 2), `--buckets 262144` only. Embedding
+16.8M parameters (2× v23); int8 checkpoint ~17 MB. Best epoch 3 (dev macro F1 97.549); devtest
+evaluated once.
+
+| Slice | v23 | Exp M | Paired difference | 95% CI | p |
+|---|---:|---:|---:|---|---:|
+| full | 99.33 | 99.30 | −0.03 pp | −0.08..+0.01 | 0.11 |
+| ≤20 | 93.30 | **93.52** | **+0.22 pp** | +0.10..+0.34 | 0.00048 |
+| 21–50 | 98.57 | 98.57 | 0.00 | −0.06..+0.06 | 1 |
+| 51–100 | 99.22 | 99.21 | −0.01 | −0.06..+0.03 | 0.59 |
+| >100 | 99.44 | 99.37 | **−0.07 pp** | −0.12..−0.03 | 0.0027 |
+
+**CommonLID (web, raw top-1, 350,463 lines):** accuracy 95.45% (v23 95.65), macro F1 85.08
+(v23 85.01), `en` 83.91 (−0.43 pp), `es` 91.20 (+0.83 pp), `ms` 86.79 (−3.55 pp).
+
+**Reading.** Rejected. The short-text gain is real but the long-text loss is significant, and the
+web benchmark shows the cost is not uniform — Malay loses 3.55 pp. Two more megabytes of embedding
+for a trade-off the product does not want.
+
+**Caveats.** One seed. No calibration was fitted, so coverage is not comparable.
+
+## Exp N: uniform class weights (E3.4), candidate
+
+**Question.** Training weights each class by `count^-0.5`, which deliberately downweights large
+languages. English and Spanish are the largest classes. Does removing that weighting help them?
+
+**Setup.** v23 recipe with `--uniform-loss` only (seed 42). Best epoch 5 (dev macro F1 97.476).
+devtest once.
+
+| Slice | v23 | Exp N | Paired difference | 95% CI | p |
+|---|---:|---:|---:|---|---:|
+| full | 99.33 | 99.32 | −0.02 pp | −0.04..+0.01 | 0.23 |
+| ≤20 | 93.30 | 93.28 | −0.02 | −0.10..+0.06 | 0.59 |
+| 21–50 | 98.57 | 98.57 | 0.00 | — | 1 |
+| 51–100 | 99.22 | 99.20 | −0.02 | −0.05..+0.00 | 0.11 |
+| >100 | 99.44 | 99.41 | −0.02 | −0.05..+0.00 | 0.086 |
+
+**CommonLID (web):** accuracy **95.71%** (+0.06), macro F1 **85.54** (+0.53), `en` **84.62**
+(+0.28), `es` 90.52 (+0.15), `ms` 90.20 (−0.14), `ar` 98.76 (−0.05).
+
+**Reading.** FLORES is neutral within noise; on the web benchmark it is the best of the three runs
+on the headline numbers and lifts English slightly without a visible regression elsewhere. It is a
+candidate for the next release, not a proven win: one seed, and the web gain (0.06 pp accuracy) is
+below the 0.10 pp seed spread measured on FLORES.
+
+**Caveats.** One seed; no calibration fitted; the calibration recipe would need a refit.
+
+## Exp O: new English and Spanish training rows (E3.5)
+
+**Question.** The licence allowlist leaves 207,320 new English and 569,698 new Spanish rows in
+OpenLID-v3 (after dedup against the corpus). Does adding them fix the two priority languages?
+
+**Data.** `data/prepared_v3_enes`: the v23 corpus plus 207,320 `en` and 250,000 (capped) `es` rows;
+validation unchanged. 15.38M training rows vs 14.92M. `en` grows 150k → 357k, `es` 150k → 400k.
+Sources: `setimes`, `mt560`, `wili2018`; `xlsum` (7.23M rows, CC BY-NC-SA) and `lti` (173k,
+owner-excluded) are dropped.
+
+**Training.** v23 recipe, seed 42, best epoch 3 (dev macro F1 97.321).
+
+| Slice | v23 | Exp O | Paired difference | 95% CI | p |
+|---|---:|---:|---:|---|---:|
+| full | 99.33 | 99.23 | **−0.10 pp** | −0.14..−0.06 | 5.1e-06 |
+| ≤20 | 93.30 | 93.21 | −0.09 | −0.20..+0.02 | 0.13 |
+| 21–50 | 98.57 | 98.42 | −0.14 pp | −0.21..−0.08 | 4.8e-06 |
+| 51–100 | 99.22 | 99.14 | −0.08 pp | −0.12..−0.04 | 0.00097 |
+| >100 | 99.44 | 99.33 | −0.11 pp | −0.16..−0.06 | 2.2e-05 |
+
+**CommonLID (web):** accuracy 95.54% (−0.11), macro F1 84.66 (−0.35), `en` **85.99 (+1.65 pp)**,
+`es` 90.11 (−0.26), `ms` 91.65 (+1.31).
+
+**Reading.** The English hypothesis is confirmed — more English data raises web accuracy by
+1.65 pp — but the model pays for it everywhere else, and Spanish does not move. Not shippable
+alone. Exp P (E3.6, running) combines these rows with uniform weights to test whether the English
+gain survives without the overall loss.
+
+**Caveats.** One seed. The added rows dilute how much training the other 98 languages receive at
+a fixed epoch count, which is the most likely cause of the broad small regression; a longer run or
+per-language oversampling would separate that from the data change itself.
