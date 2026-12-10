@@ -34,6 +34,7 @@ oznaczone jako takie.
 | [07-produkt-api-inzynieria.md](07-produkt-api-inzynieria.md) | Matryca konkurencji, format wyniku, sygnatury API, CLI, pakowanie, benchmarki |
 | [08-plan-dzialania.md](08-plan-dzialania.md) | Priorytety, eksperymenty, etapy, kamienie milowe, czego nie robić |
 | [09-ryzyka-i-sprzecznosci.md](09-ryzyka-i-sprzecznosci.md) | Red team: 15 ryzyk, 8 założeń do testu, zebrane sprzeczności |
+| [10-nowe-ustalenia-2026-12-10.md](10-nowe-ustalenia-2026-12-10.md) | Fala 4: korekta CommonLingua, hierarchia par, klasa szumu, byte-level/skrypt |
 
 ## Ograniczenia
 
