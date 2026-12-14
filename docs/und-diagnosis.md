@@ -57,7 +57,7 @@ By FLORES devtest slice, 20-character prefixes carry most refusals (18,576 of 10
 
 ## Cost of profiling every text
 
-`decide` now runs `evidence_profile` on every call, also on checkpoints without a length or lexical policy; before this change that work was skipped when no such policy existed. Measured on 2026-12-14 with `model.npz` (v23, SHA-256 `72ddac8df3bf…`) over 1,000 FLORES devtest sentences (165 characters on average), best of three loops: `evidence_profile` takes **105 µs per text, 17% of a 632 µs `decide`**. v23 already paid that (its margin floors are length-dependent). A raw, uncalibrated checkpoint now pays it too, where it previously paid nothing.
+`decide` now runs `evidence_profile` on every call, also on checkpoints without a length or lexical policy; before this change that work was skipped when no such policy existed. Measured on 2026-12-14 with `model.npz` (v23, SHA-256 `72ddac8df3bf…`) over 1,000 FLORES devtest sentences (140 characters on average), best of five alternating loops with the call stubbed and real: **10–13 µs per text, 2–3% of a 475–490 µs `predict_details`**. The cost is small because this checkpoint preprocesses as `ticket_v2`: `decide` has already normalized the text, so the profile runs only the word and character scan. A checkpoint without that preprocessing normalizes a second time, about 85 µs on the same sentences, so the same call would cost 17%. v23 already paid the 2–3% (its margin floors are length-dependent); a raw checkpoint now pays it too.
 
 ## What this does and does not show
 
