@@ -2,10 +2,18 @@
 
 ## Unreleased (acceptance policy)
 
-- **Per-language thresholds; English override.** `decide()` now reads a per-language top-2 margin floor (`min_margin_by_language`) in addition to the per-length one; a per-language value wins. `model.npz` stores `min_confidence_by_language {"en": 0.50}` and `min_margin_by_language {"en": 0.30}`, fitted on the FLORES dev validation split. English was refused about half the time, and most refusals had the right raw answer ([refusal diagnosis](docs/und-diagnosis.md)); other languages keep the v23 global policy. Weights are unchanged (model SHA-256 `72ddac8d…` → `52f3d19d…`; only `__meta__.npy` was rewritten).
-  - FLORES devtest (reporting-only): accepted 344,733 → 346,474 (+1,724 correct, +17 errors), coverage 91.82% → 92.28%, accepted precision 99.901% → 99.896%. English acceptances 1,677 → 3,418 of 3,780 predicted-English rows.
-  - CommonLID (reporting-only): accepted 302,773 → 309,763 (+6,855 correct, +135 errors), coverage 86.39% → 88.39%, precision 99.642% → 99.607%.
-  - Public test (reporting-only): accepted 176,442 → 178,208 (+1,401 correct, +365 errors), coverage 93.06% → 93.99%, precision 99.776% → 99.574%. Most of the extra errors are mislabelled English text: 230 of the 524 wrong `en` acceptances have confidence ≥0.90, and spot checks show English sentences labelled `ig`, `yo` or `km` in WiLI.
+- **Per-language thresholds for 50 languages.** `decide()` now reads a per-language top-2 margin floor (`min_margin_by_language`) in addition to the per-length one; a per-language value wins. `model.npz` stores a cutoff and a margin floor for 50 languages, fitted on the FLORES **dev** validation split. Weights are unchanged; only `__meta__.npy` was rewritten (SHA-256 `72ddac8d…` → `43de77e3…`).
+  - **Fitting rule** (fixed before looking at the numbers): per predicted language with at least 200 dev rows, take the loosest point from the grid confidence {0.50, 0.70, 0.85} × margin {0.30, 0.50, 0.70, 0.90} whose extra accepted errors stay at or below 5% of the extra accepted correct answers (one new error per 20 recovered). Never stricter than the current policy; languages recovering fewer than 10 rows keep the global values. 50 languages qualified; 50 did not (`bs`, `hr`, `pt`, `zh`, `hi`, `id`, `ms`, `da`, `sv`, `sk`, …).
+  - Measured with one scoring pass per text and both policies applied to the same scores; `dev` is the fitting split, the rest are reporting-only:
+
+    | Source | Accepted | Correct accepted | Accepted errors | Coverage | Precision |
+    |---|---|---|---|---|---|
+    | FLORES dev (in-sample) | 337,676 → 342,741 | +4,921 | 323 → 467 | 91.83% → 93.21% | 99.904% → 99.864% |
+    | FLORES devtest | 344,733 → 349,893 | +4,910 | 342 → 592 | 91.82% → 93.19% | 99.901% → 99.831% |
+    | CommonLID | — | — | — | — | — |
+    | Public test | 176,442 → 179,940 | +3,017 | 395 → 876 | 93.06% → 94.91% | 99.776% → 99.513% |
+
+  - The public test is the hardest case (6.3 correct per new error, against 19.6 on devtest). Many of those errors are mislabelled English text: spot checks show English sentences carrying `ig`, `yo` or `km` WiLI labels.
 - New `tools/set_language_policy.py` writes per-language thresholds into an `.npz` copy, refusing unknown languages, out-of-range values and existing outputs; it copies every weight array unchanged.
 - The browser port (`windup-website/wu-langid.js`) now applies the same per-language keys and maps typographic apostrophes and quotes to ASCII, as `ftfy` does. Without that, `I won’t …` hashed differently from `I won't …` and fell below the floors (confidence 0.924 instead of 0.957). Mojibake repair is still not ported.
 

@@ -40,15 +40,25 @@ class ReleaseModelTests(unittest.TestCase):
                      "I can't log in to my account."):
             self.assertEqual(d.predict_details(text)["language"], "en", text)
 
-    def test_other_languages_keep_the_global_policy(self):
-        """The en override must not loosen any other language."""
+    def test_obvious_text_in_tuned_languages_is_accepted(self):
+        """The 50 tuned languages answer clear text instead of refusing it."""
         d = self.detector
-        for text, expected in (("Nie mogę się zalogować do konta.", "pl"),
-                               ("Ich kann mich nicht anmelden.", "de"),
-                               ("Non riesco ad accedere al mio account.", "it")):
+        for text, expected in (
+            ("Bonjour", "fr"),
+            ("No puedo acceder a mi cuenta después de cambiar la contraseña.", "es"),
+            ("Non riesco ad accedere al mio account.", "it"),
+            ("Ich kann mich nicht anmelden.", "de"),
+            ("Je ne peux pas me connecter à mon compte.", "fr"),
+        ):
             self.assertEqual(d.predict_details(text)["language"], expected, text)
-        self.assertEqual(d.predict_details("Bonjour")["language"], "und")
+
+    def test_confusable_and_untuned_languages_stay_strict(self):
+        """bs/hr keep the global policy, and two-word fragments stay refused."""
+        d = self.detector
+        for language in ("bs", "hr", "pt", "zh", "hi", "id", "ms", "da", "sv", "sk"):
+            self.assertNotIn(language, d.calibration["min_margin_by_language"], language)
         self.assertEqual(d.predict_details("a")["language"], "und")
+        self.assertEqual(d.predict_details("Ne mogu se prijaviti na svoj račun.")["language"], "und")
 
     def test_clear_requests_are_accepted(self):
         d = self.detector
