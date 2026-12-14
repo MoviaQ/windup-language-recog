@@ -15,6 +15,12 @@ class EvaluatePublicGuardTests(unittest.TestCase):
         self.assertEqual(release_policy_keys(checkpoint),
                          ["ensemble", "min_confidence_by_language", "min_margin_by_length"])
 
+    def test_per_language_margin_floor_is_refused(self):
+        """The v23 release stores per-language margin floors; rewriting calibration would drop them."""
+        checkpoint = {"calibration": {"temperature": 0.94, "min_confidence": 0.9,
+                                      "min_margin_by_language": {"en": 0.3}}}
+        self.assertEqual(release_policy_keys(checkpoint), ["min_margin_by_language"])
+
     def test_plain_retrained_checkpoint_is_accepted(self):
         checkpoint = {"calibration": {"temperature": 1.2, "min_confidence": 0.9}}
         self.assertEqual(release_policy_keys(checkpoint), [])
