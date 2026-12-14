@@ -1045,3 +1045,54 @@ gain survives without the overall loss.
 **Caveats.** One seed. The added rows dilute how much training the other 98 languages receive at
 a fixed epoch count, which is the most likely cause of the broad small regression; a longer run or
 per-language oversampling would separate that from the data change itself.
+
+## Exp R: CommonVoice short sentences (v24 candidates), not shippable
+
+**Question.** Short text is the weakest slice (`en` ≤20 characters 88.38 F1 vs 99.70 full).
+CommonVoice sentences are short, spoken and CC0; do they raise short-text accuracy and, through
+it, the overall numbers?
+
+**Corpus.** `tools/augment_commonvoice.py` appends CommonVoice 17.0 sentences (transcripts only,
+no audio) to `data/prepared_v3_enes`, after the release cleanup, a duplicate check against the
+base corpus and a FLORES guard over **dev and devtest** (exact or 5-word shingle). Two builds:
+
+- `prepared_v24`: 20 languages, at most 50,000 sentences each, 817,329 rows added (en 407,320 and
+  es 450,000 total).
+- `prepared_v24b`: en and es only, 50,000 each, 100,000 rows added.
+
+**Training.** v23 recipe (bucket 131072, dim 64, hidden 128, n-grams 1–5, word rows 1.0),
+`--uniform-loss` (Exp N/P), seed 42, six epochs, patience 2, selection on FLORES dev.
+
+- v24: best epoch 3, dev macro F1 97.447.
+- v24b: best epoch 5, dev macro F1 97.444. (v23: 97.48.)
+
+**Results (raw accuracy, no acceptance policy).**
+
+| Source | v23 | v24 (20 langs) | v24b (en/es) |
+|---|---:|---:|---:|
+| FLORES devtest, full sentences | 99.335% | 99.283% | 99.283% |
+| FLORES devtest, ≤20-char prefixes | 93.296% | 93.254% | 93.265% |
+| FLORES devtest, `en` gold (of 3,775) | 3,636 | **3,701** | 3,631 |
+| Public test (WiLI) | 98.243% | 98.186% | 98.168% |
+| CommonLID, accuracy | 95.646% | **95.698%** | 95.490% |
+| CommonLID, macro F1 | 85.011 | 84.915 | 84.630 |
+
+**Per-language commonlid changes, v24 − v23:** `es` +2.51 pp, `en` +1.67, `ja` +1.17, `ru` +1.03,
+`de` +0.44, `ar` +0.30, `it` +0.28; `pt` −1.07, `ms` −0.43, `zh` −0.25, `id` −0.18.
+
+**Reading.** The English gain is real but conditional: it appeared only when 20 languages received
+CommonVoice rows (v24), not when only en/es did (v24b), which is more consistent with run-to-run
+variance in the class balance than with a stable data effect. Neither build beats v23 on any
+aggregate metric. The losses concentrate in languages that received CommonVoice rows (`da`
+−64, `sv` −15, `pt` −14, `ro` −11, `tr` −11 on the public test), which is the dilution Exp O
+already named: at a fixed epoch count the added rows change how much the rest of the model is
+trained. Two seeds per build would be needed to separate that from noise; that was not run.
+
+**Verdict.** Not shippable. v23 stays the release. The data pipeline is kept
+(`tools/augment_commonvoice.py`, PR #11) and the corpora stay on disk for a future attempt that
+changes the training schedule as well (for example per-language oversampling or a longer run),
+not just the data.
+
+**Not checked.** Seed variance for both builds; a training schedule that compensates for the
+added rows; whether larger caps (CommonVoice has 200k–400k sentences for en, fr, de, tr) change
+the picture.
