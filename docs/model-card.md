@@ -115,6 +115,8 @@ Against NLLB lid218e (restricted to these 100 codes), the v22 comparison is +0.1
 | Accepted errors | **395** | 409 |
 | ≤3 words: raw / coverage / errors | **95.86% / 81.18% / 17** | 94.05% / 74.45% / 27 |
 
+With the 2026-12-14 English override the same test reads: coverage 93.99%, accepted precision 99.574%, 760 accepted errors (+1,401 correct accepted against 365 extra errors, most of them mislabelled English text). Raw accuracy is unchanged because the weights are unchanged. The v23 column above is the release as it shipped; both are reported so the trade stays visible.
+
 **CommonLID web benchmark** (evaluation-only data, raw top-1, no acceptance policy; see Exp J in [experiments](experiments.md)):
 
 | Slice | Lines | v23 |
