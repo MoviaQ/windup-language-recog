@@ -16,6 +16,7 @@ This directory holds the user guides, model card, architecture notes and evaluat
 | [Label-noise audit](label-noise-audit.md) | Teacher-based check of stored training labels (research E0.1) |
 | [Datasets](datasets.md) | Which sources may be trained on, which are evaluation-only, and how they are fetched |
 | [English and Spanish status](en-es-status.md) | Priority languages: measurements, causes, tried options and open decisions |
+| [Why v23 answers und](und-diagnosis.md) | Refusal reasons of the v23 acceptance policy on FLORES and CommonLID (kanban U1) |
 | [Evaluation validity](evaluation-validity.md) | Seeds, test-set reuse, short-text proxies, label definitions and the reporting checklist |
 | [GlotLID comparison](glotlid-comparison.md) | v23 against GlotLID v4 on the same 100-code FLORES items, with the seed caveat |
 | [188-language roadmap](roadmap-200-languages.md) | Scope, data, evaluation and milestones for the 188-language model |

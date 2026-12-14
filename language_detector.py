@@ -11,6 +11,7 @@ import threading
 import unicodedata
 from functools import lru_cache
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 
@@ -149,6 +150,14 @@ def evidence_profile(text, *, case_sensitive=False, pre_normalized=False):
     return ("long" if len(words) > 3 or cjk >= 8 else "short"), single
 
 
+class Decision(NamedTuple):
+    """One predict_details result with the acceptance conditions it failed."""
+
+    details: dict
+    reasons: tuple[str, ...]
+    length_group: str
+
+
 class LanguageDetector:
     def __init__(self, model_path: str | Path = DEFAULT_MODEL):
         meta, self.model = load_model(model_path)
@@ -203,6 +212,10 @@ class LanguageDetector:
 
     def predict_details(self, text: str) -> dict:
         """Return calibrated score details and abstain when evidence is insufficient."""
+        return self.decide(text).details
+
+    def decide(self, text: str) -> Decision:
+        """predict_details plus every unmet acceptance condition (for diagnostics)."""
         # Clean once and reuse: encode() would clean again, and
         # evidence_profile() would clean a third time.
         normalized = None
@@ -212,9 +225,8 @@ class LanguageDetector:
 
             normalized = normalize_ticket_text(text)
             options = {**options, "preprocessing": "none"}
-        logits, agreement = self.model.logits_with_agreement(
-            *encode_batch([normalized if normalized is not None else text], **options)
-        )
+        cleaned = normalized if normalized is not None else text
+        logits, agreement = self.model.logits_with_agreement(*encode_batch([cleaned], **options))
         agree = bool(agreement[0])
         temperature = self.calibration.get("temperature", 1.0)
         probabilities = numpy_runtime.softmax(logits / temperature)[0]
@@ -230,25 +242,26 @@ class LanguageDetector:
         threshold = self.calibration.get("min_confidence_by_language", {}).get(
             best, threshold
         )
-        ambiguous = False
-        length_group = None
-        contextual = self.calibration.get("min_confidence_by_language_and_length", {})
-        margin_floors = self.calibration.get("min_margin_by_length", {})
-        if contextual or self._ambiguous_single_words or self._single_word_language or margin_floors:
-            length_group, single_word = evidence_profile(
-                normalized if normalized is not None else text,
-                case_sensitive=self.calibration.get("word_evidence_case_sensitive", False),
-                pre_normalized=normalized is not None,
-            )
-            lexical_language = self._single_word_language.get(single_word)
-            ambiguous = single_word in self._ambiguous_single_words or (lexical_language is not None and lexical_language != best)
-            threshold = contextual.get(best, {}).get(length_group, threshold)
-        margin_ok = True
-        if length_group is not None and margin_floors:
-            floor = margin_floors.get(length_group)
-            margin_ok = floor is None or margin >= floor
-        uncertain = ambiguous or not agree or not margin_ok or (threshold is not None and confidence < threshold)
-        return {
+        length_group, single_word = evidence_profile(
+            cleaned,
+            case_sensitive=self.calibration.get("word_evidence_case_sensitive", False),
+            pre_normalized=normalized is not None,
+        )
+        threshold = self.calibration.get("min_confidence_by_language_and_length", {}).get(
+            best, {}
+        ).get(length_group, threshold)
+        lexical_language = self._single_word_language.get(single_word)
+        floor = self.calibration.get("min_margin_by_length", {}).get(length_group)
+        conditions = (
+            ("low_confidence", threshold is not None and confidence < threshold),
+            ("low_margin", floor is not None and margin < floor),
+            ("ambiguous_word", single_word in self._ambiguous_single_words),
+            ("lexical_conflict", lexical_language is not None and lexical_language != best),
+            ("disagreement", not agree),
+        )
+        reasons = tuple(name for name, unmet in conditions if unmet)
+        uncertain = bool(reasons)
+        details = {
             "language": "und" if uncertain else best,
             "best_language": best,
             "confidence": confidence,
@@ -256,6 +269,7 @@ class LanguageDetector:
             "uncertain": uncertain,
             "calibrated": bool(self.calibration),
         }
+        return Decision(details, reasons, length_group)
 
     def predict_guarded_ticket(
         self, title: str, description: str = "", *, cutoff: float = 0.65

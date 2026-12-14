@@ -55,6 +55,45 @@ def build_label_inverse(languages: list[str], label_map: dict) -> dict[str, str]
     return inverse
 
 
+def load_rows(
+    data_dir: Path, inverse: dict[str, str], limit_per_language: int = 0
+) -> tuple[list[tuple[str, str]], Counter, int]:
+    """(text, code) rows mapped to our labels, skipped tags and the letterless count."""
+    rows: list[tuple[str, str]] = []
+    skipped_tags: Counter = Counter()
+    letterless = 0
+    files = sorted(data_dir.glob("*-commonlid.jsonl"))
+    if not files:
+        raise SystemExit(f"No CommonLID files in {data_dir}")
+    per_language_seen: Counter = Counter()
+    for path in files:
+        for line in path.open(encoding="utf-8"):
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                row = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            tag = str(row.get("tag") or "")
+            code = inverse.get(tag)
+            if code is None:
+                skipped_tags[tag] += 1
+                continue
+            if limit_per_language:
+                if per_language_seen[code] >= limit_per_language:
+                    continue
+                per_language_seen[code] += 1
+            text = str(row.get("text") or "")
+            if not any(char.isalpha() for char in text):
+                letterless += 1
+                continue
+            rows.append((text, code))
+    if not rows:
+        raise SystemExit("No evaluable rows after label mapping.")
+    return rows, skipped_tags, letterless
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -79,38 +118,7 @@ def main(argv: list[str] | None = None) -> int:
     label_map = json.loads(args.label_map.read_text(encoding="utf-8"))["labels"]
     inverse = build_label_inverse(languages, label_map)
 
-    rows: list[tuple[str, str]] = []
-    skipped_tags: Counter = Counter()
-    letterless = 0
-    files = sorted(args.data_dir.glob("*-commonlid.jsonl"))
-    if not files:
-        raise SystemExit(f"No CommonLID files in {args.data_dir}")
-    per_language_seen: Counter = Counter()
-    for path in files:
-        for line in path.open(encoding="utf-8"):
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                row = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            tag = str(row.get("tag") or "")
-            code = inverse.get(tag)
-            if code is None:
-                skipped_tags[tag] += 1
-                continue
-            if args.limit_per_language:
-                if per_language_seen[code] >= args.limit_per_language:
-                    continue
-                per_language_seen[code] += 1
-            text = str(row.get("text") or "")
-            if not any(char.isalpha() for char in text):
-                letterless += 1
-                continue
-            rows.append((text, code))
-    if not rows:
-        raise SystemExit("No evaluable rows after label mapping.")
+    rows, skipped_tags, letterless = load_rows(args.data_dir, inverse, args.limit_per_language)
     detector = LanguageDetector(args.model)
     predictions: list[str | None] = []
     unscoreable = 0
