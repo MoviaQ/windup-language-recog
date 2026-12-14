@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased (acceptance policy)
+
+- **Per-language thresholds; English override.** `decide()` now reads a per-language top-2 margin floor (`min_margin_by_language`) in addition to the per-length one; a per-language value wins. `model.npz` stores `min_confidence_by_language {"en": 0.50}` and `min_margin_by_language {"en": 0.30}`, fitted on the FLORES dev validation split. English was refused about half the time, and most refusals had the right raw answer ([refusal diagnosis](docs/und-diagnosis.md)); other languages keep the v23 global policy. Weights are unchanged (model SHA-256 `72ddac8d…` → `52f3d19d…`; only `__meta__.npy` was rewritten).
+  - FLORES devtest (reporting-only): accepted 344,733 → 346,474 (+1,724 correct, +17 errors), coverage 91.82% → 92.28%, accepted precision 99.901% → 99.896%. English acceptances 1,677 → 3,418 of 3,780 predicted-English rows.
+  - CommonLID (reporting-only): accepted 302,773 → 309,763 (+6,855 correct, +135 errors), coverage 86.39% → 88.39%, precision 99.642% → 99.607%.
+  - Public test (reporting-only): accepted 176,442 → 178,208 (+1,401 correct, +365 errors), coverage 93.06% → 93.99%, precision 99.776% → 99.574%. Most of the extra errors are mislabelled English text: 230 of the 524 wrong `en` acceptances have confidence ≥0.90, and spot checks show English sentences labelled `ig`, `yo` or `km` in WiLI.
+- New `tools/set_language_policy.py` writes per-language thresholds into an `.npz` copy, refusing unknown languages, out-of-range values and existing outputs; it copies every weight array unchanged.
+- The browser port (`windup-website/wu-langid.js`) now applies the same per-language keys and maps typographic apostrophes and quotes to ASCII, as `ftfy` does. Without that, `I won’t …` hashed differently from `I won't …` and fell below the floors (confidence 0.924 instead of 0.957). Mojibake repair is still not ported.
+
 ## Unreleased (documentation)
 
 - Add a documentation index, a "Why Wind-Up" summary and an "At a glance" table to the README.

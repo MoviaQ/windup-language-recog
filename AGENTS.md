@@ -4,7 +4,7 @@
 
 ## What
 
-A CPU language classifier for 100 language codes. It hashes character n-grams and whole words into a mean-pooled embedding, followed by an MLP. The v23 release (`model.npz`) is one int8 network trained on the multidomain corpus. Its acceptance policy is a global confidence cutoff plus a per-length margin floor. Inference runs on numpy; PyTorch is used only for training and for reading legacy `.pt` checkpoints.
+A CPU language classifier for 100 language codes. It hashes character n-grams and whole words into a mean-pooled embedding, followed by an MLP. The v23 release (`model.npz`) is one int8 network trained on the multidomain corpus. Its acceptance policy is a global confidence cutoff plus a per-length margin floor, with a per-language override for `en` (cutoff 0.50, margin 0.30; added 2026-12-14 after the refusal diagnosis). Inference runs on numpy; PyTorch is used only for training and for reading legacy `.pt` checkpoints.
 
 ## Quick start
 

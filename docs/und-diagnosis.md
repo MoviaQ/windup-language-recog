@@ -59,7 +59,60 @@ By FLORES devtest slice, 20-character prefixes carry most refusals (18,576 of 10
 
 `decide` now runs `evidence_profile` on every call, also on checkpoints without a length or lexical policy; before this change that work was skipped when no such policy existed. Measured on 2026-12-14 with `model.npz` (v23, SHA-256 `72ddac8df3bf…`) over 1,000 FLORES devtest sentences (140 characters on average), best of five alternating loops with the call stubbed and real: **10–13 µs per text, 2–3% of a 475–490 µs `predict_details`**. The cost is small because this checkpoint preprocesses as `ticket_v2`: `decide` has already normalized the text, so the profile runs only the word and character scan. A checkpoint without that preprocessing normalizes a second time, about 85 µs on the same sentences, so the same call would cost 17%. v23 already paid the 2–3% (its margin floors are length-dependent); a raw checkpoint now pays it too.
 
-## What this does and does not show
+## Follow-up (2026-12-14): per-language thresholds for English
+
+The diagnosis above says English is refused about half the time while most of
+those refusals had the right raw answer. English now stores its own cutoff and
+margin floor, fitted on FLORES `dev` (the same split the v23 policy was fitted
+on). Every other language keeps the global values, because both keys are looked
+up by the predicted language.
+
+| Gate | v23 global | `en` override |
+| --- | --- | --- |
+| `min_confidence` | 0.9366 | 0.50 |
+| `min_margin_by_length` | 0.9160 short / 0.9178 long | — |
+| `min_margin_by_language` | — | 0.30 |
+
+Measured with one scoring pass per text and both policies applied to the same
+scores, so only the policy differs. `dev` is the fitting split; `devtest` and
+CommonLID are reporting-only and were not used to choose the values.
+
+| Source | Accepted (old → new) | Correct accepted | Accepted errors | Coverage | Accepted precision |
+| --- | --- | --- | --- | --- | --- |
+| FLORES dev (in-sample) | 337,676 → 339,385 | +1,673 | 323 → 359 | 91.83% → 92.29% | 99.904% → 99.894% |
+| FLORES devtest | 344,733 → 346,474 | +1,724 | 342 → 359 | 91.82% → 92.28% | 99.901% → 99.896% |
+| CommonLID | 302,773 → 309,763 | +6,855 | 1,084 → 1,219 | 86.39% → 88.39% | 99.642% → 99.607% |
+| Public test | 176,442 → 178,208 | +1,401 | 395 → 760 | 93.06% → 93.99% | 99.776% → 99.574% |
+
+The public test is the hardest case: about 3.8 recovered correct answers per new
+accepted error, against 101 on FLORES devtest and 51 on CommonLID. Most of that
+cost is label noise, not misclassification: of the 524 wrong `en` acceptances,
+230 carry confidence ≥0.90 and the top gold labels are `ig`, `yo`, `km`, `ar`,
+`te` and `si`; spot checks show plainly English text carrying a non-English
+WiLI label (for example “who invented peanut butter, then” labelled `ig`). The
+repository's own corpus audit measured 0.16% confidently English rows elsewhere.
+Subtract those and the genuine cost is much smaller, but the public test's
+labels cannot separate the two cases exactly, so both numbers are reported.
+
+English acceptances rise from 1,677 to 3,418 of 3,780 predicted-English devtest
+rows (44.4% → 90.4%). The trade is about 101 recovered correct answers per new
+accepted error on devtest and 51 on CommonLID. Raw predictions are unchanged:
+the weights are byte-identical and only `__meta__.npy` was rewritten
+(`tools/set_language_policy.py`). Model SHA-256: `72ddac8d…` → `52f3d19d…`.
+
+Not changed, and still open: `bs`/`hr` refuse 95–97% by design, and `es` refuses
+about 22% of devtest rows with 86% of those refusals having the right raw
+answer. The same mechanism applies to them; they were not tuned here.
+
+**Separate defect found while reproducing the report.** The browser demo
+(`windup-website/wu-langid.js`) claimed its `ftfy` omission was harmless. It is
+not: `ftfy` maps typographic apostrophes to ASCII, so `I won’t …` hashed
+differently from `I won't …` and scored 0.924 confidence / 0.892 margin instead
+of 0.957 / 0.951 — below the floors, hence `und` on the site for text macOS and
+iOS produce by default. The port now maps the same characters. Mojibake repair
+is still not ported.
+
+
 
 - English is refused about half the time, and most of those refusals had the right raw answer (93% on FLORES devtest, 71% on CommonLID). The cause is the margin floor, not the confidence cutoff.
 - `bs`/`hr` refusals are by design: the pair is near-indistinguishable on short text, and refusing is the policy's way of not guessing.

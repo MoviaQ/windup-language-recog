@@ -26,9 +26,29 @@ class ReleaseModelTests(unittest.TestCase):
         self.assertEqual(self.detector.model.embedding.weight.dtype, np.int8)
         self.assertEqual(self.detector.model.embedding.shape, (131072, 64))
         # Single network: the policy keys predict_details reads, nothing copied blindly.
-        # v23 uses a global cutoff plus a per-length margin floor.
+        # v23 uses a global cutoff plus a per-length margin floor; the en override
+        # (2026-12-14) adds a per-language cutoff and margin floor.
         self.assertEqual(sorted(self.detector.calibration), [
-            "min_confidence", "min_margin_by_length", "rule", "temperature"])
+            "min_confidence", "min_confidence_by_language", "min_margin_by_language",
+            "min_margin_by_length", "per_language_rule", "rule", "temperature"])
+
+    def test_per_language_override_accepts_obvious_english(self):
+        """Obvious English must not be refused, including typographic apostrophes."""
+        d = self.detector
+        for text in ("I won't to know if this works", "I won\u2019t to know if this works",
+                     "The quick brown fox jumps over the lazy dog.",
+                     "I can't log in to my account."):
+            self.assertEqual(d.predict_details(text)["language"], "en", text)
+
+    def test_other_languages_keep_the_global_policy(self):
+        """The en override must not loosen any other language."""
+        d = self.detector
+        for text, expected in (("Nie mogę się zalogować do konta.", "pl"),
+                               ("Ich kann mich nicht anmelden.", "de"),
+                               ("Non riesco ad accedere al mio account.", "it")):
+            self.assertEqual(d.predict_details(text)["language"], expected, text)
+        self.assertEqual(d.predict_details("Bonjour")["language"], "und")
+        self.assertEqual(d.predict_details("a")["language"], "und")
 
     def test_clear_requests_are_accepted(self):
         d = self.detector

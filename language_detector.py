@@ -281,6 +281,11 @@ class LanguageDetector:
         ).get(length_group, threshold)
         lexical_language = self._single_word_language.get(single_word)
         floor = self.calibration.get("min_margin_by_length", {}).get(length_group)
+        # Per-language floor wins over the length floor: a language whose short
+        # texts are routinely refused (en, es) can be told to trust its top-1.
+        language_floor = self.calibration.get("min_margin_by_language", {}).get(best)
+        if language_floor is not None:
+            floor = language_floor
         conditions = (
             ("low_confidence", threshold is not None and confidence < threshold),
             ("low_margin", floor is not None and margin < floor),

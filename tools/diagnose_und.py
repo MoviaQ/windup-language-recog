@@ -49,6 +49,7 @@ POLICY_GATES = (
     "min_confidence_by_language",
     "min_confidence_by_language_and_length",
     "min_margin_by_length",
+    "min_margin_by_language",
     "ambiguous_single_words",
     "single_word_language",
 )
