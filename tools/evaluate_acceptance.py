@@ -30,37 +30,15 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from tools.evaluate_flores import (
-    TRUNCATION_CAPS, build_items, file_sha256, git_state, load_languages, read_lines, score,
-    slice_items, split_file, truncate_prefix,
+    TRUNCATION_CAPS, build_items, file_sha256, git_state, load_languages, prediction_row, read_lines,
+    score, slice_items, split_file, truncate_prefix,
 )
 from tools.fit_acceptance import negative_partition, read_labeled_csv
 
-_DETECTOR = None
-
-
-def _init(model_path: str) -> None:
-    global _DETECTOR
-    from language_detector import LanguageDetector
-
-    _DETECTOR = LanguageDetector(model_path)
-
-
-def _details(text: str) -> dict[str, Any]:
-    try:
-        d = _DETECTOR.predict_details(text)
-    except ValueError as error:  # letterless text: recorded, counted as abstention
-        return {"error": str(error)}
-    return {"raw": d["best_language"], "accepted": None if d["uncertain"] else d["language"]}
-
-
 def run_details(model: Path, texts: list[str], workers: int) -> list[dict[str, Any]]:
-    if workers <= 1:
-        _init(str(model))
-        return [_details(t) for t in texts]
-    import multiprocessing
+    from tools.detector_pool import decide_many
 
-    with multiprocessing.get_context("spawn").Pool(workers, initializer=_init, initargs=(str(model),)) as pool:
-        return pool.map(_details, texts, chunksize=512)
+    return [prediction_row(d) for d in decide_many(model, texts, workers)]
 
 
 def labelled_report(golds: list[str], rows: list[dict[str, Any]]) -> dict[str, Any]:

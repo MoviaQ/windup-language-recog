@@ -342,35 +342,18 @@ def abstention(golds: list[str], accepted: list[str | None]) -> dict[str, Any]:
 
 # --- our checkpoint -------------------------------------------------------
 
-_DETECTOR = None
-
-
-def _init_worker(model_path: str) -> None:
-    global _DETECTOR
-    if str(ROOT) not in sys.path:
-        sys.path.insert(0, str(ROOT))
-    from language_detector import LanguageDetector
-
-    _DETECTOR = LanguageDetector(model_path)
-
-
-def _predict_one(text: str) -> dict[str, Any]:
-    try:
-        details = _DETECTOR.predict_details(text)
-    except Exception as error:  # recorded per item and counted wrong, never dropped
-        return {"error": f"{type(error).__name__}: {error}"}
-    return {"raw": details["best_language"], "accepted": None if details["uncertain"] else details["language"]}
+def prediction_row(decision) -> dict[str, Any]:
+    """Report row of one detector_pool decision; a letterless text is an error row."""
+    if decision is None:
+        return {"error": "NoLettersError: no letter after cleanup"}
+    return {"raw": decision.best_language,
+            "accepted": None if decision.uncertain else decision.best_language}
 
 
 def predict_ours(model_path: Path, texts: list[str], workers: int) -> list[dict[str, Any]]:
-    if workers <= 1:
-        _init_worker(str(model_path))
-        return [_predict_one(text) for text in texts]
-    import multiprocessing
+    from tools.detector_pool import decide_many
 
-    context = multiprocessing.get_context("spawn")
-    with context.Pool(workers, initializer=_init_worker, initargs=(str(model_path),)) as pool:
-        return pool.map(_predict_one, texts, chunksize=512)
+    return [prediction_row(d) for d in decide_many(model_path, texts, workers)]
 
 
 def checkpoint_languages(model_path: Path) -> list[str]:

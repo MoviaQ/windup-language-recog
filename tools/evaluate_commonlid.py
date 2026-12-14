@@ -21,6 +21,7 @@ import argparse
 import json
 import sys
 from collections import Counter
+from dataclasses import dataclass, field
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -55,6 +56,53 @@ def build_label_inverse(languages: list[str], label_map: dict) -> dict[str, str]
     return inverse
 
 
+@dataclass
+class CommonLIDRows:
+    """(text, code) rows mapped to our labels, with what was left out and why."""
+
+    rows: list[tuple[str, str]] = field(default_factory=list)
+    skipped_tags: Counter = field(default_factory=Counter)
+    letterless: int = 0
+    malformed: int = 0
+
+
+def load_rows(data_dir: Path, inverse: dict[str, str], limit_per_language: int = 0) -> CommonLIDRows:
+    """Read every ``*-commonlid.jsonl`` file; raises ValueError when nothing is evaluable."""
+    files = sorted(data_dir.glob("*-commonlid.jsonl"))
+    if not files:
+        raise ValueError(f"No CommonLID files in {data_dir}")
+    loaded = CommonLIDRows()
+    per_language_seen: Counter = Counter()
+    for path in files:
+        with path.open(encoding="utf-8") as stream:
+            lines = [line.strip() for line in stream]
+        for line in lines:
+            if not line:
+                continue
+            try:
+                row = json.loads(line)
+            except json.JSONDecodeError:
+                loaded.malformed += 1
+                continue
+            tag = str(row.get("tag") or "")
+            code = inverse.get(tag)
+            if code is None:
+                loaded.skipped_tags[tag] += 1
+                continue
+            if limit_per_language:
+                if per_language_seen[code] >= limit_per_language:
+                    continue
+                per_language_seen[code] += 1
+            text = str(row.get("text") or "")
+            if not any(char.isalpha() for char in text):
+                loaded.letterless += 1
+                continue
+            loaded.rows.append((text, code))
+    if not loaded.rows:
+        raise ValueError(f"No evaluable rows in {data_dir} after label mapping.")
+    return loaded
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -79,38 +127,11 @@ def main(argv: list[str] | None = None) -> int:
     label_map = json.loads(args.label_map.read_text(encoding="utf-8"))["labels"]
     inverse = build_label_inverse(languages, label_map)
 
-    rows: list[tuple[str, str]] = []
-    skipped_tags: Counter = Counter()
-    letterless = 0
-    files = sorted(args.data_dir.glob("*-commonlid.jsonl"))
-    if not files:
-        raise SystemExit(f"No CommonLID files in {args.data_dir}")
-    per_language_seen: Counter = Counter()
-    for path in files:
-        for line in path.open(encoding="utf-8"):
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                row = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            tag = str(row.get("tag") or "")
-            code = inverse.get(tag)
-            if code is None:
-                skipped_tags[tag] += 1
-                continue
-            if args.limit_per_language:
-                if per_language_seen[code] >= args.limit_per_language:
-                    continue
-                per_language_seen[code] += 1
-            text = str(row.get("text") or "")
-            if not any(char.isalpha() for char in text):
-                letterless += 1
-                continue
-            rows.append((text, code))
-    if not rows:
-        raise SystemExit("No evaluable rows after label mapping.")
+    try:
+        loaded = load_rows(args.data_dir, inverse, args.limit_per_language)
+    except ValueError as error:
+        raise SystemExit(str(error)) from error
+    rows, skipped_tags, letterless = loaded.rows, loaded.skipped_tags, loaded.letterless
     detector = LanguageDetector(args.model)
     predictions: list[str | None] = []
     unscoreable = 0
@@ -178,6 +199,7 @@ def main(argv: list[str] | None = None) -> int:
         "macro_f1": macro_f1,
         "bad_lines_after_cleanup": unscoreable,
         "letterless_lines": letterless,
+        "malformed_lines": loaded.malformed,
         "skipped_out_of_label_set": sum(skipped_tags.values()),
         "top_skipped_tags": dict(skipped_tags.most_common(20)),
         "per_language": per_language,

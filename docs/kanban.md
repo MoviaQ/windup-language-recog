@@ -63,7 +63,7 @@ gdy pewność < próg **albo** margines top1−top2 < podłoga dla długości te
 0,974; v23 używa „global + margines” (dokładne wartości są w `model.npz` — odczytaj
 je w U1). Pewność 0,90 jest więc odrzucana, a użytkownik nie widzi powodu.
 
-- [ ] **U1** Diagnoza odmów + odczyt polityki z `model.npz` (S)
+- [x] **U1** (2026-12-14, `tools/diagnose_und.py`, wynik: [und-diagnosis.md](und-diagnosis.md)) Diagnoza odmów + odczyt polityki z `model.npz` (S)
   Policz na dev/CommonLID: ile `und` ma pewność ≥0,80 / ≥0,90 / ≥0,95;
   rozbij odmowy na powody (próg / margines / słowo). Wypisz faktyczne progi v23.
   Gotowe, gdy tabela istnieje — to jest dowód, czy problem jest duży, czy mały.

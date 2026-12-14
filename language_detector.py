@@ -11,6 +11,7 @@ import threading
 import unicodedata
 from functools import lru_cache
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 
@@ -34,6 +35,10 @@ def __getattr__(name):
 
         return getattr(torch_models, name)
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+class NoLettersError(ValueError):
+    """The text has no letter left after cleanup, so it cannot be classified."""
 
 
 def ngram_bucket(piece: str, buckets: int = BUCKETS) -> int:
@@ -71,7 +76,7 @@ def encode(
     text = unicodedata.normalize("NFC", text).lower().strip()
     text = text[:max_length]
     if not any(char.isalpha() for char in text):
-        raise ValueError("Text must contain at least one letter.")
+        raise NoLettersError("Text must contain at least one letter.")
     text = " " + text + " "
     features = [
         ngram_bucket(text[i : i + n], buckets)
@@ -149,6 +154,33 @@ def evidence_profile(text, *, case_sensitive=False, pre_normalized=False):
     return ("long" if len(words) > 3 or cjk >= 8 else "short"), single
 
 
+class Decision(NamedTuple):
+    """One acceptance decision: the top-1 scores and every condition it failed."""
+
+    best_language: str
+    confidence: float
+    margin: float
+    reasons: tuple[str, ...]
+    length_group: str
+    calibrated: bool
+
+    @property
+    def uncertain(self) -> bool:
+        return bool(self.reasons)
+
+    @property
+    def details(self) -> dict:
+        """The predict_details dict."""
+        return {
+            "language": "und" if self.uncertain else self.best_language,
+            "best_language": self.best_language,
+            "confidence": self.confidence,
+            "margin": self.margin,
+            "uncertain": self.uncertain,
+            "calibrated": self.calibrated,
+        }
+
+
 class LanguageDetector:
     def __init__(self, model_path: str | Path = DEFAULT_MODEL):
         meta, self.model = load_model(model_path)
@@ -201,8 +233,15 @@ class LanguageDetector:
                 self._cache_put(texts[pos], language)
         return [result for result in results if result is not None]
 
-    def predict_details(self, text: str) -> dict:
-        """Return calibrated score details and abstain when evidence is insufficient."""
+    def decide(self, text: str) -> Decision:
+        """Score a text and apply the stored acceptance policy.
+
+        The text is refused (``und``) when any condition fails: confidence
+        below the cutoff for its language and length group, top-2 margin below
+        the floor for its length group, an ambiguous or conflicting single
+        word, or disagreement between ensemble members. ``reasons`` lists
+        every failed condition. Raises ValueError for a text without letters.
+        """
         # Clean once and reuse: encode() would clean again, and
         # evidence_profile() would clean a third time.
         normalized = None
@@ -212,9 +251,8 @@ class LanguageDetector:
 
             normalized = normalize_ticket_text(text)
             options = {**options, "preprocessing": "none"}
-        logits, agreement = self.model.logits_with_agreement(
-            *encode_batch([normalized if normalized is not None else text], **options)
-        )
+        cleaned = normalized if normalized is not None else text
+        logits, agreement = self.model.logits_with_agreement(*encode_batch([cleaned], **options))
         agree = bool(agreement[0])
         temperature = self.calibration.get("temperature", 1.0)
         probabilities = numpy_runtime.softmax(logits / temperature)[0]
@@ -230,32 +268,38 @@ class LanguageDetector:
         threshold = self.calibration.get("min_confidence_by_language", {}).get(
             best, threshold
         )
-        ambiguous = False
-        length_group = None
-        contextual = self.calibration.get("min_confidence_by_language_and_length", {})
-        margin_floors = self.calibration.get("min_margin_by_length", {})
-        if contextual or self._ambiguous_single_words or self._single_word_language or margin_floors:
-            length_group, single_word = evidence_profile(
-                normalized if normalized is not None else text,
-                case_sensitive=self.calibration.get("word_evidence_case_sensitive", False),
-                pre_normalized=normalized is not None,
-            )
-            lexical_language = self._single_word_language.get(single_word)
-            ambiguous = single_word in self._ambiguous_single_words or (lexical_language is not None and lexical_language != best)
-            threshold = contextual.get(best, {}).get(length_group, threshold)
-        margin_ok = True
-        if length_group is not None and margin_floors:
-            floor = margin_floors.get(length_group)
-            margin_ok = floor is None or margin >= floor
-        uncertain = ambiguous or not agree or not margin_ok or (threshold is not None and confidence < threshold)
-        return {
-            "language": "und" if uncertain else best,
-            "best_language": best,
-            "confidence": confidence,
-            "margin": margin,
-            "uncertain": uncertain,
-            "calibrated": bool(self.calibration),
-        }
+        # Always profiled, also without a length or lexical policy: the
+        # diagnostics need the group, and one path is what keeps decide and
+        # predict_details in sync. Cost is measured in docs/und-diagnosis.md.
+        length_group, single_word = evidence_profile(
+            cleaned,
+            case_sensitive=self.calibration.get("word_evidence_case_sensitive", False),
+            pre_normalized=normalized is not None,
+        )
+        threshold = self.calibration.get("min_confidence_by_language_and_length", {}).get(
+            best, {}
+        ).get(length_group, threshold)
+        lexical_language = self._single_word_language.get(single_word)
+        floor = self.calibration.get("min_margin_by_length", {}).get(length_group)
+        conditions = (
+            ("low_confidence", threshold is not None and confidence < threshold),
+            ("low_margin", floor is not None and margin < floor),
+            ("ambiguous_word", single_word in self._ambiguous_single_words),
+            ("lexical_conflict", lexical_language is not None and lexical_language != best),
+            ("disagreement", not agree),
+        )
+        return Decision(
+            best_language=best,
+            confidence=confidence,
+            margin=margin,
+            reasons=tuple(name for name, unmet in conditions if unmet),
+            length_group=length_group,
+            calibrated=bool(self.calibration),
+        )
+
+    def predict_details(self, text: str) -> dict:
+        """Return calibrated score details and abstain when evidence is insufficient."""
+        return self.decide(text).details
 
     def predict_guarded_ticket(
         self, title: str, description: str = "", *, cutoff: float = 0.65
