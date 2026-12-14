@@ -1,6 +1,5 @@
 """tools/set_language_policy.py: per-language thresholds without touching weights."""
 
-import json
 import sys
 import tempfile
 import unittest
@@ -13,7 +12,11 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 import numpy_runtime  # noqa: E402
-from language_detector import LanguageDetector  # noqa: E402
+from language_detector import (  # noqa: E402
+    LanguageDetector,
+    _confidence_cutoff,
+    _margin_floor,
+)
 from tools.set_language_policy import main, parse_thresholds, update  # noqa: E402
 
 
@@ -119,13 +122,38 @@ class PerLanguageDecisionTest(unittest.TestCase):
         self.assertFalse(relaxed.decide("hello").uncertain)
 
     def test_other_languages_keep_the_global_policy(self):
+        # Flat model: every text scores 0.5/0.5, so argmax is always index 0.
         detector = self.build({"temperature": 1.0, "min_confidence": 0.9,
                                "min_confidence_by_language": {"pl": 0.1}})
         decision = detector.decide("hello")
-        if decision.best_language == "en":
-            self.assertTrue(decision.uncertain)
-        else:
-            self.assertFalse(decision.uncertain)
+        self.assertEqual(decision.best_language, "en")
+        self.assertTrue(decision.uncertain)
+
+    def test_update_refuses_unknown_language_without_cli(self):
+        src = Path(self.dir.name) / "src.npz"
+        tiny_model(src, {"temperature": 1.0, "min_confidence": 0.9})
+        with self.assertRaises(ValueError):
+            update(src, Path(self.dir.name) / "out.npz", {"xx": 0.5}, {}, None)
+
+
+class PolicyResolutionTest(unittest.TestCase):
+    """Most-specific-wins order for both cutoffs and floors."""
+
+    def test_confidence_global_language_group(self):
+        calibration = {"min_confidence": 0.9,
+                       "min_confidence_by_language": {"en": 0.5},
+                       "min_confidence_by_language_and_length": {"en": {"short": 0.7}}}
+        self.assertEqual(_confidence_cutoff(calibration, "pl", "short"), 0.9)
+        self.assertEqual(_confidence_cutoff(calibration, "en", "long"), 0.5)
+        self.assertEqual(_confidence_cutoff(calibration, "en", "short"), 0.7)
+
+    def test_margin_length_language_group(self):
+        calibration = {"min_margin_by_length": {"short": 0.9},
+                       "min_margin_by_language": {"en": 0.3},
+                       "min_margin_by_language_and_length": {"en": {"short": 0.1}}}
+        self.assertEqual(_margin_floor(calibration, "pl", "short"), 0.9)
+        self.assertEqual(_margin_floor(calibration, "en", "long"), 0.3)
+        self.assertEqual(_margin_floor(calibration, "en", "short"), 0.1)
 
 
 if __name__ == "__main__":
