@@ -265,7 +265,7 @@ class LanguageDetector:
 
         The text is refused (``und``) when any condition fails: confidence
         below the cutoff for its language and length group, top-2 margin below
-        the floor for its length group, an ambiguous or conflicting single
+        the floor for its language and length group, an ambiguous or conflicting single
         word, or disagreement between ensemble members. ``reasons`` lists
         every failed condition. Raises ValueError for a text without letters.
         """
