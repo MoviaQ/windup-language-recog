@@ -1,0 +1,242 @@
+"""Append CommonVoice sentences to an existing corpus.
+
+CommonVoice transcript files are streamed from Hugging Face (the ``transcript``
+directory, no audio) and only the ``sentence`` column is used. Sentences are
+CC0 by the dataset card. Rows go through the release preprocessing, the
+duplicate key check against the base corpus, and the FLORES leak guard, then
+are capped per language, exactly like ``augment_corpus.py`` does for OpenLID.
+
+The base corpus is streamed unchanged; validation stays the base validation
+set, so a comparison against v23 changes only the training distribution.
+
+Example:
+
+    .venv/bin/python tools/augment_commonvoice.py \\
+        --base-dir data/prepared_v3_enes --out data/prepared_v24 \\
+        --languages en es fr de pl --cap-per-language 60000
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import io
+import json
+import shutil
+import sys
+import urllib.request
+from collections import Counter
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from dataset_utils import text_key  # noqa: E402
+from ticket_text import normalize_ticket_text  # noqa: E402
+
+try:  # script mode (python tools/augment_commonvoice.py) puts tools/ on the path
+    from build_extra_corpus import flores_keys, is_leak  # noqa: E402
+except ImportError:  # imported as a package (tests)
+    from tools.build_extra_corpus import flores_keys, is_leak  # noqa: E402
+
+DEFAULT_REPO = "fsicoli/common_voice_17_0"
+# Our 100 codes that CommonVoice publishes under a different directory name.
+CV_DIR = {"nb": None, "zh": "zh-CN", "hy": "hy-AM", "ne": "ne-NP", "sv": "sv-SE",
+          "pa": "pa-IN", "kmr": "kmr", "ckb": "ckb"}
+# A few codes have only the per-clip files; these carry a ``sentence`` column too.
+FALLBACK_FILES = ("validated_sentences.tsv", "train.tsv", "other.tsv", "validated.tsv")
+
+
+def cv_url(repo: str, code: str, name: str) -> str:
+    return f"https://huggingface.co/datasets/{repo}/resolve/main/transcript/{code}/{name}"
+
+
+def available_files(repo: str, code: str) -> list[str]:
+    """Which transcript files exist for a language, or an empty list."""
+    url = f"https://huggingface.co/api/datasets/{repo}/tree/main/transcript/{code}"
+    try:
+        with urllib.request.urlopen(url, timeout=30) as response:
+            entries = json.load(response)
+    except Exception:
+        return []
+    return [entry["path"].split("/")[-1] for entry in entries]
+
+
+def sentence_rows(lines) -> list[str]:
+    """Sentences from the TSV rows of a CommonVoice transcript file."""
+    reader = csv.reader(lines, delimiter="\t")
+    header = next(reader, None)
+    if not header or "sentence" not in header:
+        raise ValueError(f"no 'sentence' column in header {header!r}")
+    column = header.index("sentence")
+    out = []
+    for row in reader:
+        if len(row) > column:
+            text = row[column]
+            if text:
+                out.append(text)
+    return out
+
+
+def stream_sentences(repo: str, code: str, stats: Counter, local_dir: Path | None = None) -> list[str]:
+    """Return one language's raw sentences, from a local directory or Hugging Face."""
+    if local_dir is not None:
+        directory = local_dir / code
+        name = next((n for n in FALLBACK_FILES if (directory / n).is_file()), None)
+        if name is None:
+            stats[f"missing_language:{code}"] += 1
+            return []
+        print(f"  {code}: {name} (local)", flush=True)
+        with (directory / name).open(encoding="utf-8", newline="") as handle:
+            return sentence_rows(handle)
+    names = available_files(repo, code)
+    if not names:
+        stats[f"missing_language:{code}"] += 1
+        return []
+    name = next((n for n in FALLBACK_FILES if n in names), None)
+    if name is None:
+        stats[f"no_transcript_file:{code}"] += 1
+        return []
+    request = urllib.request.Request(cv_url(repo, code, name), headers={"User-Agent": "windup-corpus"})
+    print(f"  {code}: {name}", flush=True)
+    with urllib.request.urlopen(request, timeout=300) as response:
+        raw = io.TextIOWrapper(response, encoding="utf-8", newline="")
+        return sentence_rows(raw)
+
+
+def flores_keys_from_dir(flores_dir: Path, shingle: int = 5) -> tuple[set[str], list[str]]:
+    """Leak-guard keys for every FLORES dev and devtest line, read straight from the split files.
+
+    Devtest is guarded too: training on it would invalidate the reporting set.
+    Reading the directory avoids writing a devtest CSV, which the export tool
+    deliberately refuses to produce.
+    """
+    keys: set[str] = set()
+    used: list[str] = []
+    for split in ("dev", "devtest"):
+        directory = flores_dir / split
+        if not directory.is_dir():
+            continue
+        used.append(str(directory))
+        for path in sorted(directory.iterdir()):
+            if not path.is_file():
+                continue
+            for line in path.read_text(encoding="utf-8").splitlines():
+                if not line.strip():
+                    continue
+                keys.add(text_key(line))
+                words = text_key(line).split()
+                for i in range(max(0, len(words) - shingle + 1)):
+                    keys.add("sh:" + " ".join(words[i:i + shingle]))
+    return keys, used
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--base-dir", type=Path, default=Path("data/prepared_v3_enes"))
+    parser.add_argument("--out", type=Path, default=Path("data/prepared_v24"))
+    parser.add_argument("--repo", default=DEFAULT_REPO)
+    parser.add_argument("--local-dir", type=Path,
+                        help="Read {code}/validated_sentences.tsv from disk instead of Hugging Face")
+    parser.add_argument("--languages", nargs="+", default=["en", "es", "fr", "de", "pl"])
+    parser.add_argument("--cap-per-language", type=int, default=60_000)
+    parser.add_argument("--min-chars", type=int, default=8)
+    parser.add_argument("--max-chars", type=int, default=240)
+    parser.add_argument("--flores-csv", type=Path, action="append", default=[])
+    parser.add_argument("--flores-dir", type=Path,
+                        help="FLORES dev and devtest files; both splits guard against leaks")
+    parser.add_argument("--seed", type=int, default=44)
+    args = parser.parse_args(argv)
+    if args.cap_per_language < 1:
+        parser.error("--cap-per-language must be positive")
+
+    manifest = json.loads((args.base_dir / "manifest.json").read_text(encoding="utf-8"))
+    languages = manifest["languages"]
+    unknown = [code for code in args.languages if code not in languages]
+    if unknown:
+        raise SystemExit(f"Languages outside the base label set: {unknown}")
+
+    flores: set[str] = set()
+    used_flores: list[str] = []
+    for path in args.flores_csv:
+        if path.is_file():
+            flores |= flores_keys(path)
+            used_flores.append(str(path))
+    if args.flores_dir is not None and args.flores_dir.is_dir():
+        directory_keys, directory_used = flores_keys_from_dir(args.flores_dir)
+        flores |= directory_keys
+        used_flores.extend(directory_used)
+    if not used_flores:
+        raise SystemExit("No FLORES source for the leak guard (--flores-csv or --flores-dir)")
+    print(f"FLORES leak keys: {len(flores):,} from {len(used_flores)} source(s)", flush=True)
+
+    existing: dict[str, set[str]] = {code: set() for code in args.languages}
+    with (args.base_dir / "train.csv").open(encoding="utf-8", newline="") as stream:
+        for row in csv.DictReader(stream):
+            code = row.get("language")
+            if code in existing:
+                existing[code].add(text_key(row.get("text") or ""))
+    print("base keys:", {code: len(keys) for code, keys in existing.items()}, flush=True)
+
+    added: dict[str, list[str]] = {code: [] for code in args.languages}
+    dropped: Counter = Counter()
+    for code in args.languages:
+        directory = CV_DIR.get(code, code)
+        if directory is None:
+            dropped[f"no_commonvoice_directory:{code}"] += 1
+            continue
+        raw = stream_sentences(args.repo, directory, dropped, args.local_dir)
+        print(f"  {code}: {len(raw):,} raw sentences", flush=True)
+        for text in raw:
+            if len(added[code]) >= args.cap_per_language:
+                break
+            cleaned = normalize_ticket_text(text)
+            letters = sum(char.isalpha() for char in cleaned)
+            if letters < args.min_chars:
+                dropped["too_short"] += 1
+                continue
+            if len(cleaned) > args.max_chars:
+                dropped["too_long"] += 1
+                continue
+            key = text_key(cleaned)
+            if not key or is_leak(key, flores):
+                dropped["leak_or_empty"] += 1
+                continue
+            if key in existing[code]:
+                dropped["duplicate"] += 1
+                continue
+            existing[code].add(key)
+            added[code].append(cleaned)
+        print(f"{code}: added {len(added[code]):,}", flush=True)
+
+    args.out.mkdir(parents=True, exist_ok=True)
+    with (args.out / "train.csv").open("w", encoding="utf-8", newline="") as out_stream:
+        writer = csv.writer(out_stream)
+        writer.writerow(["text", "language"])
+        with (args.base_dir / "train.csv").open(encoding="utf-8", newline="") as stream:
+            for row in csv.DictReader(stream):
+                writer.writerow([row["text"], row["language"]])
+        for code in args.languages:
+            for text in added[code]:
+                writer.writerow([text, code])
+    shutil.copyfile(args.base_dir / "valid.csv", args.out / "valid.csv")
+
+    counts = {code: len(added[code]) for code in args.languages}
+    updated = dict(manifest)
+    updated["train_rows"] = manifest.get("train_rows", 0) + sum(counts.values())
+    updated["augmented"] = {
+        "source": f"CommonVoice ({args.repo}), CC0 sentences",
+        "base_dir": str(args.base_dir),
+        "languages": counts,
+        "flores_guard_files": used_flores,
+        "dropped": dict(dropped.most_common(20)),
+    }
+    (args.out / "manifest.json").write_text(
+        json.dumps(updated, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    print(json.dumps(updated["augmented"], indent=2), flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

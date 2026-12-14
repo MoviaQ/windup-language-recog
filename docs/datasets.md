@@ -12,6 +12,7 @@ owner.
 | FineWeb-2 | `HuggingFaceFW/fineweb-2` | ODC-By 1.0, plus Common Crawl Terms of Use | Already used, partially |
 | OpenLID-v3 | `HPLT/OpenLID-v3` | Per source; see the `licenses` directory in `hplt-project/openlid`. Minimum is free non-commercial research use; the model is GPL-3.0. | **Owner approved 2026-12-08** for training data use |
 | SMOL (smolsent) | `google/smol` | CC-BY-4.0 | **Owner approved 2026-12-08** |
+| CommonVoice 17.0 (sentences) | `fsicoli/common_voice_17_0` (mirror of `mozilla-foundation/common_voice_17_0`) | CC0 1.0 for the sentences | **Owner approved 2026-12-14**; used by `tools/augment_commonvoice.py` |
 
 Notes that matter before shipping weights trained on these:
 
@@ -80,6 +81,27 @@ itself is not enough. Do not commit downloaded data; `.gitignore` excludes
   --out data/prepared_extra --cap 50000
 .venv/bin/python train_model.py --data-dir data/prepared_extra ...
 ```
+
+### CommonVoice sentences (added 2026-12-14)
+
+`tools/augment_commonvoice.py` appends short spoken sentences to an existing
+corpus. It streams only `transcript/{lang}/validated_sentences.tsv` (no audio),
+keeps the `sentence` column, cleans it with the release preprocessing, drops
+duplicates against the base corpus, and refuses anything that matches FLORES
+**dev or devtest** (exact or 5-word shingle). Validation stays the base split, so
+a retrain differs from v23 only in the training distribution.
+
+```bash
+.venv/bin/python tools/augment_commonvoice.py \
+  --base-dir data/prepared_v3_enes --out data/prepared_v24 \
+  --languages en es fr de it pl pt nl cs ro hu fi da sv tr ru uk ar ja zh \
+  --cap-per-language 50000 --flores-dir data/raw_audit/flores200_dataset
+```
+
+The 2026-12-14 build added 817,329 rows across 20 languages (en 407,320 and
+es 450,000 rows in total); 21,017 candidates were duplicates, 17,106 too short
+and 2,181 hit the FLORES guard. Use `--local-dir` to read the transcript files
+from disk instead of Hugging Face.
 
 The builder removes FLORES text (exact key and 5-word shingle overlap), drops
 letterless rows after cleanup, caps rows per language, and writes a manifest
