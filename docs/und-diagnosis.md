@@ -78,9 +78,10 @@ the grid confidence {0.50, 0.70, 0.85} × margin {0.30, 0.50, 0.70, 0.90} whose
 extra accepted errors stay at or below 5% of the extra accepted correct answers.
 Never stricter than the current policy; a language recovering fewer than 10 rows
 keeps the global values. Fifty languages qualified, including `en`, `fr`, `de`,
-`es`, `it`, `pl`, `ru`, `ar`, `ja`, `ko`, `nl`, `uk`, `tr`, `vi` and `th`.
-Fifty did not, among them `bs`, `hr`, `pt`, `zh`, `hi`, `id`, `ms`, `da`, `sv`
-and `sk`: for them the recoverable answers come with too many errors.
+`es`, `it`, `pl`, `ru`, `ar`, `ja`, `nl`, `uk`, `tr`, `fi` and `he`.
+Fifty did not, among them `bs`, `hr`, `pt`, `zh`, `hi`, `id`, `ms`, `da`, `sv`,
+`sk`, `ko`, `vi` and `th`: for them the recoverable answers come with too many
+errors, or there were fewer than ten to recover.
 
 Measured with one scoring pass per text and both policies applied to the same
 scores. `dev` is the fitting split; the others are reporting-only.
