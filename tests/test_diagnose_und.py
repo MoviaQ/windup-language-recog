@@ -16,7 +16,8 @@ sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "tests"))
 
 import diagnose_und  # noqa: E402
-from language_detector import LanguageDetector  # noqa: E402
+import evaluate_commonlid  # noqa: E402
+from language_detector import Decision, LanguageDetector, NoLettersError  # noqa: E402
 from test_acceptance_mirror import build_tiny_model  # noqa: E402
 
 TEXTS = ["hello", "Proszę o pomoc z kontem", "Bonjour tout le monde ici", "xyz abc"]
@@ -84,8 +85,9 @@ class DecisionReasonsTest(unittest.TestCase):
 
 
 def row(gold, best, confidence, reasons, length_group="short"):
-    return {"gold": gold, "best": best, "confidence": confidence,
-            "reasons": tuple(reasons), "length_group": length_group}
+    decision = Decision(best_language=best, confidence=confidence, margin=0.0,
+                        reasons=tuple(reasons), length_group=length_group, calibrated=True)
+    return diagnose_und.Row(gold, decision)
 
 
 class SummaryTest(unittest.TestCase):
@@ -96,8 +98,10 @@ class SummaryTest(unittest.TestCase):
             row("en", "en", 0.92, ("low_confidence",)),
             row("en", "es", 0.85, ("low_confidence", "low_margin")),
             row("es", "es", 0.96, ("low_margin",), "long"),
+            diagnose_und.Row("en", None),
+            diagnose_und.Row("pl", None),
         ]
-        summary = diagnose_und.summarize(rows, letterless=2)
+        summary = diagnose_und.summarize(rows)
         self.assertEqual(summary["texts"], 5)
         self.assertEqual(summary["letterless"], 2)
         self.assertEqual(summary["refused"], 4)
@@ -112,18 +116,62 @@ class SummaryTest(unittest.TestCase):
         self.assertEqual(summary["by_length_group"]["long"],
                          {"texts": 1, "refused": 1, "refused_raw_correct": 1})
 
-    def test_summary_carries_no_text(self):
-        rows = [row("en", "en", 0.5, ("low_confidence",))]
-        rows[0]["text"] = "secret sentence"
-        self.assertNotIn("secret", json.dumps(diagnose_und.summarize(rows, letterless=0)))
-
-    def test_policy_lists_absent_gates_explicitly(self):
+    def test_policy_lists_absent_gates_as_null(self):
         policy = diagnose_und.policy_summary({"temperature": 0.9, "min_confidence": 0.93,
                                               "min_margin_by_length": {"short": 0.91, "long": 0.92}})
         self.assertEqual(policy["min_confidence"], 0.93)
         self.assertEqual(policy["min_margin_by_length"], {"short": 0.91, "long": 0.92})
-        self.assertEqual(policy["min_confidence_by_language"], "not present")
-        self.assertEqual(policy["ambiguous_single_words"], "not present")
+        self.assertIn("min_confidence_by_language", policy)
+        self.assertIsNone(policy["min_confidence_by_language"])
+        self.assertIsNone(policy["ambiguous_single_words"])
+
+
+class DiagnoseTest(unittest.TestCase):
+    """The glue: decisions in input order, letterless kept as a count, slices summarized."""
+
+    def test_report_from_tiny_model(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "model.npz"
+            build_tiny_model(path, {"temperature": 1.0, "min_confidence": 1.000001})
+            texts = ["hello there", "123 !!!", "Bonjour tout le monde ici", "secret sentence"]
+            golds = ["aa", "bb", "cc", "aa"]
+            report = diagnose_und.diagnose(path, texts, golds, workers=1,
+                                           slices={"first": [0, 1], "rest": [2, 3]})
+        self.assertEqual((report["texts"], report["letterless"], report["refused"]), (3, 1, 3))
+        self.assertEqual(report["refused_by_reasons"], {"low_confidence": 3})
+        self.assertEqual(report["by_gold_language"]["aa"]["texts"], 2)
+        self.assertEqual((report["by_slice"]["first"]["texts"], report["by_slice"]["first"]["letterless"]), (1, 1))
+        self.assertEqual(report["by_slice"]["rest"]["texts"], 2)
+        self.assertNotIn("secret", json.dumps(report))
+
+    def test_only_letterless_text_is_turned_into_none(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        path = Path(directory.name) / "model.npz"
+        build_tiny_model(path, {})
+        detector = LanguageDetector(path)
+        with self.assertRaises(NoLettersError):
+            detector.decide("123 !!!")
+        detector.encoding_options = {**detector.encoding_options, "preprocessing": "bogus"}
+        with self.assertRaises(ValueError) as caught:
+            detector.decide("hello")
+        self.assertNotIsInstance(caught.exception, NoLettersError)
+
+
+class CommonLIDRowsTest(unittest.TestCase):
+    def test_malformed_lines_are_counted_and_empty_input_raises(self):
+        with tempfile.TemporaryDirectory() as directory:
+            data = Path(directory)
+            with self.assertRaises(ValueError):
+                evaluate_commonlid.load_rows(data, {"eng": "en"})
+            (data / "eng-commonlid.jsonl").write_text(
+                '{"tag": "eng", "text": "Hello there"}\n{broken\n'
+                '{"tag": "xxx", "text": "Other"}\n{"tag": "eng", "text": "123"}\n',
+                encoding="utf-8",
+            )
+            loaded = evaluate_commonlid.load_rows(data, {"eng": "en"})
+        self.assertEqual(loaded.rows, [("Hello there", "en")])
+        self.assertEqual((loaded.malformed, loaded.letterless, loaded.skipped_tags["xxx"]), (1, 1, 1))
 
 
 if __name__ == "__main__":

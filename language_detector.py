@@ -37,6 +37,10 @@ def __getattr__(name):
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
+class NoLettersError(ValueError):
+    """The text has no letter left after cleanup, so it cannot be classified."""
+
+
 def ngram_bucket(piece: str, buckets: int = BUCKETS) -> int:
     """Hash bucket of one character n-gram (single source of truth)."""
     return int.from_bytes(
@@ -72,7 +76,7 @@ def encode(
     text = unicodedata.normalize("NFC", text).lower().strip()
     text = text[:max_length]
     if not any(char.isalpha() for char in text):
-        raise ValueError("Text must contain at least one letter.")
+        raise NoLettersError("Text must contain at least one letter.")
     text = " " + text + " "
     features = [
         ngram_bucket(text[i : i + n], buckets)
@@ -151,11 +155,30 @@ def evidence_profile(text, *, case_sensitive=False, pre_normalized=False):
 
 
 class Decision(NamedTuple):
-    """One predict_details result with the acceptance conditions it failed."""
+    """One acceptance decision: the top-1 scores and every condition it failed."""
 
-    details: dict
+    best_language: str
+    confidence: float
+    margin: float
     reasons: tuple[str, ...]
     length_group: str
+    calibrated: bool
+
+    @property
+    def uncertain(self) -> bool:
+        return bool(self.reasons)
+
+    @property
+    def details(self) -> dict:
+        """The predict_details dict."""
+        return {
+            "language": "und" if self.uncertain else self.best_language,
+            "best_language": self.best_language,
+            "confidence": self.confidence,
+            "margin": self.margin,
+            "uncertain": self.uncertain,
+            "calibrated": self.calibrated,
+        }
 
 
 class LanguageDetector:
@@ -210,12 +233,15 @@ class LanguageDetector:
                 self._cache_put(texts[pos], language)
         return [result for result in results if result is not None]
 
-    def predict_details(self, text: str) -> dict:
-        """Return calibrated score details and abstain when evidence is insufficient."""
-        return self.decide(text).details
-
     def decide(self, text: str) -> Decision:
-        """predict_details plus every unmet acceptance condition (for diagnostics)."""
+        """Score a text and apply the stored acceptance policy.
+
+        The text is refused (``und``) when any condition fails: confidence
+        below the cutoff for its language and length group, top-2 margin below
+        the floor for its length group, an ambiguous or conflicting single
+        word, or disagreement between ensemble members. ``reasons`` lists
+        every failed condition. Raises ValueError for a text without letters.
+        """
         # Clean once and reuse: encode() would clean again, and
         # evidence_profile() would clean a third time.
         normalized = None
@@ -259,17 +285,18 @@ class LanguageDetector:
             ("lexical_conflict", lexical_language is not None and lexical_language != best),
             ("disagreement", not agree),
         )
-        reasons = tuple(name for name, unmet in conditions if unmet)
-        uncertain = bool(reasons)
-        details = {
-            "language": "und" if uncertain else best,
-            "best_language": best,
-            "confidence": confidence,
-            "margin": margin,
-            "uncertain": uncertain,
-            "calibrated": bool(self.calibration),
-        }
-        return Decision(details, reasons, length_group)
+        return Decision(
+            best_language=best,
+            confidence=confidence,
+            margin=margin,
+            reasons=tuple(name for name, unmet in conditions if unmet),
+            length_group=length_group,
+            calibrated=bool(self.calibration),
+        )
+
+    def predict_details(self, text: str) -> dict:
+        """Return calibrated score details and abstain when evidence is insufficient."""
+        return self.decide(text).details
 
     def predict_guarded_ticket(
         self, title: str, description: str = "", *, cutoff: float = 0.65
