@@ -7,7 +7,7 @@
 3. Every character n-gram of lengths 1–5 is hashed with stable BLAKE2b into one of 131,072 buckets. Whole words are separately hashed with a namespace prefix, then repeated four times to increase their weight.
 4. `encode_batch` flattens feature IDs and records the start of each input's feature bag.
 5. The network averages the 64-dimensional vectors of each bag (an EmbeddingBag with mean pooling). The v23 MLP adds a 128-unit ReLU layer and outputs 100 logits. The largest logit selects the raw label.
-6. Detail mode applies the stored temperature and the acceptance policy. For v23, that is a global confidence cutoff plus a per-length top-2 margin floor.
+6. Detail mode applies the stored temperature and the acceptance policy. For v23, that is a global confidence cutoff plus a per-length top-2 margin floor, with per-language overrides for 50 languages (2026-12-14).
 
 ```text
 Hashed features → mean embedding (int8 table) → ReLU MLP → logits → raw language code

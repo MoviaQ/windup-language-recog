@@ -278,7 +278,8 @@ def save_npz(path: Path, meta: dict, member_arrays: list[dict[str, np.ndarray]])
         np.savez_compressed(handle, **payload)
 
 
-def load_npz(path: str | Path):
+def load_npz_parts(path: str | Path):
+    """Release metadata and per-member arrays, without building the network."""
     with np.load(path, allow_pickle=False) as data:
         if META_KEY not in data.files:
             raise ValueError(f"{path} is not a {FORMAT} file (no {META_KEY})")
@@ -294,6 +295,11 @@ def load_npz(path: str | Path):
             if not prefix.startswith("member") or not prefix[6:].isdigit() or int(prefix[6:]) >= len(member_arrays):
                 raise ValueError(f"{path}: unexpected array {key}")
             member_arrays[int(prefix[6:])][name] = data[key]
+    return meta, member_arrays
+
+
+def load_npz(path: str | Path):
+    meta, member_arrays = load_npz_parts(path)
     return meta, build(meta, member_arrays)
 
 

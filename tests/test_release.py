@@ -26,9 +26,39 @@ class ReleaseModelTests(unittest.TestCase):
         self.assertEqual(self.detector.model.embedding.weight.dtype, np.int8)
         self.assertEqual(self.detector.model.embedding.shape, (131072, 64))
         # Single network: the policy keys predict_details reads, nothing copied blindly.
-        # v23 uses a global cutoff plus a per-length margin floor.
+        # v23 uses a global cutoff plus a per-length margin floor; the en override
+        # (2026-12-14) adds a per-language cutoff and margin floor.
         self.assertEqual(sorted(self.detector.calibration), [
-            "min_confidence", "min_margin_by_length", "rule", "temperature"])
+            "min_confidence", "min_confidence_by_language", "min_margin_by_language",
+            "min_margin_by_length", "per_language_rule", "rule", "temperature"])
+
+    def test_per_language_override_accepts_obvious_english(self):
+        """Obvious English must not be refused, including typographic apostrophes."""
+        d = self.detector
+        for text in ("I won't to know if this works", "I won\u2019t to know if this works",
+                     "The quick brown fox jumps over the lazy dog.",
+                     "I can't log in to my account."):
+            self.assertEqual(d.predict_details(text)["language"], "en", text)
+
+    def test_obvious_text_in_tuned_languages_is_accepted(self):
+        """The 50 tuned languages answer clear text instead of refusing it."""
+        d = self.detector
+        for text, expected in (
+            ("Bonjour", "fr"),
+            ("No puedo acceder a mi cuenta después de cambiar la contraseña.", "es"),
+            ("Non riesco ad accedere al mio account.", "it"),
+            ("Ich kann mich nicht anmelden.", "de"),
+            ("Je ne peux pas me connecter à mon compte.", "fr"),
+        ):
+            self.assertEqual(d.predict_details(text)["language"], expected, text)
+
+    def test_confusable_and_untuned_languages_stay_strict(self):
+        """bs/hr keep the global policy, and two-word fragments stay refused."""
+        d = self.detector
+        for language in ("bs", "hr", "pt", "zh", "hi", "id", "ms", "da", "sv", "sk"):
+            self.assertNotIn(language, d.calibration["min_margin_by_language"], language)
+        self.assertEqual(d.predict_details("a")["language"], "und")
+        self.assertEqual(d.predict_details("Ne mogu se prijaviti na svoj račun.")["language"], "und")
 
     def test_clear_requests_are_accepted(self):
         d = self.detector

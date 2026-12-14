@@ -22,7 +22,7 @@ def release_policy_keys(checkpoint: dict) -> list[str]:
     calibration = checkpoint.get("calibration", {})
     return sorted(k for k in ("ensemble", "adaptation_v21") if k in checkpoint) + sorted(
         k
-        for k in ("min_margin_by_length", "min_confidence_by_language")
+        for k in ("min_margin_by_length", "min_margin_by_language", "min_confidence_by_language")
         if k in calibration
     )
 

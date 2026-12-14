@@ -52,6 +52,7 @@ Training adds one isolated word for each training sentence that has one (researc
 **Acceptance.** A text is accepted when its temperature-scaled softmax top-1 probability reaches the cutoff for the predicted language and the text's length group. Length groups come from `evidence_profile`: more than three words, or at least eight CJK/kana/Hangul characters, counts as long. Otherwise the per-language cutoff applies, then the global one.
 
 - v23 uses a global confidence cutoff plus a per-length top-2 margin floor, selected by two-fold cross-fitting. Unlike Exp E/v22, the margin component helped here.
+- **Per-language override (2026-12-14).** English was refused about half the time, and most of those refusals had the right raw answer, because the margin floor is a single global value ([refusal diagnosis](und-diagnosis.md)). Fifty languages now store their own cutoff and margin floor, fitted on the FLORES dev validation split with a fixed rule: the loosest grid point whose extra accepted errors stay at or below 5% of the extra accepted correct answers. Every other language keeps the v23 global policy, because the override is keyed by the predicted language.
 - There is no ensemble agreement gate and no single-word table: cross-fitting showed no gain from them.
 - A high score is not a guarantee of correctness, and abstention is not an out-of-distribution detector.
 
@@ -114,6 +115,8 @@ Against NLLB lid218e (restricted to these 100 codes), the v22 comparison is +0.1
 | Accepted errors | **395** | 409 |
 | ≤3 words: raw / coverage / errors | **95.86% / 81.18% / 17** | 94.05% / 74.45% / 27 |
 
+With the 2026-12-14 per-language thresholds the same test reads: coverage 94.91%, accepted precision 99.513%, 876 accepted errors (+3,017 correct accepted against 481 extra errors, many of them mislabelled English text). Raw accuracy is unchanged because the weights are unchanged. The v23 column above is the release as it shipped; both are reported so the trade stays visible.
+
 **CommonLID web benchmark** (evaluation-only data, raw top-1, no acceptance policy; see Exp J in [experiments](experiments.md)):
 
 | Slice | Lines | v23 |
@@ -144,7 +147,7 @@ These are raw top-1 accuracy on the 57 labels the model covers, not the macro-F1
 ## Limitations and tradeoffs
 
 - **Bosnian and Croatian.** Raw devtest accuracy is 71.3% for `bs` and 73.0% for `hr` (v22: 60.4% and 80.4%); accepted coverage is 2.6% and 5.6%. The pair is not separable from the available data; together they improved, but the split between them moved. **Product decision (2026-12-04):** the product does not need to distinguish the two, so a `bs`↔`hr` swap is a group-level result, not two independent errors. The API still returns both codes; the label set is unchanged. Measured under that rule on the whole devtest (7,499 `bos_Latn`/`hrv_Latn` items incl. prefixes, `tools/report_group_metric.py`): **63.86% raw, 96.28% grouped** (+32.42 pp; 2,431 swaps).
-- **English.** Accepted coverage is 65.6% on FLORES full sentences (v22: 64.7%) and 49.4% on CommonLID web lines. Its confidence remains lower than most languages because other labels' data contains English text; a corpus audit measured 0.16% confidently English rows.
+- **English.** Accepted coverage was 65.6% on FLORES full sentences (v22: 64.7%) and 49.4% on CommonLID web lines, because the single global margin floor refused about half of English while most refusals had the right raw answer. The per-language override of 2026-12-14 raises accepted English on FLORES devtest from 1,677 to 3,418 of 3,780 predicted-English rows (44.4% → 90.4%). Across all 50 tuned languages the public test gains 3,017 correct acceptances against 481 extra errors, most of them mislabelled English text (see [refusal diagnosis](und-diagnosis.md)). Its confidence remains lower than most languages because other labels' data contains English text; a corpus audit measured 0.16% confidently English rows.
 - **Malay and Indonesian.** Accepted coverage is 69.7% for `ms` and 70.6% for `id`; raw accuracy improved for `ms` (95.1% against 91.4%) and fell slightly for `id` (97.8% against 99.0%). The pair is mutually intelligible and remains the largest accepted confusion.
 - **Nynorsk.** Nynorsk is not a label; 74.8% of FLORES devtest `nno_Latn` is accepted, almost all as `nb` (owner decision, as in v22).
 - **Short text.** The ≤20-character slice is much better than v22 but still the weakest: 93.30% raw, 81.64% accepted coverage.

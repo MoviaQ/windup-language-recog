@@ -108,6 +108,33 @@ def encode_batch(texts: list[str], **encoding_options) -> tuple[np.ndarray, np.n
     return np.asarray(ids, dtype=np.int64), np.asarray(offsets, dtype=np.int64)
 
 
+def _confidence_cutoff(calibration: dict, best: str, length_group: str | None) -> float | None:
+    """Global → per-language → per-language-and-length (most specific wins)."""
+    value = calibration.get("min_confidence")
+    by_language = calibration.get("min_confidence_by_language") or {}
+    if best in by_language:
+        value = by_language[best]
+    by_lang_length = calibration.get("min_confidence_by_language_and_length") or {}
+    group_map = by_lang_length.get(best) or {}
+    if length_group in group_map:
+        value = group_map[length_group]
+    return value
+
+
+def _margin_floor(calibration: dict, best: str, length_group: str | None) -> float | None:
+    """Per-length → per-language → per-language-and-length (most specific wins)."""
+    by_length = calibration.get("min_margin_by_length") or {}
+    value = by_length.get(length_group)
+    by_language = calibration.get("min_margin_by_language") or {}
+    if best in by_language:
+        value = by_language[best]
+    by_lang_length = calibration.get("min_margin_by_language_and_length") or {}
+    group_map = by_lang_length.get(best) or {}
+    if length_group in group_map:
+        value = group_map[length_group]
+    return value
+
+
 def load_model(model_path: str | Path):
     """(metadata, numpy model) from a .npz release file or a legacy .pt checkpoint."""
     path = Path(model_path)
@@ -238,7 +265,7 @@ class LanguageDetector:
 
         The text is refused (``und``) when any condition fails: confidence
         below the cutoff for its language and length group, top-2 margin below
-        the floor for its length group, an ambiguous or conflicting single
+        the floor for its language and length group, an ambiguous or conflicting single
         word, or disagreement between ensemble members. ``reasons`` lists
         every failed condition. Raises ValueError for a text without letters.
         """
@@ -264,10 +291,6 @@ class LanguageDetector:
             margin = float(top2[1] - top2[0])
         else:
             margin = confidence
-        threshold = self.calibration.get("min_confidence")
-        threshold = self.calibration.get("min_confidence_by_language", {}).get(
-            best, threshold
-        )
         # Always profiled, also without a length or lexical policy: the
         # diagnostics need the group, and one path is what keeps decide and
         # predict_details in sync. Cost is measured in docs/und-diagnosis.md.
@@ -276,11 +299,11 @@ class LanguageDetector:
             case_sensitive=self.calibration.get("word_evidence_case_sensitive", False),
             pre_normalized=normalized is not None,
         )
-        threshold = self.calibration.get("min_confidence_by_language_and_length", {}).get(
-            best, {}
-        ).get(length_group, threshold)
+        threshold = _confidence_cutoff(self.calibration, best, length_group)
         lexical_language = self._single_word_language.get(single_word)
-        floor = self.calibration.get("min_margin_by_length", {}).get(length_group)
+        # Per-language floor wins over the length floor: a language whose short
+        # texts are routinely refused (en, es) can be told to trust its top-1.
+        floor = _margin_floor(self.calibration, best, length_group)
         conditions = (
             ("low_confidence", threshold is not None and confidence < threshold),
             ("low_margin", floor is not None and margin < floor),
