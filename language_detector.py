@@ -268,6 +268,9 @@ class LanguageDetector:
         threshold = self.calibration.get("min_confidence_by_language", {}).get(
             best, threshold
         )
+        # Always profiled, also without a length or lexical policy: the
+        # diagnostics need the group, and one path is what keeps decide and
+        # predict_details in sync. Cost is measured in docs/und-diagnosis.md.
         length_group, single_word = evidence_profile(
             cleaned,
             case_sensitive=self.calibration.get("word_evidence_case_sensitive", False),

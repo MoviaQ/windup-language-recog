@@ -55,6 +55,10 @@ In all three sources, more than 98.8% of refusals fail the margin floor. A refus
 
 By FLORES devtest slice, 20-character prefixes carry most refusals (18,576 of 101,132 texts), full sentences the fewest (3,339 of 101,200).
 
+## Cost of profiling every text
+
+`decide` now runs `evidence_profile` on every call, also on checkpoints without a length or lexical policy; before this change that work was skipped when no such policy existed. Measured on 2026-12-14 with `model.npz` (v23, SHA-256 `72ddac8df3bf…`) over 1,000 FLORES devtest sentences (165 characters on average), best of three loops: `evidence_profile` takes **105 µs per text, 17% of a 632 µs `decide`**. v23 already paid that (its margin floors are length-dependent). A raw, uncalibrated checkpoint now pays it too, where it previously paid nothing.
+
 ## What this does and does not show
 
 - English is refused about half the time, and most of those refusals had the right raw answer (93% on FLORES devtest, 71% on CommonLID). The cause is the margin floor, not the confidence cutoff.
