@@ -89,13 +89,14 @@ scores. `dev` is the fitting split; the others are reporting-only.
 | --- | --- | --- | --- | --- | --- |
 | FLORES dev (in-sample) | 337,676 → 342,741 | +4,921 | 323 → 467 | 91.83% → 93.21% | 99.904% → 99.864% |
 | FLORES devtest | 344,733 → 349,893 | +4,910 | 342 → 592 | 91.82% → 93.19% | 99.901% → 99.831% |
+| CommonLID | 302,773 → 313,644 | +10,254 | 1,084 → 1,701 | 86.39% → 89.49% | 99.642% → 99.458% |
 | Public test | 176,442 → 179,940 | +3,017 | 395 → 876 | 93.06% → 94.91% | 99.776% → 99.513% |
 
 The public test is the hardest case: about 6.3 recovered correct answers per new
-accepted error, against 19.6 on devtest. Many of those errors are label noise:
-spot checks show plainly English text carrying `ig`, `yo` or `km` WiLI labels
-(for example “who invented peanut butter, then” labelled `ig`). The labels
-cannot separate the two cases, so both numbers are reported.
+accepted error, against 19.6 on devtest and 16.6 on CommonLID. Many of those
+errors are label noise: spot checks show plainly English text carrying `ig`, `yo`
+or `km` WiLI labels (for example “who invented peanut butter, then” labelled
+`ig`). The labels cannot separate the two cases, so both numbers are reported.
 
 Raw predictions are unchanged: the weights are byte-identical and only
 `__meta__.npy` was rewritten (`tools/set_language_policy.py`). Model SHA-256:

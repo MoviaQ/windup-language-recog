@@ -10,10 +10,10 @@
     |---|---|---|---|---|---|
     | FLORES dev (in-sample) | 337,676 → 342,741 | +4,921 | 323 → 467 | 91.83% → 93.21% | 99.904% → 99.864% |
     | FLORES devtest | 344,733 → 349,893 | +4,910 | 342 → 592 | 91.82% → 93.19% | 99.901% → 99.831% |
-    | CommonLID | — | — | — | — | — |
+    | CommonLID | 302,773 → 313,644 | +10,254 | 1,084 → 1,701 | 86.39% → 89.49% | 99.642% → 99.458% |
     | Public test | 176,442 → 179,940 | +3,017 | 395 → 876 | 93.06% → 94.91% | 99.776% → 99.513% |
 
-  - The public test is the hardest case (6.3 correct per new error, against 19.6 on devtest). Many of those errors are mislabelled English text: spot checks show English sentences carrying `ig`, `yo` or `km` WiLI labels.
+  - The public test is the hardest case (6.3 correct per new error, against 19.6 on devtest and 16.6 on CommonLID). Many of those errors are mislabelled English text: spot checks show English sentences carrying `ig`, `yo` or `km` WiLI labels.
 - New `tools/set_language_policy.py` writes per-language thresholds into an `.npz` copy, refusing unknown languages, out-of-range values and existing outputs; it copies every weight array unchanged.
 - The browser port (`windup-website/wu-langid.js`) now applies the same per-language keys and maps typographic apostrophes and quotes to ASCII, as `ftfy` does. Without that, `I won’t …` hashed differently from `I won't …` and fell below the floors (confidence 0.924 instead of 0.957). Mojibake repair is still not ported.
 
