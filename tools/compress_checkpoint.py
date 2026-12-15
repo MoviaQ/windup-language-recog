@@ -25,14 +25,12 @@ STORAGES = ("fp16", "int8_rowwise")
 
 def compress_checkpoint(checkpoint: dict, storage: str) -> dict:
     from language_detector import compress_state_dict, model_from_checkpoint
+    from torch_models import require_single_fp32_checkpoint
 
     if storage not in STORAGES:
         raise ValueError(f"Unknown storage: {storage!r}")
-    if checkpoint.get("ensemble"):
-        raise ValueError("Ensemble checkpoints are not supported; compress a single-model checkpoint")
+    require_single_fp32_checkpoint(checkpoint)
     config = dict(checkpoint.get("config", {}))
-    if config.get("weight_storage", "fp32") != "fp32":
-        raise ValueError(f"Checkpoint is already stored as {config['weight_storage']}")
     model_from_checkpoint(checkpoint)  # refuse checkpoints that do not load
     config["weight_storage"] = storage
     compressed = dict(checkpoint)

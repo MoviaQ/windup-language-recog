@@ -448,8 +448,8 @@ def main(argv: list[str] | None = None) -> None:
         "matches or beats the best single epoch on validation (0 disables).",
     )
     args = parser.parse_args(argv)
-    if args.weight_decay < 0:
-        parser.error("--weight-decay must be non-negative.")
+    if not math.isfinite(args.weight_decay) or args.weight_decay < 0:
+        parser.error("--weight-decay must be finite and non-negative.")
     if args.swa_epochs < 0 or args.swa_epochs == 1:
         parser.error("--swa-epochs must be 0 or at least 2.")
     if args.swa_epochs > args.epochs:
@@ -461,11 +461,11 @@ def main(argv: list[str] | None = None) -> None:
             parser.error("--min-lr-ratio requires --lr-schedule cosine.")
         min_lr_ratio = DEFAULT_MIN_LR_RATIO
     else:
-        if not 0.0 <= args.warmup_epochs <= args.epochs:
-            parser.error("--warmup-epochs must be in [0, --epochs].")
+        if not math.isfinite(args.warmup_epochs) or not 0.0 <= args.warmup_epochs <= args.epochs:
+            parser.error("--warmup-epochs must be finite and in [0, --epochs].")
         min_lr_ratio = DEFAULT_MIN_LR_RATIO if args.min_lr_ratio is None else args.min_lr_ratio
-        if not 0.0 <= min_lr_ratio <= 1.0:
-            parser.error("--min-lr-ratio must be in [0, 1].")
+        if not math.isfinite(min_lr_ratio) or not 0.0 <= min_lr_ratio <= 1.0:
+            parser.error("--min-lr-ratio must be finite and in [0, 1].")
     if not 0.0 <= args.word_row_share <= 1.0:
         parser.error("--word-row-share must be in [0, 1].")
     if args.word_row_min_chars < 1:
@@ -499,6 +499,7 @@ def main(argv: list[str] | None = None) -> None:
             args.train_length,
         )
         < 1
+        or not math.isfinite(args.lr)
         or args.lr <= 0
     ):
         parser.error("Training parameters must be positive.")
@@ -657,6 +658,12 @@ def main(argv: list[str] | None = None) -> None:
             swa_snapshots.append((epoch, _snapshot_state(model)))
         if selection_score > best + 1e-5:
             best, best_epoch, stale = selection_score, epoch, 0
+            selected_meta = {
+                "kind": "epoch",
+                "epoch": epoch,
+                "selection_score": best,
+                "valid_macro_f1": metrics["macro_f1"],
+            }
             _save_checkpoint(
                 args.model,
                 _snapshot_state(model),
@@ -668,6 +675,7 @@ def main(argv: list[str] | None = None) -> None:
                     "selection_metric": args.selection,
                     "selection_score": best,
                     "validation_macro_f1": metrics["macro_f1"],
+                    "selected": selected_meta,
                     "manifest": manifest,
                 },
             )
@@ -677,7 +685,13 @@ def main(argv: list[str] | None = None) -> None:
                 print("Early stopping: validation did not improve.", flush=True)
                 break
     best_record = next(record for record in history if record["epoch"] == best_epoch)
-    best_valid_macro_f1 = best_record["valid_macro_f1"]
+    best_single_macro_f1 = best_record["valid_macro_f1"]
+    selected = {
+        "kind": "epoch",
+        "epoch": best_epoch,
+        "selection_score": best,
+        "valid_macro_f1": best_single_macro_f1,
+    }
     swa_summary = None
     if swa_snapshots is not None and len(swa_snapshots) >= 2:
         swa_state = average_state_dicts([state for _, state in swa_snapshots])
@@ -694,8 +708,12 @@ def main(argv: list[str] | None = None) -> None:
         }
         print(json.dumps({"swa": swa_summary}), flush=True)
         if swa_selected:
-            best = swa_score
-            best_valid_macro_f1 = swa_metrics["macro_f1"]
+            selected = {
+                "kind": "swa",
+                "epochs": swa_summary["epochs"],
+                "selection_score": swa_score,
+                "valid_macro_f1": swa_metrics["macro_f1"],
+            }
             _save_checkpoint(
                 args.model,
                 swa_state,
@@ -703,10 +721,11 @@ def main(argv: list[str] | None = None) -> None:
                 config,
                 {
                     "seed": args.seed,
-                    "best_epoch": best_epoch,
+                    "best_single_epoch": best_epoch,
                     "selection_metric": args.selection,
-                    "selection_score": best,
+                    "selection_score": swa_score,
                     "validation_macro_f1": swa_metrics["macro_f1"],
+                    "selected": selected,
                     "swa": swa_summary,
                     "manifest": manifest,
                 },
@@ -719,19 +738,20 @@ def main(argv: list[str] | None = None) -> None:
         "train_files": [str(path) for path in train_files],
         "valid_files": [str(path) for path in valid_files],
         "best_epoch": best_epoch,
-        "best_valid_macro_f1": best_valid_macro_f1,
+        "best_valid_macro_f1": best_single_macro_f1,
         "seconds": time.perf_counter() - start,
         "history": history,
         "arguments": {key: _jsonable(value) for key, value in vars(args).items()},
     }
     report["selection_metric"] = args.selection
     report["best_selection_score"] = best
+    report["selected"] = selected
     if swa_summary is not None:
         report["swa"] = swa_summary
     report_path = args.report_dir / "training.json"
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    selected_label = f"SWA({swa_summary['epochs']})" if swa_summary and swa_summary["selected"] else f"epoch {best_epoch}"
+    selected_label = f"SWA({selected['epochs']})" if selected["kind"] == "swa" else f"epoch {best_epoch}"
     print(f"Selected {selected_label}; saved {args.model}", flush=True)
 
 

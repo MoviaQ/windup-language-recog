@@ -19,30 +19,23 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from torch_models import model_from_checkpoint, require_single_fp32_checkpoint  # noqa: E402
 from training_schedule import average_state_dicts  # noqa: E402
 
 
 def average_checkpoints(checkpoints: Sequence[dict]) -> dict:
     """Return a single uncompressed checkpoint holding the mean weights."""
-    from language_detector import model_from_checkpoint
-
     if len(checkpoints) < 2:
         raise ValueError("Averaging requires at least two checkpoints")
+    for index, checkpoint in enumerate(checkpoints):
+        require_single_fp32_checkpoint(checkpoint, label=f"Checkpoint {index}")
     first = checkpoints[0]
     first_languages = list(first["languages"])
     first_config = dict(first.get("config", {}))
-    for index, checkpoint in enumerate(checkpoints):
-        if checkpoint.get("ensemble"):
-            raise ValueError(f"Checkpoint {index} is an ensemble; average single-model checkpoints only")
-        config = dict(checkpoint.get("config", {}))
-        storage = config.get("weight_storage", "fp32")
-        if storage != "fp32":
-            raise ValueError(
-                f"Checkpoint {index} uses weight_storage={storage!r}; average fp32 checkpoints before compressing"
-            )
+    for index, checkpoint in enumerate(checkpoints[1:], start=1):
         if list(checkpoint["languages"]) != first_languages:
             raise ValueError(f"Checkpoint {index} language list does not match checkpoint 0")
-        if config != first_config:
+        if dict(checkpoint.get("config", {})) != first_config:
             raise ValueError(f"Checkpoint {index} config does not match checkpoint 0")
     averaged_state = average_state_dicts([checkpoint["state_dict"] for checkpoint in checkpoints])
     result = {
@@ -77,7 +70,7 @@ def main(argv: list[str] | None = None) -> int:
     checkpoints = [torch.load(path, map_location="cpu", weights_only=True) for path in args.inputs]
     try:
         averaged = average_checkpoints(checkpoints)
-    except ValueError as error:
+    except (ValueError, RuntimeError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 2
     averaged["averaging"]["inputs"] = [str(path) for path in args.inputs]
@@ -85,8 +78,6 @@ def main(argv: list[str] | None = None) -> int:
     temporary = args.output.with_suffix(args.output.suffix + ".tmp")
     torch.save(averaged, temporary)
     temporary.replace(args.output)
-    from language_detector import model_from_checkpoint
-
     try:
         model_from_checkpoint(torch.load(args.output, map_location="cpu", weights_only=True))
     except (ValueError, RuntimeError) as error:

@@ -9,10 +9,13 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 try:
     import torch
-
+except ImportError:
+    torch = None
+else:
     import train_model
     from language_detector import LanguageDetector, build_model
     from training_schedule import (
@@ -22,8 +25,6 @@ try:
         cosine_lr_multiplier,
         plateau_patience,
     )
-except ImportError:
-    torch = None
 
 
 @unittest.skipIf(torch is None, "training schedule tests require PyTorch")
@@ -53,10 +54,16 @@ class OptimizerTests(unittest.TestCase):
 
     def test_invalid_optimizer_arguments_rejected(self):
         model = build_model(4, buckets=64, embedding_dim=8, arch="linear")
-        with self.assertRaises(ValueError):
-            build_optimizer(model, lr=0.0)
-        with self.assertRaises(ValueError):
-            build_optimizer(model, lr=0.003, weight_decay=-0.01)
+        for kwargs in (
+            {"lr": 0.0},
+            {"lr": float("nan")},
+            {"lr": float("inf")},
+            {"lr": 0.003, "weight_decay": -0.01},
+            {"lr": 0.003, "weight_decay": float("nan")},
+            {"lr": 0.003, "weight_decay": float("inf")},
+        ):
+            with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
+                build_optimizer(model, **kwargs)
 
 
 @unittest.skipIf(torch is None, "training schedule tests require PyTorch")
@@ -70,21 +77,22 @@ class SchedulerTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             plateau_patience(0)
 
-    def test_plateau_with_patience_two_actually_halves_lr(self):
-        model = build_model(4, buckets=64, embedding_dim=8, arch="linear")
-        optimizer = build_optimizer(model, lr=0.004)
-        schedule = build_scheduler(
-            optimizer,
-            schedule="plateau",
-            epochs=6,
-            steps_per_epoch=4,
-            early_stop_patience=2,
-        )
-        schedule.step_epoch(0.80)
-        self.assertAlmostEqual(schedule.lr, 0.004)
-        # First non-improving epoch must halve LR so the next epoch trains at 0.002.
-        schedule.step_epoch(0.79)
-        self.assertAlmostEqual(schedule.lr, 0.002)
+    def test_plateau_with_patience_one_and_two(self):
+        for early_stop_patience in (1, 2):
+            with self.subTest(early_stop_patience=early_stop_patience):
+                model = build_model(4, buckets=64, embedding_dim=8, arch="linear")
+                optimizer = build_optimizer(model, lr=0.004)
+                schedule = build_scheduler(
+                    optimizer,
+                    schedule="plateau",
+                    epochs=6,
+                    steps_per_epoch=4,
+                    early_stop_patience=early_stop_patience,
+                )
+                schedule.step_epoch(0.80)
+                self.assertAlmostEqual(schedule.lr, 0.004)
+                schedule.step_epoch(0.79)
+                self.assertAlmostEqual(schedule.lr, 0.002)
 
     def test_cosine_multiplier_warmup_and_decay(self):
         values = [cosine_lr_multiplier(step, 10, warmup_steps=2, min_lr_ratio=0.1) for step in range(10)]
@@ -114,7 +122,6 @@ class SchedulerTests(unittest.TestCase):
             warmup_epochs=0.5,
             min_lr_ratio=0.1,
         )
-        # Warmup spans 2 steps: step 0 uses 0.5 * lr, step 1 uses 1.0 * lr.
         self.assertAlmostEqual(schedule.lr, 0.005)
         lrs = [schedule.lr]
         for _ in range(8):
@@ -126,7 +133,6 @@ class SchedulerTests(unittest.TestCase):
             lrs.append(schedule.lr)
         self.assertAlmostEqual(lrs[1], 0.01)
         self.assertAlmostEqual(lrs[-1], 0.001)
-        # Epoch step is a no-op under cosine.
         schedule.step_epoch(0.5)
         self.assertAlmostEqual(schedule.lr, 0.001)
 
@@ -178,74 +184,120 @@ class TrainModelStage1IntegrationTests(unittest.TestCase):
                 writer.writerow(["text", "language"])
                 writer.writerows(rows)
 
-    def test_cosine_adamw_swa_end_to_end(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            data_dir = root / "data"
-            data_dir.mkdir()
-            self._write_mini_corpus(data_dir)
-            model_path = root / "model.pt"
-            report_dir = root / "reports"
-            with contextlib.redirect_stdout(io.StringIO()):
-                train_model.main(
-                    [
-                        "--data-dir",
-                        str(data_dir),
-                        "--model",
-                        str(model_path),
-                        "--report-dir",
-                        str(report_dir),
-                        "--arch",
-                        "mlp",
-                        "--buckets",
-                        "256",
-                        "--embedding-dim",
-                        "8",
-                        "--hidden-dim",
-                        "16",
-                        "--epochs",
-                        "4",
-                        "--patience",
-                        "4",
-                        "--batch-size",
-                        "4",
-                        "--lr",
-                        "0.02",
-                        "--lr-schedule",
-                        "cosine",
-                        "--warmup-epochs",
-                        "1",
-                        "--min-lr-ratio",
-                        "0.1",
-                        "--weight-decay",
-                        "0.01",
-                        "--swa-epochs",
-                        "2",
-                        "--seed",
-                        "42",
-                    ]
-                )
-            report = json.loads((report_dir / "training.json").read_text(encoding="utf-8"))
-            self.assertEqual(len(report["history"]), 4)
-            self.assertLess(report["history"][-1]["lr"], report["history"][0]["lr"])
-            self.assertAlmostEqual(report["history"][-1]["lr"], 0.002, places=6)
-            self.assertIn("swa", report)
-            self.assertEqual(report["swa"]["epochs"], [3, 4])
-            detector = LanguageDetector(model_path)
-            self.assertIn(detector.predict("Dzień dobry, potrzebuję pomocy."), {"de", "en", "pl"})
+    def _run_mini(self, root: Path, extra_args: list[str]) -> tuple[Path, dict]:
+        data_dir = root / "data"
+        data_dir.mkdir(exist_ok=True)
+        self._write_mini_corpus(data_dir)
+        model_path = root / "model.pt"
+        report_dir = root / "reports"
+        argv = [
+            "--data-dir",
+            str(data_dir),
+            "--model",
+            str(model_path),
+            "--report-dir",
+            str(report_dir),
+            "--arch",
+            "mlp",
+            "--buckets",
+            "256",
+            "--embedding-dim",
+            "8",
+            "--hidden-dim",
+            "16",
+            "--epochs",
+            "4",
+            "--patience",
+            "4",
+            "--batch-size",
+            "4",
+            "--lr",
+            "0.02",
+            "--lr-schedule",
+            "cosine",
+            "--warmup-epochs",
+            "1",
+            "--min-lr-ratio",
+            "0.1",
+            "--weight-decay",
+            "0.01",
+            "--swa-epochs",
+            "2",
+            "--seed",
+            "42",
+            *extra_args,
+        ]
+        with contextlib.redirect_stdout(io.StringIO()):
+            train_model.main(argv)
+        report = json.loads((report_dir / "training.json").read_text(encoding="utf-8"))
+        return model_path, report
+
+    def test_swa_selected_and_rejected_branches_write_expected_weights_and_metadata(self):
+        # Epochs 1..4 get scores [0.40, 0.70, 0.60, 0.50]; best single epoch is 2 (0.70).
+        # The 5th score() call evaluates the SWA average of epochs [3, 4].
+        for swa_score, expect_swa in ((0.80, True), (0.65, False)):
+            with self.subTest(expect_swa=expect_swa), tempfile.TemporaryDirectory() as directory:
+                recorded_states: list[dict[str, torch.Tensor]] = []
+                scores = iter([0.40, 0.70, 0.60, 0.50, swa_score])
+
+                def fake_score(model, data, batch_size, classes):
+                    recorded_states.append({k: v.detach().cpu().clone() for k, v in model.state_dict().items()})
+                    val = next(scores)
+                    return {"accuracy": val, "macro_f1": val}
+
+                with mock.patch.object(train_model, "score", side_effect=fake_score):
+                    model_path, report = self._run_mini(Path(directory), [])
+
+                self.assertEqual(len(report["history"]), 4)
+                self.assertAlmostEqual(report["history"][-1]["lr"], 0.002, places=6)
+                # best_epoch / best_selection_score / best_valid_macro_f1 always describe the best single epoch.
+                self.assertEqual(report["best_epoch"], 2)
+                self.assertAlmostEqual(report["best_selection_score"], 0.70)
+                self.assertAlmostEqual(report["best_valid_macro_f1"], 0.70)
+                self.assertEqual(report["swa"]["epochs"], [3, 4])
+                self.assertEqual(report["swa"]["selected"], expect_swa)
+                loaded = torch.load(model_path, map_location="cpu", weights_only=True)
+                if expect_swa:
+                    self.assertEqual(report["selected"]["kind"], "swa")
+                    self.assertEqual(report["selected"]["epochs"], [3, 4])
+                    self.assertAlmostEqual(report["selected"]["selection_score"], 0.80)
+                    self.assertEqual(loaded["training"]["selected"]["kind"], "swa")
+                    self.assertEqual(loaded["training"]["best_single_epoch"], 2)
+                    self.assertNotIn("best_epoch", loaded["training"])
+                    expected_state = average_state_dicts([recorded_states[2], recorded_states[3]])
+                else:
+                    self.assertEqual(report["selected"]["kind"], "epoch")
+                    self.assertEqual(report["selected"]["epoch"], 2)
+                    self.assertAlmostEqual(report["selected"]["selection_score"], 0.70)
+                    self.assertEqual(loaded["training"]["selected"]["kind"], "epoch")
+                    self.assertEqual(loaded["training"]["best_epoch"], 2)
+                    expected_state = recorded_states[1]
+                for key, expected in expected_state.items():
+                    self.assertTrue(torch.allclose(loaded["state_dict"][key], expected))
+                detector = LanguageDetector(model_path)
+                self.assertIn(detector.predict("Dzień dobry, potrzebuję pomocy."), {"de", "en", "pl"})
 
     def test_cli_validation_rejects_incompatible_stage1_flags(self):
         bad_arg_lists = [
             ["--lr-schedule", "plateau", "--warmup-epochs", "0.5"],
             ["--lr-schedule", "plateau", "--min-lr-ratio", "0.1"],
             ["--lr-schedule", "cosine", "--warmup-epochs", "5", "--epochs", "4"],
+            ["--lr-schedule", "cosine", "--warmup-epochs", "nan", "--epochs", "4"],
             ["--lr-schedule", "cosine", "--min-lr-ratio", "1.5"],
+            ["--lr-schedule", "cosine", "--min-lr-ratio", "nan"],
             ["--weight-decay", "-0.01"],
+            ["--weight-decay", "nan"],
+            ["--weight-decay", "inf"],
+            ["--lr", "nan"],
             ["--swa-epochs", "1", "--epochs", "4"],
             ["--swa-epochs", "5", "--epochs", "4"],
         ]
         for argv in bad_arg_lists:
-            with self.subTest(argv=argv), contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as ctx:
+            with (
+                self.subTest(argv=argv),
+                contextlib.redirect_stderr(io.StringIO()),
+                self.assertRaises(SystemExit) as ctx,
+            ):
                 train_model.main(argv)
             self.assertEqual(ctx.exception.code, 2)
 

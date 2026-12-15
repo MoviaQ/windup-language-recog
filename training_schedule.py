@@ -28,10 +28,10 @@ def build_optimizer(
     hash-table rows (99.7% of parameters) are not decayed on batches that never
     touch them.
     """
-    if lr <= 0:
-        raise ValueError("lr must be positive")
-    if weight_decay < 0:
-        raise ValueError("weight_decay must be non-negative")
+    if not math.isfinite(lr) or lr <= 0:
+        raise ValueError("lr must be finite and positive")
+    if not math.isfinite(weight_decay) or weight_decay < 0:
+        raise ValueError("weight_decay must be finite and non-negative")
     if weight_decay == 0.0:
         return torch.optim.Adam(model.parameters(), lr=lr)
     embedding_ids = {
@@ -58,12 +58,13 @@ def build_optimizer(
 
 
 def plateau_patience(early_stop_patience: int) -> int:
-    """ReduceLROnPlateau patience that decays at least once before early stop.
+    """ReduceLROnPlateau patience bounded so LR decays before early stop.
 
     PyTorch halves the LR after `patience + 1` non-improving epochs. With early
     stopping at `early_stop_patience`, `min(2, max(0, early_stop_patience - 2))`
     keeps the historical patience=2 for runs with >=4 patience while ensuring
-    short runs (e.g. patience=2) train at least one epoch at a reduced LR.
+    runs with early_stop_patience >= 2 train at least one epoch at a reduced LR
+    (with patience=1, early stopping ends on the first non-improving epoch).
     """
     if early_stop_patience < 1:
         raise ValueError("early_stop_patience must be positive")
@@ -84,8 +85,8 @@ def cosine_lr_multiplier(
         raise ValueError("total_steps must be positive")
     if not 0 <= warmup_steps <= total_steps:
         raise ValueError("warmup_steps must be in [0, total_steps]")
-    if not 0.0 <= min_lr_ratio <= 1.0:
-        raise ValueError("min_lr_ratio must be in [0, 1]")
+    if not math.isfinite(min_lr_ratio) or not 0.0 <= min_lr_ratio <= 1.0:
+        raise ValueError("min_lr_ratio must be finite and in [0, 1]")
     if warmup_steps > 0 and step < warmup_steps:
         return (step + 1) / warmup_steps
     decay_steps = total_steps - warmup_steps
@@ -142,10 +143,10 @@ def build_scheduler(
             patience=plateau_patience(early_stop_patience),
         )
         return LRSchedule(optimizer, inner, per_batch=False)
-    if not 0.0 <= warmup_epochs <= epochs:
-        raise ValueError("warmup_epochs must be in [0, epochs]")
-    if not 0.0 <= min_lr_ratio <= 1.0:
-        raise ValueError("min_lr_ratio must be in [0, 1]")
+    if not math.isfinite(warmup_epochs) or not 0.0 <= warmup_epochs <= epochs:
+        raise ValueError("warmup_epochs must be finite and in [0, epochs]")
+    if not math.isfinite(min_lr_ratio) or not 0.0 <= min_lr_ratio <= 1.0:
+        raise ValueError("min_lr_ratio must be finite and in [0, 1]")
     total_steps = epochs * steps_per_epoch
     warmup_steps = min(total_steps, int(round(warmup_epochs * steps_per_epoch)))
     inner = torch.optim.lr_scheduler.LambdaLR(
