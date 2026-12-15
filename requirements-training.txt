@@ -2,4 +2,4 @@
 # Training and reading legacy .pt checkpoints; inference needs only requirements.txt.
 torch>=2.6,<3
 pycountry>=24.6,<27
-pyarrow>=15,<27
+pyarrow>=26.0.1,<27
