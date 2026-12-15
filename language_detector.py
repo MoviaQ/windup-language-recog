@@ -138,13 +138,22 @@ def _margin_floor(calibration: dict, best: str, length_group: str | None) -> flo
     return value
 
 
+def resolve_default_model() -> Path:
+    """Locate the bundled model: CWD first, then repo directory, then installed data prefix."""
+    if DEFAULT_MODEL.exists():
+        return DEFAULT_MODEL
+    adjacent = Path(__file__).resolve().parent / DEFAULT_MODEL.name
+    if adjacent.exists():
+        return adjacent
+    installed = Path(sys.prefix) / "share" / "windup-language-recog" / DEFAULT_MODEL.name
+    if installed.exists():
+        return installed
+    return DEFAULT_MODEL
+
+
 def load_model(model_path: str | Path):
     """(metadata, numpy model) from a .npz release file or a legacy .pt checkpoint."""
     path = Path(model_path)
-    if path == DEFAULT_MODEL and not path.exists():
-        bundled = Path(__file__).resolve().parent / DEFAULT_MODEL.name
-        if bundled.exists():
-            path = bundled
     if path.suffix == ".npz":
         return numpy_runtime.load_npz(path)
     try:
@@ -191,13 +200,26 @@ def evidence_profile(text, *, case_sensitive=False, pre_normalized=False):
 class Decision(NamedTuple):
     """One acceptance decision: the top-1 scores and every condition it failed."""
 
-    best_language: str
+    best_language: str | None
     confidence: float
     margin: float
     reasons: tuple[str, ...]
     length_group: str
     calibrated: bool
     top_k: tuple[tuple[str, float], ...] | None = None
+
+    @classmethod
+    def letterless(cls, text: str, calibrated: bool) -> "Decision":
+        reason = "empty_text" if not text.strip() else "no_letters"
+        return cls(
+            best_language=None,
+            confidence=0.0,
+            margin=0.0,
+            reasons=(reason,),
+            length_group="short",
+            calibrated=calibrated,
+            top_k=None,
+        )
 
     @property
     def uncertain(self) -> bool:
@@ -211,7 +233,7 @@ class Decision(NamedTuple):
     def details(self) -> dict:
         """The predict_details dict."""
         result: dict[str, object] = {
-            "language": "und" if self.uncertain else self.best_language,
+            "language": "und" if self.uncertain or self.best_language is None else self.best_language,
             "best_language": self.best_language,
             "confidence": self.confidence,
             "margin": self.margin,
@@ -226,8 +248,9 @@ class Decision(NamedTuple):
 
 
 class LanguageDetector:
-    def __init__(self, model_path: str | Path = DEFAULT_MODEL):
-        meta, self.model = load_model(model_path)
+    def __init__(self, model_path: str | Path | None = None):
+        resolved = resolve_default_model() if model_path is None else model_path
+        meta, self.model = load_model(resolved)
         self.languages = meta["languages"]
         self._language_set = frozenset(self.languages)
         self.encoding_options = numpy_runtime.encoding_options(meta["members"][0]["config"])
@@ -262,6 +285,8 @@ class LanguageDetector:
     def predict(self, text: str) -> str:
         cached = self._cache_get(text)
         if cached is not None:
+            if cached == "und":
+                raise NoLettersError("Text must contain at least one letter.")
             return cached
         index = int(self.model.logits(*encode_batch([text], **self.encoding_options)).argmax(axis=1)[0])
         result = self.languages[index]
@@ -283,39 +308,39 @@ class LanguageDetector:
             else:
                 pending.append(index)
 
-        encodable_positions: list[int] = []
-        encoded_pieces: list[list[int]] = []
-        for pos in pending:
-            try:
-                encoded_pieces.append(encode(texts[pos], **self.encoding_options))
-            except NoLettersError:
-                results[pos] = "und"
-            else:
-                encodable_positions.append(pos)
-
-        for start in range(0, len(encodable_positions), batch_size):
-            positions = encodable_positions[start : start + batch_size]
-            pieces = encoded_pieces[start : start + batch_size]
+        for start in range(0, len(pending), batch_size):
+            chunk_positions = pending[start : start + batch_size]
+            encodable_positions: list[int] = []
             ids: list[int] = []
             offsets: list[int] = []
-            for piece in pieces:
-                offsets.append(len(ids))
-                ids.extend(piece)
+            for pos in chunk_positions:
+                try:
+                    piece = encode(texts[pos], **self.encoding_options)
+                except NoLettersError:
+                    results[pos] = "und"
+                    self._cache_put(texts[pos], "und")
+                else:
+                    encodable_positions.append(pos)
+                    offsets.append(len(ids))
+                    ids.extend(piece)
+            if not encodable_positions:
+                continue
             indices = (
                 self.model.logits(np.asarray(ids, dtype=np.int64), np.asarray(offsets, dtype=np.int64))
                 .argmax(axis=1)
                 .tolist()
             )
-            for pos, lang_index in zip(positions, indices):
+            for pos, lang_index in zip(encodable_positions, indices):
                 language = self.languages[lang_index]
                 results[pos] = language
                 self._cache_put(texts[pos], language)
         return results
 
-    def _validate_allowed_languages(self, allowed_languages: Iterable[str]) -> set[str]:
+    def validate_allowed_languages(self, allowed_languages: Iterable[str]) -> frozenset[str]:
+        """Validate and normalize an allowlist of supported language codes."""
         if isinstance(allowed_languages, str):
             raise ValueError("allowed_languages must be an iterable of language codes, not a bare string")
-        allowed = set(allowed_languages)
+        allowed = frozenset(allowed_languages)
         if not allowed:
             raise ValueError("allowed_languages must not be empty")
         unknown = sorted(allowed - self._language_set)
@@ -336,12 +361,15 @@ class LanguageDetector:
         below the cutoff for its language and length group, top-2 margin below
         the floor for its language and length group, an ambiguous or conflicting single
         word, disagreement between ensemble members, or top-1 outside
-        ``allowed_languages``. ``reasons`` lists every failed condition. Raises
+        ``allowed_languages``. Policy scores always come from the full unmasked
+        distribution so ``allowed_languages`` cannot bypass calibrated thresholds;
+        when ``top_k`` is requested alongside ``allowed_languages``, ``top_k`` lists
+        the top allowed candidates with their unmasked probabilities. Raises
         ValueError for a text without letters or invalid arguments.
         """
         if top_k is not None and (isinstance(top_k, bool) or not isinstance(top_k, int) or top_k < 1):
             raise ValueError("top_k must be a positive integer")
-        allowed = self._validate_allowed_languages(allowed_languages) if allowed_languages is not None else None
+        allowed = self.validate_allowed_languages(allowed_languages) if allowed_languages is not None else None
 
         # Clean once and reuse: encode() would clean again, and
         # evidence_profile() would clean a third time.
@@ -355,25 +383,19 @@ class LanguageDetector:
         cleaned = normalized if normalized is not None else text
         logits, agreement = self.model.logits_with_agreement(*encode_batch([cleaned], **options))
         agree = bool(agreement[0])
-        raw_best = self.languages[int(logits[0].argmax())]
         temperature = self.calibration.get("temperature", 1.0)
-        scaled = logits / temperature
-        if allowed is not None:
-            mask = np.array([code in allowed for code in self.languages], dtype=bool)
-            masked = np.where(mask[None, :], scaled, -np.inf)
-            probabilities = numpy_runtime.softmax(masked)[0]
-            candidate_indices = [i for i, keep in enumerate(mask) if keep]
-        else:
-            probabilities = numpy_runtime.softmax(scaled)[0]
-            candidate_indices = list(range(len(self.languages)))
-
+        probabilities = numpy_runtime.softmax(logits / temperature)[0]
         ranked = sorted(
-            ((self.languages[i], float(probabilities[i])) for i in candidate_indices),
+            ((self.languages[i], float(probabilities[i])) for i in range(len(self.languages))),
             key=lambda item: (-item[1], item[0]),
         )
         best, confidence = ranked[0]
         margin = float(confidence - ranked[1][1]) if len(ranked) >= 2 else confidence
-        top_k_entries = tuple(ranked[:top_k]) if top_k is not None else None
+        if top_k is not None:
+            pool = [item for item in ranked if item[0] in allowed] if allowed is not None else ranked
+            top_k_entries: tuple[tuple[str, float], ...] | None = tuple(pool[:top_k])
+        else:
+            top_k_entries = None
 
         # Always profiled, also without a length or lexical policy: the
         # diagnostics need the group, and one path is what keeps decide and
@@ -389,7 +411,7 @@ class LanguageDetector:
         # texts are routinely refused (en, es) can be told to trust its top-1.
         floor = _margin_floor(self.calibration, best, length_group)
         conditions = (
-            ("language_not_allowed", allowed is not None and raw_best not in allowed),
+            ("language_not_allowed", allowed is not None and best not in allowed),
             ("low_confidence", threshold is not None and confidence < threshold),
             ("low_margin", floor is not None and margin < floor),
             ("ambiguous_word", single_word in self._ambiguous_single_words),
@@ -476,31 +498,37 @@ class LanguageDetector:
         return self.predict(text)
 
 
-def _letterless_details(text: str, calibrated: bool) -> dict:
-    reason = "empty_text" if not text.strip() else "no_letters"
-    return {
-        "language": "und",
-        "best_language": None,
-        "confidence": 0.0,
-        "margin": 0.0,
-        "uncertain": True,
-        "calibrated": calibrated,
-        "und_reason": reason,
-        "reasons": [reason],
-    }
-
-
 def _cli_details(
     detector: LanguageDetector,
     text: str,
     *,
-    allowed_languages: list[str] | None,
+    allowed_languages: frozenset[str] | None,
     top_k: int | None,
 ) -> dict:
     try:
         return detector.predict_details(text, allowed_languages=allowed_languages, top_k=top_k)
     except NoLettersError:
-        return _letterless_details(text, bool(detector.calibration))
+        return Decision.letterless(text, bool(detector.calibration)).details
+
+
+def _cli_plain_predict(
+    detector: LanguageDetector,
+    text: str,
+    *,
+    allow_uncertain: bool,
+    allowed_languages: frozenset[str] | None,
+    ticket_mode: bool,
+) -> str:
+    if allowed_languages is not None:
+        return _cli_details(detector, text, allowed_languages=allowed_languages, top_k=None)["language"]
+    if allow_uncertain:
+        if ticket_mode:
+            return detector.predict_ticket(text, allow_uncertain=True)
+        return _cli_details(detector, text, allowed_languages=None, top_k=None)["language"]
+    try:
+        return detector.predict(text)
+    except NoLettersError:
+        return "und"
 
 
 def _iter_cli_lines(text_arg: str | None, input_path: str | None) -> Iterable[str]:
@@ -529,14 +557,22 @@ def main(argv: list[str] | None = None) -> None:
     prediction = commands.add_parser("predict")
     prediction.add_argument("text", nargs="?", default=None, help="Input text, or '-' to read lines from stdin")
     prediction.add_argument("--input", dest="input_path", default=None, help="Read lines from a file or '-' for stdin")
-    prediction.add_argument("--model", type=Path, default=DEFAULT_MODEL)
+    prediction.add_argument("--model", type=Path, default=None, help="Checkpoint path (defaults to bundled model.npz)")
     prediction.add_argument(
         "--allow-uncertain",
         action="store_true",
         help="Return und when the calibrated acceptance policy rejects the input",
     )
-    prediction.add_argument("--json", action="store_true", help="Emit predict_details JSON")
-    prediction.add_argument("--jsonl", action="store_true", help="Stream one JSON object per input line")
+    prediction.add_argument(
+        "--json",
+        action="store_true",
+        help="Emit calibrated predict_details JSON (includes acceptance policy and und_reason)",
+    )
+    prediction.add_argument(
+        "--jsonl",
+        action="store_true",
+        help="Stream one calibrated predict_details JSON object per input line",
+    )
     prediction.add_argument("--top-k", type=int, default=None, help="Include top-k candidates in JSON output")
     prediction.add_argument(
         "--allowed-languages",
@@ -559,36 +595,48 @@ def main(argv: list[str] | None = None) -> None:
             raise ValueError("Pass either positional text or --input, not both.")
         if args.json and args.jsonl:
             raise ValueError("Pass at most one of --json and --jsonl.")
-        allowed = (
+        streaming = args.jsonl or args.input_path is not None or args.text == "-"
+        if args.json and streaming:
+            raise ValueError("Use --jsonl for streaming JSON output with --input or '-'.")
+        if args.top_k is not None:
+            if args.top_k < 1:
+                raise ValueError("top_k must be a positive integer.")
+            if not (args.json or args.jsonl):
+                raise ValueError("--top-k requires --json or --jsonl.")
+        raw_allowed = (
             [code.strip() for code in args.allowed_languages.split(",") if code.strip()]
             if args.allowed_languages is not None
             else None
         )
         detector = LanguageDetector(args.model)
-        if allowed is not None:
-            detector._validate_allowed_languages(allowed)
-        if args.jsonl or args.input_path is not None or args.text == "-":
+        allowed = detector.validate_allowed_languages(raw_allowed) if raw_allowed is not None else None
+        if streaming:
             for line in _iter_cli_lines(args.text, args.input_path):
-                if args.jsonl or args.json:
+                if args.jsonl:
                     details = _cli_details(detector, line, allowed_languages=allowed, top_k=args.top_k)
                     print(json.dumps(details, ensure_ascii=False))
-                elif args.allow_uncertain or allowed is not None:
-                    print(_cli_details(detector, line, allowed_languages=allowed, top_k=None)["language"])
                 else:
-                    try:
-                        print(detector.predict(line))
-                    except NoLettersError:
-                        print("und")
+                    print(
+                        _cli_plain_predict(
+                            detector,
+                            line,
+                            allow_uncertain=args.allow_uncertain,
+                            allowed_languages=allowed,
+                            ticket_mode=False,
+                        )
+                    )
         elif args.json:
             details = _cli_details(detector, args.text, allowed_languages=allowed, top_k=args.top_k)
             print(json.dumps(details, ensure_ascii=False))
-        elif allowed is not None:
-            print(_cli_details(detector, args.text, allowed_languages=allowed, top_k=None)["language"])
         else:
             print(
-                detector.predict_ticket(args.text, allow_uncertain=True)
-                if args.allow_uncertain
-                else detector.predict(args.text)
+                _cli_plain_predict(
+                    detector,
+                    args.text,
+                    allow_uncertain=args.allow_uncertain,
+                    allowed_languages=allowed,
+                    ticket_mode=True,
+                )
             )
     except (ValueError, OSError) as error:
         parser.exit(1, f"Error: {error}\n")

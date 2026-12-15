@@ -2,6 +2,7 @@
 
 Follow every step in order before updating the bundled `model.npz` and tagging a release.
 Do not read FLORES `devtest`, CommonLID or the public test split while choosing hyperparameters or checkpoints.
+Prerequisite: all v24 training and audit stages (`V24.1`–`V24.4`, including `--sampling-alpha 0.0`, `--epoch-rows`, and `tools/audit_uncertainty.py`) are merged on `main`.
 
 ## 1. Train candidates (two seeds for effects < 0.3 pp)
 
@@ -25,12 +26,14 @@ for seed in 42 43; do
 done
 ```
 
-Optional model soup (verify on FLORES **dev** before keeping):
+Optional model soup (verify on FLORES **dev** before keeping), then freeze the selected fp32 checkpoint as `reports/v24/model-selected.pt`:
 
 ```bash
 .venv/bin/python tools/average_checkpoints.py \
   --inputs reports/v24/model-seed42.pt reports/v24/model-seed43.pt \
   --output reports/v24/model-soup.pt
+# Pick the FLORES dev winner (best seed or soup) before compressing:
+cp reports/v24/model-soup.pt reports/v24/model-selected.pt
 ```
 
 ## 2. Compress to row-wise int8
@@ -62,7 +65,7 @@ Optional model soup (verify on FLORES **dev** before keeping):
   --drop-reporting-overlap --negative-scale 0 --workers 3
 ```
 
-## 4. Export torch-free `.npz` and check `.pt` vs `.npz` parity
+## 4. Export torch-free `.npz` and run one-shot reporting evaluation
 
 ```bash
 .venv/bin/python tools/export_numpy.py \
@@ -71,16 +74,18 @@ Optional model soup (verify on FLORES **dev** before keeping):
 shasum -a 256 model.npz
 ```
 
-Verify zero prediction/decision differences between `model-int8-calibrated.pt` and `model.npz`, and run the torch-free runtime suite:
-
-```bash
-.venv/bin/python -m unittest discover -s tests
-.venv/bin/ruff check .
-```
-
-## 5. One-shot reporting evaluation (after selection is frozen)
+After selection is frozen, run each reporting benchmark once:
 
 - FLORES-200 `devtest` (`tools/evaluate_flores.py --split devtest --extra-variants`) + paired comparison vs v23 (`tools/compare_predictions.py`) + grouped `hbs` metric (`tools/report_group_metric.py`).
 - CommonLID (`tools/evaluate_commonlid.py`, evaluation-only; report covered macro-F1, accuracy, coverage and accepted precision alongside the metric caveat).
 - Public test `test_short.csv` (`tools/evaluate_acceptance.py`; note WiLI English label noise on `ig`/`yo`/`km`).
 - Update `docs/experiments.md`, `docs/model-card.md`, `tests/test_release_predictions.py` (golden fixture), and `CHANGELOG.md` with the new SHA-256.
+
+## 5. Final verification (after fixture and doc updates)
+
+Verify zero prediction/decision differences between `model-int8-calibrated.pt` and `model.npz`, then run the full test suite and linter:
+
+```bash
+.venv/bin/python -m unittest discover -s tests
+.venv/bin/ruff check .
+```

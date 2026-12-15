@@ -4,14 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "windup-language-recog"
-version = "0.2.0"
+version = "0.1.0"
 description = "Compact offline CPU language detector (100 languages, int8 numpy runtime, explicit abstention)"
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.10"
 dependencies = [
-    "numpy>=1.24",
-    "ftfy>=6.0",
+    "numpy>=1.26,<3",
+    "ftfy>=6.3,<7",
 ]
 
 [project.optional-dependencies]
@@ -30,9 +30,9 @@ py-modules = [
     "ticket_guard",
     "ticket_patterns",
     "ticket_text",
+    "torch_models",
 ]
 include-package-data = true
 
 [tool.setuptools.data-files]
-"." = ["model.npz"]
-"data" = ["data/languages.json"]
+"share/windup-language-recog" = ["model.npz", "data/languages.json"]
