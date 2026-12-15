@@ -8,4 +8,4 @@ updates:
     directory: /
     schedule:
       interval: weekly
-    # requirements.txt and requirements-training.txt are both in the root.
+    # requirements*.txt (runtime, training, benchmark) are all in the root.
