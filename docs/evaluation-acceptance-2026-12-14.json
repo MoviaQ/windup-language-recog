@@ -1,0 +1,83 @@
+{
+  "page": "docs/acceptance-experiments.md",
+  "date": "2026-12-14",
+  "protocol": "Every rule fitted on FLORES dev; devtest, CommonLID and the public test are reporting-only.",
+  "baseline_v23_policy": {
+    "temperature": 0.9436407685279846,
+    "min_confidence": 0.936629593372345,
+    "min_margin_by_length": {"short": 0.9159570336341858, "long": 0.9177841544151306},
+    "sources": {
+      "flores_dev": {"accepted": 337676, "correct": 337353, "errors": 323, "coverage": 0.91827, "precision": 0.999043},
+      "flores_devtest": {"accepted": 344733, "correct": 344391, "errors": 342, "coverage": 0.91815, "precision": 0.999008},
+      "commonlid": {"accepted": 302773, "correct": 301689, "errors": 1084, "coverage": 0.86392, "precision": 0.996420},
+      "public": {"accepted": 176442, "correct": 176047, "errors": 395, "coverage": 0.93061, "precision": 0.997761}
+    }
+  },
+  "refusal_slice_curve_flores_dev": {
+    "refusals": 30053,
+    "raw_top1_right": 21065,
+    "by_margin": [
+      {"margin_at_least": 0.9, "texts": 1737, "raw_right": 1663, "precision": 0.95740},
+      {"margin_at_least": 0.8, "texts": 7437, "raw_right": 6928, "precision": 0.93156},
+      {"margin_at_least": 0.7, "texts": 11078, "raw_right": 10021, "precision": 0.90459},
+      {"margin_at_least": 0.6, "texts": 13854, "raw_right": 12227, "precision": 0.88256},
+      {"margin_at_least": 0.5, "texts": 16289, "raw_right": 13997, "precision": 0.85929},
+      {"margin_at_least": 0.4, "texts": 18677, "raw_right": 15600, "precision": 0.83525},
+      {"margin_at_least": 0.3, "texts": 21110, "raw_right": 17066, "precision": 0.80843},
+      {"margin_at_least": 0.2, "texts": 23571, "raw_right": 18369, "precision": 0.77931},
+      {"margin_at_least": 0.1, "texts": 26385, "raw_right": 19687, "precision": 0.74614},
+      {"margin_at_least": 0.0, "texts": 30053, "raw_right": 21065, "precision": 0.70093}
+    ],
+    "margin_quantiles": {
+      "raw_right": {"p50": 0.680, "p90": 0.894, "p99": 0.916, "max": 0.931},
+      "raw_wrong": {"p50": 0.259, "p90": 0.731, "p99": 0.895, "max": 0.922}
+    },
+    "runner_up_equals_gold": {"raw_right": 0.0, "raw_wrong": 0.644}
+  },
+  "a1_english_only": {
+    "rule": "min_confidence_by_language {en: 0.50}, min_margin_by_language {en: 0.30}",
+    "sources": {
+      "flores_devtest": {"accepted": 346474, "correct_delta": 1724, "errors": 359, "coverage": 0.92279, "precision": 0.998964},
+      "commonlid": {"accepted": 309763, "correct_delta": 6855, "errors": 1219, "coverage": 0.88387, "precision": 0.996070},
+      "public": {"accepted": 178208, "correct_delta": 1401, "errors": 760, "coverage": 0.93992, "precision": 0.995735}
+    },
+    "english_acceptances_devtest": {"before": 1677, "after": 3418, "predicted_english_rows": 3780}
+  },
+  "a2_fifty_languages_5pct_budget": {
+    "rule": "loosest grid point (confidence 0.50/0.70/0.85 x margin 0.30/0.50/0.70/0.90) with extra errors <= 5% of extra correct; >=200 dev rows; >=10 rows recovered",
+    "languages_tuned": 50,
+    "sources": {
+      "flores_dev": {"accepted": 342741, "correct_delta": 4921, "errors": 467, "coverage": 0.93205, "precision": 0.998637},
+      "flores_devtest": {"accepted": 349893, "correct_delta": 4910, "errors": 592, "coverage": 0.93190, "precision": 0.998308},
+      "commonlid": {"accepted": 313644, "correct_delta": 10254, "errors": 1701, "coverage": 0.89494, "precision": 0.994577},
+      "public": {"accepted": 179940, "correct_delta": 3017, "errors": 876, "coverage": 0.94906, "precision": 0.995132}
+    },
+    "alternate_budgets_public": [
+      {"budget": 0.02, "correct_delta": 2196, "errors": 752, "precision": 0.995799},
+      {"budget": 0.01, "correct_delta": 1727, "errors": 678, "precision": 0.996201}
+    ]
+  },
+  "a3_pair_rules": {"targets_tried": [0.995, 0.999, 0.9995], "cells_qualifying": 0},
+  "a4_error_budget": [
+    {"budget_pp": 0.0, "dev_correct_delta": 314, "dev_errors_delta": 0, "public_errors_delta": 36, "public_precision": 0.997562},
+    {"budget_pp": 0.01, "dev_correct_delta": 1506, "dev_errors_delta": 13, "public_precision": 0.996450},
+    {"budget_pp": 0.02, "dev_correct_delta": 1966, "dev_errors_delta": 64, "public_precision": 0.996260},
+    {"budget_pp": 0.05, "dev_correct_delta": 2538, "dev_errors_delta": 146, "public_precision": 0.996101},
+    {"budget_pp": 0.10, "dev_correct_delta": 3239, "dev_errors_delta": 295, "public_precision": 0.995857}
+  ],
+  "a5_lexical_gate": {
+    "rule": "support >= 2 distinctive words for the predicted language and no word distinctive for another",
+    "lexicon": {"languages": 100, "words_min": 27, "words_median": 759, "words_max": 1494, "size_mb": 0.9},
+    "sources": {
+      "flores_dev": {"rows_added": 441, "added_precision": 0.99773, "aggregate_precision": 0.999041},
+      "flores_devtest": {"rows_added": 396, "added_precision": 0.99747, "aggregate_precision": 0.999006},
+      "public": {"rows_added": 312, "added_precision": 0.88141, "aggregate_precision": 0.997556}
+    }
+  },
+  "label_noise_note": {
+    "wrong_en_acceptances_public": 524,
+    "with_confidence_at_least_0_90": 230,
+    "top_gold_labels": {"ig": 58, "km": 54, "yo": 50, "ar": 34, "te": 27, "si": 25},
+    "example": "\"who invented peanut butter, then\" is labelled ig in WiLI but is English"
+  }
+}
