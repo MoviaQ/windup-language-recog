@@ -326,13 +326,43 @@ def temperature_row_probabilities(
     targets: torch.Tensor, counts: list[int], alpha: float
 ) -> torch.Tensor:
     """Per-row draw probabilities giving language L a share proportional to n_L**alpha."""
-    counts_tensor = torch.tensor([float(count) for count in counts])
+    if not math.isfinite(alpha) or not 0.0 <= alpha <= 1.0:
+        raise ValueError("sampling alpha must be finite and in [0, 1]")
+    counts_tensor = torch.tensor([float(count) for count in counts], dtype=torch.float64)
     if (counts_tensor == 0).any():
         missing = [index for index, count in enumerate(counts) if count == 0]
         raise ValueError(f"Temperature sampling needs data for every class: {missing}")
     share = counts_tensor**alpha
     share /= share.sum()
-    return (share / counts_tensor)[targets]
+    return (share / counts_tensor)[targets].to(torch.float32)
+
+
+class TemperatureSampler:
+    """Two-stage class-then-row sampler supporting >2^24 rows (unlike torch.multinomial)."""
+
+    def __init__(self, targets: torch.Tensor, counts: list[int], alpha: float):
+        if not math.isfinite(alpha) or not 0.0 <= alpha <= 1.0:
+            raise ValueError("sampling alpha must be finite and in [0, 1]")
+        counts_tensor = torch.tensor([float(count) for count in counts], dtype=torch.float64)
+        if (counts_tensor == 0).any():
+            missing = [index for index, count in enumerate(counts) if count == 0]
+            raise ValueError(f"Temperature sampling needs data for every class: {missing}")
+        share = counts_tensor**alpha
+        self.class_probs = share / share.sum()
+        self.by_class = [torch.nonzero(targets == index, as_tuple=False).flatten() for index in range(len(counts))]
+
+    def draw(self, num_samples: int) -> torch.Tensor:
+        if num_samples < 1:
+            raise ValueError("num_samples must be positive")
+        drawn_classes = torch.multinomial(self.class_probs, num_samples, replacement=True)
+        per_class = torch.bincount(drawn_classes, minlength=len(self.by_class)).tolist()
+        parts = [
+            rows[torch.randint(len(rows), (count,))]
+            for rows, count in zip(self.by_class, per_class)
+            if count > 0
+        ]
+        selected = torch.cat(parts)
+        return selected[torch.randperm(num_samples)]
 
 
 def score(
@@ -506,8 +536,16 @@ def main(argv: list[str] | None = None) -> None:
         "--sampling-alpha",
         type=float,
         help="Temperature sampling: each epoch draws rows so that language L "
-        "has probability proportional to n_L**alpha (0.3 as in NLLB/OpenLID). "
-        "Requires --uniform-loss so classes are not rebalanced twice.",
+        "has probability proportional to n_L**alpha (0.0 for equal per-language "
+        "share, 0.3 as in NLLB/OpenLID). Requires --uniform-loss so classes are "
+        "not rebalanced twice.",
+    )
+    parser.add_argument(
+        "--epoch-rows",
+        type=int,
+        default=None,
+        help="Rows drawn per epoch under --sampling-alpha (default: full training set size). "
+        "Keeps steps per epoch fixed when extra rows are added to a subset of languages.",
     )
     parser.add_argument(
         "--lr-schedule",
@@ -588,13 +626,18 @@ def main(argv: list[str] | None = None) -> None:
     if args.scl_weight and args.scl_memory < 1:
         parser.error("--scl-memory must be positive.")
     if args.sampling_alpha is not None:
-        if not 0 < args.sampling_alpha <= 1:
-            parser.error("--sampling-alpha must be in (0, 1].")
+        if not math.isfinite(args.sampling_alpha) or not 0.0 <= args.sampling_alpha <= 1.0:
+            parser.error("--sampling-alpha must be finite and in [0, 1].")
         if not args.uniform_loss:
             parser.error(
                 "--sampling-alpha already rebalances languages; pass --uniform-loss "
                 "to disable the inverse-square-root loss weights."
             )
+    if args.epoch_rows is not None:
+        if args.sampling_alpha is None:
+            parser.error("--epoch-rows requires --sampling-alpha.")
+        if args.epoch_rows < 1:
+            parser.error("--epoch-rows must be positive.")
     if args.encode_workers < 1:
         parser.error("--encode-workers must be positive.")
     if args.stream_workers < 0:
@@ -684,13 +727,14 @@ def main(argv: list[str] | None = None) -> None:
     validation = EncodedDataset(
         valid_files, languages, config, args.train_length, args.encode_workers
     )
-    row_probabilities = None
+    sampler = None
     if args.sampling_alpha is not None:
-        row_probabilities = temperature_row_probabilities(
+        sampler = TemperatureSampler(
             training.targets,
             [training.counts[language] for language in languages],
             args.sampling_alpha,
         )
+    epoch_rows = args.epoch_rows if args.epoch_rows is not None else len(training)
     model = build_model(len(languages), args.buckets, args.embedding_dim, args.hidden_dim, args.arch)
     optimizer = build_optimizer(model, lr=args.lr, weight_decay=args.weight_decay)
     # Inverse-square-root frequency weights reduce large-language dominance.
@@ -705,7 +749,7 @@ def main(argv: list[str] | None = None) -> None:
         optimizer,
         schedule=args.lr_schedule,
         epochs=args.epochs,
-        steps_per_epoch=math.ceil(len(training) / args.batch_size),
+        steps_per_epoch=math.ceil(epoch_rows / args.batch_size),
         early_stop_patience=args.patience,
         warmup_epochs=args.warmup_epochs,
         min_lr_ratio=min_lr_ratio,
@@ -721,10 +765,10 @@ def main(argv: list[str] | None = None) -> None:
         total_loss = 0.0
         total_scl = 0.0
         bank_embeddings = bank_labels = None
-        if row_probabilities is None:
+        if sampler is None:
             order = torch.randperm(len(training))
         else:
-            order = torch.multinomial(row_probabilities, len(training), replacement=True)
+            order = sampler.draw(epoch_rows)
         for indices, inputs in training.iter_batches(order.split(args.batch_size), epoch=epoch):
             optimizer.zero_grad(set_to_none=True)
             if args.dropout:
@@ -761,14 +805,14 @@ def main(argv: list[str] | None = None) -> None:
         scheduler.step_epoch(selection_score)
         record = {
             "epoch": epoch,
-            "train_loss": total_loss / len(training),
+            "train_loss": total_loss / epoch_rows,
             "valid_accuracy": metrics["accuracy"],
             "valid_macro_f1": metrics["macro_f1"],
             "seconds": time.perf_counter() - epoch_start,
             "lr": scheduler.lr,
         }
         if args.scl_weight:
-            record["scl_loss"] = total_scl / len(training)
+            record["scl_loss"] = total_scl / epoch_rows
         history.append(record)
         print(json.dumps(record), flush=True)
         if swa_snapshots is not None:
