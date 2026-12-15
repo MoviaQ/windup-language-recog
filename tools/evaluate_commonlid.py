@@ -155,15 +155,12 @@ def main(argv: list[str] | None = None) -> int:
     else:
         for start in range(0, len(texts), 256):
             chunk = texts[start : start + 256]
-            try:
-                predictions.extend(detector.predict_many(chunk, batch_size=256))
-            except ValueError:
-                # One row can become letterless after ticket cleanup; isolate it.
-                for text in chunk:
-                    try:
-                        predictions.append(detector.predict(text))
-                    except ValueError:
-                        predictions.append(None)
+            # predict_many returns "und" for rows that become letterless after
+            # ticket cleanup; exclude those from scoring as bad_lines_after_cleanup.
+            predictions.extend(
+                None if predicted == "und" else predicted
+                for predicted in detector.predict_many(chunk, batch_size=256)
+            )
         unscoreable = sum(1 for value in predictions if value is None)
         scored = [(row, predicted) for row, predicted in zip(rows, predictions) if predicted is not None]
         rows = [row for row, _ in scored]

@@ -53,7 +53,7 @@ print(result["language"], result["confidence"], result["calibrated"])
 code_or_und = model.predict_ticket("Access problem", "Please help me sign in.", allow_uncertain=True)
 ```
 
-Results contain `language`, `best_language`, `confidence`, `margin`, `uncertain`, and `calibrated`. Confidence is the largest softmax score and margin is the difference between the top two softmax scores, both optionally temperature-scaled. With no checkpoint calibration, `calibrated` is false and the method always returns its best supported code.
+Results contain `language`, `best_language`, `confidence`, `margin`, `uncertain`, `calibrated`, `und_reason`, and `reasons` (plus `top_k` when requested). Confidence is the largest softmax score and margin is the difference between the top two softmax scores, both optionally temperature-scaled from the full unmasked distribution. Passing `allowed_languages=[...]` refuses outputs whose unmasked top-1 is outside the allowlist with `language_not_allowed` without relaxing calibrated thresholds. With no checkpoint calibration, `calibrated` is false and the method always returns its best supported code (unless refused by `allowed_languages`).
 
 The v23 model applies a fitted temperature, a global confidence cutoff and a per-length top-2 margin floor, with per-language overrides for 50 languages (2026-12-14): each carries its own cutoff and margin floor, so obvious text in those languages is accepted instead of refused. Length groups follow `evidence_profile`: more than three words, or at least eight CJK/kana/Hangul characters, counts as long. Older checkpoints can additionally store model-agreement gates, per-length top-2 margin floors and single-word evidence tables, and the runtime still applies them. These rules are not a correctness guarantee.
 
@@ -61,12 +61,14 @@ Older calibrated checkpoints storing only `temperature` and `min_confidence` sti
 
 ## Errors and performance
 
-Plain `predict` raises `ValueError` when cleaned input has no letters. Batch prediction aborts if an input is invalid; filter invalid inputs first when handling heterogeneous batches. An empty batch returns an empty list, and batch size must be positive.
+Plain `predict` raises `NoLettersError` (`ValueError`) when cleaned input has no letters. `predict_many` validates that every element is a `str` up front, preserves batch length, and returns `"und"` for letterless items instead of aborting the batch. An empty batch returns an empty list, and batch size must be positive.
 
 Inference runs on numpy. Most of the time per text goes to feature hashing in Python, not to the network. Batching with `predict_many` amortizes per-call overhead. Measured latency depends on hardware and text length; benchmark your own workload rather than treating a number as a guarantee.
 
-CLI uncertainty mode uses the same policy as the Python ticket API:
+CLI supports plain output, `--allow-uncertain`, `--json`, `--jsonl`, `--input PATH`, stdin `-`, `--top-k`, and `--allowed-languages`:
 
 ```bash
 .venv/bin/python language_detector.py predict "My VPN stopped working today. Please reinstall it." --allow-uncertain
+.venv/bin/python language_detector.py predict "Proszę o pomoc z dostępem do konta." --json --top-k 3
+printf "Hello there\n12345\n" | .venv/bin/python language_detector.py predict - --jsonl
 ```
