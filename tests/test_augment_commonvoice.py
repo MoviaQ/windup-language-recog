@@ -151,6 +151,28 @@ class AugmentEndToEndTest(unittest.TestCase):
                   "--flores-dir", str(only_dev)])
         self.assertFalse((self.out / "train.csv").exists())
 
+    def test_cross_label_duplicate_is_skipped(self):
+        """The base builder keeps one label per text key; the tool must not break that."""
+        local = Path(self.dir.name) / "cv_cross"
+        (local / "en").mkdir(parents=True)
+        with (local / "en" / "validated_sentences.tsv").open("w", encoding="utf-8", newline="") as handle:
+            handle.write(HEADER)
+            # Already in the base corpus under `pl`, so adding it as `en` would teach
+            # the same sentence as two languages.
+            handle.write("1\tZdanie już obecne w korpusie.\t\tother\t0\t0\n")
+            handle.write("2\tA genuinely new English sentence.\t\tother\t0\t0\n")
+        code = main(["--base-dir", str(self.base), "--out", str(self.out),
+                     "--local-dir", str(local), "--languages", "en",
+                     "--cap-per-language", "10", "--flores-csv", str(self.flores)])
+        self.assertEqual(code, 0)
+        with (self.out / "train.csv").open(encoding="utf-8", newline="") as handle:
+            rows = list(csv.DictReader(handle))
+        self.assertIn({"text": "A genuinely new English sentence.", "language": "en"}, rows)
+        self.assertEqual(sum(1 for row in rows if row["text"] == "Zdanie już obecne w korpusie."), 1)
+        manifest = json.loads((self.out / "manifest.json").read_text())
+        self.assertEqual(manifest["augmented"]["languages"], {"en": 1})
+        self.assertGreaterEqual(manifest["augmented"]["dropped"]["duplicate"], 1)
+
     def test_previous_augmentation_and_row_count_are_kept(self):
         """train_rows counts real rows, and an earlier augmentation is not overwritten."""
         previous = {"source": "OpenLID-v3", "languages": {"pl": 5}}

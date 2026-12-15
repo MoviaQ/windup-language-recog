@@ -86,10 +86,12 @@ itself is not enough. Do not commit downloaded data; `.gitignore` excludes
 
 `tools/augment_commonvoice.py` appends short spoken sentences to an existing
 corpus. It streams only `transcript/{lang}/validated_sentences.tsv` (no audio),
-keeps the `sentence` column, cleans it with the release preprocessing, drops
-duplicates against the base corpus, and refuses anything that matches FLORES
-**dev or devtest** (exact or 5-word shingle). Validation stays the base split, so
-a retrain differs from v23 only in the training distribution.
+keeps the `sentence` column, cleans it with the release preprocessing, and
+refuses anything that matches FLORES **dev or devtest** (exact or 5-word
+shingle). Duplicates are checked against **every label** in the base corpus, not
+just the target language, because the builder keeps one label per text key: the
+same sentence must never train as two languages. Validation stays the base
+split, so a retrain differs from v23 only in the training distribution.
 
 ```bash
 .venv/bin/python tools/augment_commonvoice.py \
@@ -100,8 +102,11 @@ a retrain differs from v23 only in the training distribution.
 
 The 2026-12-14 build added 817,329 rows across 20 languages (en 407,320 and
 es 450,000 rows in total); 21,017 candidates were duplicates, 17,106 too short
-and 2,181 hit the FLORES guard. Use `--local-dir` to read the transcript files
-from disk instead of Hugging Face.
+and 2,181 hit the FLORES guard. That build predates the cross-label check: it
+contains 268 rows whose text already exists in the base corpus under another
+label, and 12 that collide between the added languages. A rebuild with the
+current tool drops them. Use `--local-dir` to read the transcript files from
+disk instead of Hugging Face.
 
 The builder removes FLORES text (exact key and 5-word shingle overlap), drops
 letterless rows after cleanup, caps rows per language, and writes a manifest
