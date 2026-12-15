@@ -1,12 +1,12 @@
 """Reproducible training with feature caching and validation checkpoint selection."""
 
 import argparse
-import copy
 import csv
 import hashlib
 import json
+import math
 import time
-from collections import Counter
+from collections import Counter, deque
 from pathlib import Path
 
 import numpy as np
@@ -16,6 +16,13 @@ from torch import nn
 from dataset_utils import add_word_rows, read_csv
 from language_detector import build_model, encode
 from scl_loss import supcon_loss, update_bank
+from training_schedule import (
+    DEFAULT_MIN_LR_RATIO,
+    LR_SCHEDULES,
+    average_state_dicts,
+    build_optimizer,
+    build_scheduler,
+)
 
 ROOT = Path(__file__).resolve().parent
 
@@ -309,7 +316,32 @@ def score(
     }
 
 
-def main() -> None:
+def _snapshot_state(model: nn.Module) -> dict[str, torch.Tensor]:
+    return {key: tensor.detach().cpu().clone() for key, tensor in model.state_dict().items()}
+
+
+def _save_checkpoint(
+    path: Path,
+    state_dict: dict[str, torch.Tensor],
+    languages: list[str],
+    config: dict,
+    training_meta: dict,
+) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(path.suffix + ".tmp")
+    torch.save(
+        {
+            "state_dict": state_dict,
+            "languages": languages,
+            "config": config,
+            "training": training_meta,
+        },
+        temporary,
+    )
+    temporary.replace(path)
+
+
+def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--epochs", type=int, default=20)
     parser.add_argument("--patience", type=int, default=5)
@@ -384,7 +416,56 @@ def main() -> None:
         "has probability proportional to n_L**alpha (0.3 as in NLLB/OpenLID). "
         "Requires --uniform-loss so classes are not rebalanced twice.",
     )
-    args = parser.parse_args()
+    parser.add_argument(
+        "--lr-schedule",
+        choices=LR_SCHEDULES,
+        default="plateau",
+        help="Learning-rate schedule: plateau (ReduceLROnPlateau) or cosine (per-batch cosine decay).",
+    )
+    parser.add_argument(
+        "--warmup-epochs",
+        type=float,
+        default=0.0,
+        help="Linear warmup length in epochs for --lr-schedule cosine.",
+    )
+    parser.add_argument(
+        "--min-lr-ratio",
+        type=float,
+        default=None,
+        help=f"Final LR fraction for --lr-schedule cosine (default {DEFAULT_MIN_LR_RATIO}).",
+    )
+    parser.add_argument(
+        "--weight-decay",
+        type=float,
+        default=0.0,
+        help="AdamW weight decay on 2-D+ non-embedding weights (0 keeps Adam).",
+    )
+    parser.add_argument(
+        "--swa-epochs",
+        type=int,
+        default=0,
+        help="Average the last N epoch checkpoints and select the average if it "
+        "matches or beats the best single epoch on validation (0 disables).",
+    )
+    args = parser.parse_args(argv)
+    if args.weight_decay < 0:
+        parser.error("--weight-decay must be non-negative.")
+    if args.swa_epochs < 0 or args.swa_epochs == 1:
+        parser.error("--swa-epochs must be 0 or at least 2.")
+    if args.swa_epochs > args.epochs:
+        parser.error("--swa-epochs cannot exceed --epochs.")
+    if args.lr_schedule == "plateau":
+        if args.warmup_epochs != 0.0:
+            parser.error("--warmup-epochs requires --lr-schedule cosine.")
+        if args.min_lr_ratio is not None:
+            parser.error("--min-lr-ratio requires --lr-schedule cosine.")
+        min_lr_ratio = DEFAULT_MIN_LR_RATIO
+    else:
+        if not 0.0 <= args.warmup_epochs <= args.epochs:
+            parser.error("--warmup-epochs must be in [0, --epochs].")
+        min_lr_ratio = DEFAULT_MIN_LR_RATIO if args.min_lr_ratio is None else args.min_lr_ratio
+        if not 0.0 <= min_lr_ratio <= 1.0:
+            parser.error("--min-lr-ratio must be in [0, 1].")
     if not 0.0 <= args.word_row_share <= 1.0:
         parser.error("--word-row-share must be in [0, 1].")
     if args.word_row_min_chars < 1:
@@ -493,7 +574,7 @@ def main() -> None:
             args.sampling_alpha,
         )
     model = build_model(len(languages), args.buckets, args.embedding_dim, args.hidden_dim, args.arch)
-    optimizer = torch.optim.Adam(model.parameters(), lr=args.lr)
+    optimizer = build_optimizer(model, lr=args.lr, weight_decay=args.weight_decay)
     # Inverse-square-root frequency weights reduce large-language dominance.
     # A declared label with no training rows would make 0 ** -0.5 undefined;
     # weight 1 is harmless because such a label never appears in a batch.
@@ -502,11 +583,20 @@ def main() -> None:
     )
     weights /= weights.mean()
     criterion = nn.CrossEntropyLoss(weight=None if args.uniform_loss else weights)
-    scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
-        optimizer, mode="max", factor=0.5, patience=2
+    scheduler = build_scheduler(
+        optimizer,
+        schedule=args.lr_schedule,
+        epochs=args.epochs,
+        steps_per_epoch=math.ceil(len(training) / args.batch_size),
+        early_stop_patience=args.patience,
+        warmup_epochs=args.warmup_epochs,
+        min_lr_ratio=min_lr_ratio,
     )
     best, best_epoch, stale = -1.0, 0, 0
     history = []
+    swa_snapshots: deque[tuple[int, dict[str, torch.Tensor]]] | None = (
+        deque(maxlen=args.swa_epochs) if args.swa_epochs else None
+    )
     for epoch in range(1, args.epochs + 1):
         epoch_start = time.perf_counter()
         model.train()
@@ -546,40 +636,40 @@ def main() -> None:
                 )
             loss.backward()
             optimizer.step()
+            scheduler.step_batch()
             total_loss += loss.item() * len(indices)
         metrics = score(model, validation, args.batch_size, len(languages))
         selection_score = metrics[args.selection]
-        scheduler.step(selection_score)
+        scheduler.step_epoch(selection_score)
         record = {
             "epoch": epoch,
             "train_loss": total_loss / len(training),
             "valid_accuracy": metrics["accuracy"],
             "valid_macro_f1": metrics["macro_f1"],
             "seconds": time.perf_counter() - epoch_start,
-            "lr": optimizer.param_groups[0]["lr"],
+            "lr": scheduler.lr,
         }
         if args.scl_weight:
             record["scl_loss"] = total_scl / len(training)
         history.append(record)
         print(json.dumps(record), flush=True)
+        if swa_snapshots is not None:
+            swa_snapshots.append((epoch, _snapshot_state(model)))
         if selection_score > best + 1e-5:
             best, best_epoch, stale = selection_score, epoch, 0
-            args.model.parent.mkdir(parents=True, exist_ok=True)
-            torch.save(
-                {
-                    "state_dict": copy.deepcopy(model.state_dict()),
-                    "languages": languages,
-                    "config": config,
-                    "training": {
-                        "seed": args.seed,
-                        "best_epoch": epoch,
-                        "selection_metric": args.selection,
-                        "selection_score": best,
-                        "validation_macro_f1": metrics["macro_f1"],
-                        "manifest": manifest,
-                    },
-                },
+            _save_checkpoint(
                 args.model,
+                _snapshot_state(model),
+                languages,
+                config,
+                {
+                    "seed": args.seed,
+                    "best_epoch": epoch,
+                    "selection_metric": args.selection,
+                    "selection_score": best,
+                    "validation_macro_f1": metrics["macro_f1"],
+                    "manifest": manifest,
+                },
             )
         else:
             stale += 1
@@ -587,6 +677,40 @@ def main() -> None:
                 print("Early stopping: validation did not improve.", flush=True)
                 break
     best_record = next(record for record in history if record["epoch"] == best_epoch)
+    best_valid_macro_f1 = best_record["valid_macro_f1"]
+    swa_summary = None
+    if swa_snapshots is not None and len(swa_snapshots) >= 2:
+        swa_state = average_state_dicts([state for _, state in swa_snapshots])
+        model.load_state_dict(swa_state)
+        swa_metrics = score(model, validation, args.batch_size, len(languages))
+        swa_score = swa_metrics[args.selection]
+        swa_selected = swa_score >= best
+        swa_summary = {
+            "epochs": [ep for ep, _ in swa_snapshots],
+            "valid_accuracy": swa_metrics["accuracy"],
+            "valid_macro_f1": swa_metrics["macro_f1"],
+            "selection_score": swa_score,
+            "selected": swa_selected,
+        }
+        print(json.dumps({"swa": swa_summary}), flush=True)
+        if swa_selected:
+            best = swa_score
+            best_valid_macro_f1 = swa_metrics["macro_f1"]
+            _save_checkpoint(
+                args.model,
+                swa_state,
+                languages,
+                config,
+                {
+                    "seed": args.seed,
+                    "best_epoch": best_epoch,
+                    "selection_metric": args.selection,
+                    "selection_score": best,
+                    "validation_macro_f1": swa_metrics["macro_f1"],
+                    "swa": swa_summary,
+                    "manifest": manifest,
+                },
+            )
     report = {
         "config": config,
         "seed": args.seed,
@@ -595,17 +719,20 @@ def main() -> None:
         "train_files": [str(path) for path in train_files],
         "valid_files": [str(path) for path in valid_files],
         "best_epoch": best_epoch,
-        "best_valid_macro_f1": best_record["valid_macro_f1"],
+        "best_valid_macro_f1": best_valid_macro_f1,
         "seconds": time.perf_counter() - start,
         "history": history,
         "arguments": {key: _jsonable(value) for key, value in vars(args).items()},
     }
     report["selection_metric"] = args.selection
     report["best_selection_score"] = best
+    if swa_summary is not None:
+        report["swa"] = swa_summary
     report_path = args.report_dir / "training.json"
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    print(f"Best epoch: {best_epoch}; saved {args.model}", flush=True)
+    selected_label = f"SWA({swa_summary['epochs']})" if swa_summary and swa_summary["selected"] else f"epoch {best_epoch}"
+    print(f"Selected {selected_label}; saved {args.model}", flush=True)
 
 
 if __name__ == "__main__":

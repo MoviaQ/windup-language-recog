@@ -63,6 +63,9 @@ For multi-million-row training sets:
 - `--sampling-alpha 0.3 --uniform-loss` draws each epoch's rows so that a language with n rows gets a share proportional to n^0.3 (temperature sampling as in NLLB, OpenLID and GlotLID). The trainer refuses `--sampling-alpha` without `--uniform-loss`, so languages are not rebalanced twice.
 - `--word-row-share S` appends one isolated word for each sampled share S of training rows, keeping the source label (`--word-row-min-chars`, default 3, sets the length floor). Validation is never augmented. This is experiment E1.0: LiteLID (EMNLP 2026 Findings) reports that words split out of sentences improve short inputs without hurting long ones. Use it as its own run, not together with other data changes.
 - `--valid-csv PATH` replaces the data-dir validation files for checkpoint selection. `tools/export_flores_csv.py --flores-dir … --output reports/flores_dev.csv` writes FLORES-200 **dev** (full sentences and 20/50/100-character prefixes); devtest stays reserved for reporting ([FLORES benchmark](flores-benchmark.md)).
+- `--lr-schedule cosine --warmup-epochs 0.5 --min-lr-ratio 0.05` switches from `ReduceLROnPlateau` to per-batch linear warmup and cosine decay. Under the default `plateau` schedule, scheduler patience is bounded by `min(2, max(0, patience - 2))` so the learning rate decays at least once before early stopping.
+- `--weight-decay W` switches from Adam to AdamW with decoupled weight decay applied only to 2-D+ non-embedding weights (sparse embedding rows and biases keep decay 0).
+- `--swa-epochs N` averages the trailing `N` epoch checkpoints (in float64 on CPU), scores the averaged weights on validation, and writes them only if they match or beat the best single epoch. To average separate fp32 checkpoints (model soup across seeds), run `tools/average_checkpoints.py --inputs seed42.pt seed43.pt --output soup.pt` and refit calibration afterwards.
 
 ### Multidomain corpus (experimental)
 
