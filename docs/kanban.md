@@ -29,14 +29,15 @@ Wysiłek: **S** ≤1 h · **M** kilka godzin · **L** 1–3 dni · **XL** tydzie
 > Zasada: każda zmiana z efektem <0,3 pp wymaga **2 seedów**; `devtest` czytamy raz na wydanie.
 
 - [ ] **V24.1** Etap 1 — Higiena optymalizacji: harmonogram LR (cosine + warmup) + fix `ReduceLROnPlateau` + AdamW (dense-only decay) + SWA / model soup (M)
-  - Kod: `training_schedule.py`, flagi `--lr-schedule`, `--warmup-epochs`, `--min-lr-ratio`, `--weight-decay`, `--swa-epochs` w `train_model.py`, narzędzie `tools/average_checkpoints.py`.
-  - Fix buga: w `train_model.py` `ReduceLROnPlateau(patience=2)` nigdy nie obniżał LR przy `--patience 2`; `plateau_patience` dopasowane tak, by LR zawsze opadł przynajmniej raz przed early stopping.
-  - Trening bazowy (na maszynie z `data/prepared_v3` i `reports/flores_dev.csv`): 2 seedy (`42`, `43`) z `--lr-schedule cosine --warmup-epochs 0.5 --min-lr-ratio 0.05 --swa-epochs 3` + porównanie z v23 i model soup.
+  - Kod wdrożony w PR #16 (`d438d86`): `training_schedule.py`, flagi `--lr-schedule`, `--warmup-epochs`, `--min-lr-ratio`, `--weight-decay`, `--swa-epochs` w `train_model.py`, narzędzie `tools/average_checkpoints.py`.
+  - Fix buga: w `train_model.py` `ReduceLROnPlateau(patience=2)` nigdy nie obniżał LR przy `--patience 2`; `plateau_patience` dopasowane tak, by LR zawsze opadł przynajmniej raz przed early stopping (`--patience >= 2`).
+  - Do wykonania na maszynie z `data/prepared_v3` i `reports/flores_dev.csv`: 2 seedy (`42`, `43`) z `--lr-schedule cosine --warmup-epochs 0.5 --min-lr-ratio 0.05 --swa-epochs 3` + porównanie z v23 i model soup.
   - Odrzuć, jeśli na 2 seedach nie redukuje rozrzutu albo traci >0,1 pp na FLORES/CommonLID.
 - [ ] **V24.2** Etap 2 — Krótkie teksty i web `en`/`es`: domknięcie dziury 2–3 słów + czyste `add_word_rows` (L, łączy M1/M3/M4)
-  - Dynamiczne wycinki co epokę w `StreamingDataset`: losowe spany 5–40 znaków (1–4 słowa na granicy słowa) zamiast tylko statycznych cropów 4–16 słów.
-  - Dynamiczna normalizacja z `p=0,15` (usuwanie interpunkcji/cyfr co epokę, styl GlotLID v4).
-  - Oczyszczenie `add_word_rows`: filtr kolizji międzyjęzykowych (nie wrzucać angielskich zapożyczeń z `sw`/`ms`/`jv`/`sn`/`id` jako osobnych wierszy tych języków), cap częstości jak LiteLID (`freq > 1000` z `p=0,5`) i ponowne losowanie słowa co epokę.
+  - Kod (`text_augmentation.py`, `dataset_utils.py`, `train_model.py`):
+    - Dynamiczne wycinki co epokę w `StreamingDataset` (`--short-span-prob`, `--short-span-min-chars 5`, `--short-span-max-chars 40`, `--short-span-mode random|prefix`, z pominięciem wierszy słownych).
+    - Dynamiczna normalizacja z `p=0,15` (`--noise-norm-prob`, usuwanie interpunkcji/cyfr co epokę, styl GlotLID v4).
+    - Oczyszczenie `add_word_rows`: filtr kolizji międzyjęzykowych (`--word-row-min-dominance 0.85`, żeby angielskie zapożyczenia z `sw`/`ms`/`jv`/`sn`/`id` nie trenowały tych języków) oraz subsampling najczęstszych par (`--word-row-max-freq 1000`, styl LiteLID).
   - Odrzuć, jeśli <+0,5 pp na FLORES ≤20 / krótkim CommonLID `en`/`es` albo >0,2 pp straty na >100.
 - [ ] **V24.3** Etap 3 — Wzbogacone dane `en`/`es` i web przy zbalansowanym próbkowaniu epokowym (L)
   - Uruchomić `prepared_v3_enes` (oraz głębsze próbki webowe `en`/`es` z FineWeb-2/MADLAD) z `--sampling-alpha` (0,0–0,2) i `--uniform-loss`, żeby skorzystać z większej różnorodności bez rozwadniania pozostałych 98 języków (przyczyna porażki Exp O / E3.6 / Exp R).

@@ -1,9 +1,11 @@
 """CSV I/O and stable, accent-insensitive keys for data separation."""
 
 import csv
+import math
 import random
 import re
 import unicodedata
+from collections import Counter
 from pathlib import Path
 
 csv.field_size_limit(10_000_000)
@@ -37,6 +39,45 @@ def _survives_preprocessing(value: str, preprocessing: str) -> bool:
     return any(char.isalpha() for char in unicodedata.normalize("NFC", value).lower())
 
 
+def _word_norm_key(word: str) -> str:
+    return unicodedata.normalize("NFC", word).casefold()
+
+
+def _filter_word_rows(
+    words: list[str],
+    targets: list[int],
+    *,
+    min_dominance: float,
+    max_freq: int,
+    rng: random.Random,
+) -> tuple[list[str], list[int]]:
+    """Drop cross-label colliding words and downsample ultra-frequent ones.
+
+    Dominance is evaluated before frequency subsampling (both read the same
+    pre-cap `(word, label)` counts so capping a large language's stopwords
+    never distorts their cross-label share).
+    """
+    if min_dominance == 0.0 and max_freq == 0:
+        return words, targets
+    keys = [_word_norm_key(word) for word in words]
+    pair_counts = Counter(zip(keys, targets))
+    totals: Counter[str] = Counter()
+    if min_dominance > 0.0:
+        for (key, _), count in pair_counts.items():
+            totals[key] += count
+    kept_words: list[str] = []
+    kept_targets: list[int] = []
+    for word, target, key in zip(words, targets, keys):
+        count = pair_counts[(key, target)]
+        if min_dominance > 0.0 and count / totals[key] < min_dominance:
+            continue
+        if max_freq > 0 and count > max_freq and rng.random() >= max_freq / count:
+            continue
+        kept_words.append(word)
+        kept_targets.append(target)
+    return kept_words, kept_targets
+
+
 def add_word_rows(
     texts: list[str],
     targets: list[int],
@@ -45,6 +86,8 @@ def add_word_rows(
     min_chars: int,
     seed: int,
     preprocessing: str = "none",
+    min_dominance: float = 0.0,
+    max_freq: int = 0,
 ) -> tuple[list[str], list[int]]:
     """Append isolated-word copies of a random subset of rows (experiment E1.0).
 
@@ -53,14 +96,25 @@ def add_word_rows(
     row keeps its source label and contains one word, so the bag is a strict
     subset of the sentence's features.
 
+    When `min_dominance > 0`, sampled isolated-word rows whose share for their
+    row's label is below `min_dominance` across the sampled word rows are
+    dropped (prevents English loanwords inside other labels from training as
+    standalone non-English rows). When `max_freq > 0`, surviving `(word, label)`
+    pairs appearing more than `max_freq` times are subsampled down to an
+    expected count of `max_freq`.
+
     Deterministic for a given row order and seed. `share=0` returns the inputs
     unchanged. Call it for the training split only: validation must stay as
     written.
     """
-    if not 0.0 <= share <= 1.0:
-        raise ValueError("word-row share must be between 0 and 1")
+    if not math.isfinite(share) or not 0.0 <= share <= 1.0:
+        raise ValueError("word-row share must be finite and between 0 and 1")
     if min_chars < 1:
         raise ValueError("word-row minimum length must be positive")
+    if not math.isfinite(min_dominance) or not 0.0 <= min_dominance <= 1.0:
+        raise ValueError("word-row min_dominance must be finite and between 0 and 1")
+    if max_freq < 0:
+        raise ValueError("word-row max_freq must be non-negative")
     if share == 0.0:
         return texts, targets
     rng = random.Random(seed)
@@ -82,6 +136,13 @@ def add_word_rows(
             continue
         extra_texts.append(rng.choice(words))
         extra_targets.append(target)
+    extra_texts, extra_targets = _filter_word_rows(
+        extra_texts,
+        extra_targets,
+        min_dominance=min_dominance,
+        max_freq=max_freq,
+        rng=rng,
+    )
     return texts + extra_texts, targets + extra_targets
 
 
