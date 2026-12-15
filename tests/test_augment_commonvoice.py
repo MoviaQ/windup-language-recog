@@ -105,6 +105,83 @@ class AugmentEndToEndTest(unittest.TestCase):
                   "--local-dir", str(self.local), "--languages", "xx",
                   "--flores-csv", str(self.flores)])
 
+    def test_out_equal_to_base_is_refused(self):
+        """Copying into the base directory would truncate the corpus it is reading."""
+        with self.assertRaises(SystemExit):
+            main(["--base-dir", str(self.base), "--out", str(self.base),
+                  "--local-dir", str(self.local), "--languages", "pl",
+                  "--flores-csv", str(self.flores)])
+        with (self.base / "train.csv").open(encoding="utf-8", newline="") as handle:
+            self.assertEqual(len(list(csv.DictReader(handle))), 2)
+
+    def test_missing_transcript_stops_the_build(self):
+        """A language with no transcript must not silently vanish from the corpus."""
+        with self.assertRaises(SystemExit):
+            main(["--base-dir", str(self.base), "--out", str(self.out),
+                  "--local-dir", str(self.local), "--languages", "pl", "en",
+                  "--max-chars", "120", "--flores-csv", str(self.flores)])
+        self.assertFalse((self.out / "train.csv").exists(), "nothing should be written")
+        code = main(["--base-dir", str(self.base), "--out", str(self.out),
+                     "--local-dir", str(self.local), "--languages", "pl", "en",
+                     "--allow-missing", "--max-chars", "120", "--flores-csv", str(self.flores)])
+        self.assertEqual(code, 0)
+        manifest = json.loads((self.out / "manifest.json").read_text())
+        self.assertEqual(manifest["augmented"]["languages"], {"pl": 1, "en": 0})
+
+    def test_nothing_added_is_refused(self):
+        """A run that only finds duplicates must not write a copy of the base corpus."""
+        broken = Path(self.dir.name) / "cv_dupes"
+        (broken / "pl").mkdir(parents=True)
+        with (broken / "pl" / "validated_sentences.tsv").open("w", encoding="utf-8", newline="") as handle:
+            handle.write(HEADER)
+            handle.write("1\tZdanie już obecne w korpusie.\t\tother\t0\t0\n")
+        with self.assertRaises(SystemExit):
+            main(["--base-dir", str(self.base), "--out", str(self.out),
+                  "--local-dir", str(broken), "--languages", "pl",
+                  "--flores-csv", str(self.flores)])
+
+    def test_flores_dir_requires_both_splits(self):
+        """A guard that silently covers only dev would let devtest rows into training."""
+        only_dev = Path(self.dir.name) / "flores_partial"
+        (only_dev / "dev").mkdir(parents=True)
+        (only_dev / "dev" / "eng_Latn.dev").write_text("Some dev sentence.\n", encoding="utf-8")
+        with self.assertRaises(SystemExit):
+            main(["--base-dir", str(self.base), "--out", str(self.out),
+                  "--local-dir", str(self.local), "--languages", "pl",
+                  "--flores-dir", str(only_dev)])
+        self.assertFalse((self.out / "train.csv").exists())
+
+    def test_previous_augmentation_and_row_count_are_kept(self):
+        """train_rows counts real rows, and an earlier augmentation is not overwritten."""
+        previous = {"source": "OpenLID-v3", "languages": {"pl": 5}}
+        (self.base / "manifest.json").write_text(json.dumps(
+            {"languages": ["en", "pl"], "augmented": previous}))
+        code = main(["--base-dir", str(self.base), "--out", str(self.out),
+                     "--local-dir", str(self.local), "--languages", "pl",
+                     "--cap-per-language", "10", "--max-chars", "120",
+                     "--flores-csv", str(self.flores)])
+        self.assertEqual(code, 0)
+        manifest = json.loads((self.out / "manifest.json").read_text())
+        with (self.out / "train.csv").open(encoding="utf-8", newline="") as handle:
+            rows = list(csv.DictReader(handle))
+        self.assertEqual(manifest["train_rows"], len(rows), "train_rows must match the file")
+        self.assertEqual(manifest["augmented_history"], [previous])
+        self.assertEqual(manifest["augmented"]["source"].split()[0], "CommonVoice")
+        self.assertIn("per_language_note", manifest)
+
+    def test_failed_listing_raises_instead_of_shrinking_the_corpus(self):
+        """A network error must not be counted as 'this language has no data'."""
+        from unittest import mock
+        import urllib.error
+        from tools import augment_commonvoice as module
+        with mock.patch.object(module.urllib.request, "urlopen",
+                               side_effect=urllib.error.HTTPError("u", 500, "boom", None, None)):
+            with self.assertRaises(urllib.error.HTTPError):
+                module.available_files("repo", "pl")
+        with mock.patch.object(module.urllib.request, "urlopen",
+                               side_effect=urllib.error.HTTPError("u", 404, "gone", None, None)):
+            self.assertEqual(module.available_files("repo", "pl"), [])
+
 
 if __name__ == "__main__":
     unittest.main()
