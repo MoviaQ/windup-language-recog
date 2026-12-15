@@ -2,14 +2,19 @@
 
 Compares zero-cost scores computed from a single forward pass of a released
 `.npz` (or legacy `.pt`) checkpoint without retraining:
-  - `msp`: top-1 temperature-scaled softmax probability
-  - `margin`: top-1 minus top-2 softmax probability
-  - `rlog`: raw logit margin z_(1) - z_(2) (temperature-invariant)
-  - `neg_entropy`: negative Shannon entropy sum(p * log(p))
+  - `msp`: top-1 temperature-scaled float32 softmax probability (matches runtime decide())
+  - `margin`: top-1 minus top-2 float32 softmax probability (matches runtime decide())
+  - `rlog`: raw float32 logit margin z_(1) - z_(2) (temperature-invariant)
+  - `neg_entropy`: negative Shannon entropy sum(p * log(p)) from float32 softmax
   - `energy`: logsumexp(z) (Liu et al., 2020)
 
-All ranking metrics collapse exact score ties into blocks so results never
-depend on input row order (Traub et al., NeurIPS 2024; research doc 05).
+Tie conventions (both order-invariant):
+  - `AUGRC` uses tie-collapsed trapezoid blocks matching the Traub et al. (NeurIPS 2024)
+    identity `(1 - AUROC_f) * a * (1 - a) + 0.5 * (1 - a)^2`.
+  - `AURC` uses exact expected risk under uniform random tie-breaking (harmonic sums).
+  - Operating points (`risk_at_coverage`, `coverage_at_risk`, `fpr_at_95tpr`,
+    `tpr_at_1fpr`) report threshold-achieved whole tie-block endpoints.
+
 Torch-free when run on `.npz` checkpoints.
 """
 
@@ -18,6 +23,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -28,7 +34,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 import numpy_runtime  # noqa: E402
-from language_detector import LanguageDetector, NoLettersError, encode_batch, evidence_profile  # noqa: E402
+from language_detector import LanguageDetector, NoLettersError, encode, evidence_profile  # noqa: E402
 
 SCORE_NAMES = ("msp", "margin", "rlog", "neg_entropy", "energy")
 COVERAGE_TARGETS = (0.80, 0.90, 0.95, 0.97)
@@ -79,11 +85,22 @@ def _aurc_from_blocks(sizes: np.ndarray, errors: np.ndarray, total: int) -> floa
     return float(np.sum(block_sum) / total)
 
 
+def _validate_binary_labels(correct: np.ndarray) -> np.ndarray:
+    raw = np.asarray(correct)
+    if raw.ndim != 1:
+        raise ValueError("correct must be a 1-D array")
+    if raw.dtype == np.bool_:
+        return raw.astype(np.int64)
+    if np.issubdtype(raw.dtype, np.integer):
+        if not np.isin(raw, (0, 1)).all():
+            raise ValueError("correct must contain only 0/1 or bool values")
+        return raw.astype(np.int64)
+    raise ValueError("correct must contain only 0/1 or bool values")
+
+
 def selective_metrics(scores: np.ndarray, correct: np.ndarray) -> dict[str, object]:
     """Tie-safe selective-classification metrics (AUGRC, AURC, NAURC, AUROC_f, operating points)."""
-    correct_arr = np.asarray(correct, dtype=np.int64)
-    if not np.isin(correct_arr, (0, 1)).all():
-        raise ValueError("correct must contain only 0/1 or bool values")
+    correct_arr = _validate_binary_labels(correct)
     sizes, block_correct = _tie_blocks(scores, correct_arr)
     errors = sizes - block_correct
     total = int(sizes.sum())
@@ -96,8 +113,9 @@ def selective_metrics(scores: np.ndarray, correct: np.ndarray) -> dict[str, obje
     augrc = float(np.sum((sizes / (total * total)) * (err_before + 0.5 * errors)))
 
     aurc = _aurc_from_blocks(sizes, errors, total)
+    naurc: float | None
     if total_errors == 0 or total_errors == total:
-        naurc = 0.0
+        naurc = None
     else:
         n_correct = total - total_errors
         tail_n = np.arange(n_correct + 1, total + 1, dtype=np.float64)
@@ -105,8 +123,9 @@ def selective_metrics(scores: np.ndarray, correct: np.ndarray) -> dict[str, obje
         aurc_opt = float(np.sum((1.0 / total) * (tail_err / tail_n)))
         full_risk = total_errors / total
         denom = full_risk - aurc_opt
-        naurc = float((aurc - aurc_opt) / denom) if denom > 1e-15 else 0.0
+        naurc = float((aurc - aurc_opt) / denom) if denom > 1e-15 else None
 
+    # Operating points are evaluated at whole tie-block threshold endpoints.
     cum_cov = np.cumsum(sizes) / total
     cum_risk = cum_err / np.cumsum(sizes)
     risk_at_coverage: dict[str, float] = {}
@@ -150,13 +169,13 @@ def ood_metrics(id_scores: np.ndarray, ood_scores: np.ndarray) -> dict[str, obje
     cum_all = np.cumsum(ood_sizes)
     aupr_ood = float(np.sum((ood_pos / ood_arr.size) * (cum_ood / cum_all)))
 
-    # FPR@95TPR: fraction of OOD accepted when accepting >=95% of ID (highest scores).
+    # FPR@95TPR: fraction of OOD accepted at the first whole tie block reaching >=95% ID TPR.
     cum_id_tpr = np.cumsum(id_pos) / id_arr.size
     cum_ood_fpr = np.cumsum(sizes - id_pos) / ood_arr.size
     idx95 = min(int(np.searchsorted(cum_id_tpr, 0.95, side="left")), len(cum_ood_fpr) - 1)
     fpr_at_95tpr = float(cum_ood_fpr[idx95])
 
-    # TPR@1%FPR (OOD detection): fraction of OOD rejected when <=1% of ID is rejected.
+    # TPR@1%FPR (OOD detection): fraction of OOD rejected at the last whole tie block with <=1% ID rejected.
     cum_id_rej = np.cumsum(ood_sizes - ood_pos) / id_arr.size
     cum_ood_det = cum_ood / ood_arr.size
     ok = np.flatnonzero(cum_id_rej <= 0.01)
@@ -174,18 +193,22 @@ def ood_metrics(id_scores: np.ndarray, ood_scores: np.ndarray) -> dict[str, obje
 
 
 def compute_score_matrix(logits: np.ndarray, temperature: float) -> dict[str, np.ndarray]:
-    """Compute all five zero-cost uncertainty scores from a `(N, C)` logit array."""
-    logits = np.asarray(logits, dtype=np.float64)
-    if logits.ndim != 2 or logits.shape[1] < 2:
+    """Compute all five zero-cost uncertainty scores matching runtime float32 softmax precision."""
+    logits_f32 = np.asarray(logits, dtype=np.float32)
+    if logits_f32.ndim != 2 or logits_f32.shape[1] < 2:
         raise ValueError("logits must be a 2-D array with at least 2 classes")
-    if temperature <= 0:
-        raise ValueError("temperature must be positive")
-    probs = numpy_runtime.softmax(logits / temperature)
-    top2_p = np.partition(probs, -2, axis=1)[:, -2:]
-    top2_z = np.partition(logits, -2, axis=1)[:, -2:]
-    max_z = logits.max(axis=1, keepdims=True)
-    energy = (max_z[:, 0] + np.log(np.sum(np.exp(logits - max_z), axis=1))).astype(np.float64)
-    neg_entropy = np.sum(probs * np.log(np.clip(probs, 1e-12, 1.0)), axis=1)
+    if not math.isfinite(temperature) or temperature <= 0:
+        raise ValueError("temperature must be finite and positive")
+    probs_f32 = numpy_runtime.softmax(logits_f32 / np.float32(temperature))
+    top2_p = np.partition(probs_f32, -2, axis=1)[:, -2:].astype(np.float64)
+    top2_z = np.partition(logits_f32, -2, axis=1)[:, -2:].astype(np.float64)
+    logits_f64 = logits_f32.astype(np.float64)
+    max_z = logits_f64.max(axis=1, keepdims=True)
+    energy = max_z[:, 0] + np.log(np.sum(np.exp(logits_f64 - max_z), axis=1))
+    neg_entropy = np.sum(
+        probs_f32 * np.log(np.clip(probs_f32, np.float32(1e-12), np.float32(1.0))),
+        axis=1,
+    ).astype(np.float64)
     return {
         "msp": top2_p[:, 1],
         "margin": top2_p[:, 1] - top2_p[:, 0],
@@ -206,33 +229,73 @@ def _length_bucket(text: str) -> str:
     return ">100"
 
 
+def _score_texts_single_pass(
+    detector: LanguageDetector,
+    texts: list[str],
+    *,
+    batch_size: int = 256,
+) -> tuple[list[int], list[str], np.ndarray, dict[str, np.ndarray]]:
+    """Normalize and encode each text once, batch forward passes, and skip letterless rows."""
+    if batch_size < 1:
+        raise ValueError("batch_size must be positive")
+    options = detector.encoding_options
+    use_ticket_v2 = options.get("preprocessing") == "ticket_v2"
+    if use_ticket_v2:
+        from ticket_text import normalize_ticket_text
+
+        encode_options = {**options, "preprocessing": "none"}
+    else:
+        normalize_ticket_text = None
+        encode_options = options
+
+    kept_indices: list[int] = []
+    kept_cleaned: list[str] = []
+    logit_chunks: list[np.ndarray] = []
+    ids: list[int] = []
+    offsets: list[int] = []
+
+    def _flush() -> None:
+        if not offsets:
+            return
+        logit_chunks.append(
+            detector.model.logits(
+                np.asarray(ids, dtype=np.int64),
+                np.asarray(offsets, dtype=np.int64),
+            )
+        )
+        ids.clear()
+        offsets.clear()
+
+    for index, text in enumerate(texts):
+        cleaned = normalize_ticket_text(text) if normalize_ticket_text is not None else text
+        try:
+            piece = encode(cleaned, **encode_options)
+        except NoLettersError:
+            continue
+        kept_indices.append(index)
+        kept_cleaned.append(cleaned)
+        offsets.append(len(ids))
+        ids.extend(piece)
+        if len(offsets) >= batch_size:
+            _flush()
+    _flush()
+
+    if not logit_chunks:
+        raise ValueError("No encodable texts (all inputs lacked letters)")
+    logits = np.concatenate(logit_chunks, axis=0)
+    temperature = float(detector.calibration.get("temperature", 1.0))
+    return kept_indices, kept_cleaned, logits, compute_score_matrix(logits, temperature)
+
+
 def score_texts(
     detector: LanguageDetector,
     texts: list[str],
     *,
     batch_size: int = 256,
 ) -> tuple[list[int], np.ndarray, dict[str, np.ndarray]]:
-    """Run one forward pass over encodable texts; skip letterless texts and return kept indices."""
-    kept_indices: list[int] = []
-    valid_texts: list[str] = []
-    encoding_options = detector.encoding_options
-    for index, text in enumerate(texts):
-        try:
-            encode_batch([text], **encoding_options)
-        except NoLettersError:
-            continue
-        kept_indices.append(index)
-        valid_texts.append(text)
-    if not valid_texts:
-        raise ValueError("No encodable texts (all inputs lacked letters)")
-    logit_chunks: list[np.ndarray] = []
-    for start in range(0, len(valid_texts), batch_size):
-        chunk = valid_texts[start : start + batch_size]
-        ids, offsets = encode_batch(chunk, **encoding_options)
-        logit_chunks.append(detector.model.logits(ids, offsets))
-    logits = np.concatenate(logit_chunks, axis=0)
-    temperature = float(detector.calibration.get("temperature", 1.0))
-    return kept_indices, logits, compute_score_matrix(logits, temperature)
+    """Run one single-pass encode + forward sweep over encodable texts; skip letterless rows."""
+    kept_indices, _, logits, scores = _score_texts_single_pass(detector, texts, batch_size=batch_size)
+    return kept_indices, logits, scores
 
 
 def _read_labeled_csv(path: Path, max_rows: int | None) -> tuple[list[str], list[str]]:
@@ -280,15 +343,16 @@ def audit_dataset(
     known = set(detector.languages)
     filtered_texts = [t for t, label in zip(texts, labels) if label in known]
     filtered_labels = [label for label in labels if label in known]
-    kept, logits, scores = score_texts(detector, filtered_texts, batch_size=batch_size)
+    kept, kept_cleaned, logits, scores = _score_texts_single_pass(detector, filtered_texts, batch_size=batch_size)
     kept_texts = [filtered_texts[i] for i in kept]
     kept_labels = [filtered_labels[i] for i in kept]
     preds = [detector.languages[int(idx)] for idx in logits.argmax(axis=1)]
     correct = np.array([pred == gold for pred, gold in zip(preds, kept_labels)], dtype=np.int64)
 
     overall = {name: selective_metrics(scores[name], correct) for name in SCORE_NAMES}
+    pre_normalized = detector.encoding_options.get("preprocessing") == "ticket_v2"
+    groups = [evidence_profile(cleaned, pre_normalized=pre_normalized)[0] for cleaned in kept_cleaned]
     by_length_group: dict[str, dict[str, object]] = {}
-    groups = [evidence_profile(text)[0] for text in kept_texts]
     for group in ("short", "long"):
         mask = np.array([g == group for g in groups], dtype=bool)
         if mask.any():
@@ -319,6 +383,10 @@ def audit_dataset(
     }
 
 
+def _fmt_opt(value: float | None, fmt: str) -> str:
+    return format(value, fmt) if value is not None else "n/a"
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--model", type=Path, default=Path("model.npz"))
@@ -338,31 +406,50 @@ def main(argv: list[str] | None = None) -> int:
     if args.batch_size < 1:
         parser.error("--batch-size must be positive")
 
-    ood_layers: dict[str, list[str]] = {}
+    ood_specs: list[tuple[str, Path]] = []
+    seen_ood: set[str] = set()
     for spec in args.ood:
         name, sep, raw_path = spec.partition("=")
         if not sep or not name or not raw_path:
             parser.error(f"--ood must be NAME=PATH, got {spec!r}")
-        ood_layers[name] = _read_ood_texts(Path(raw_path), args.max_rows)
+        if name in seen_ood:
+            parser.error(f"Duplicate --ood layer name: {name!r}")
+        seen_ood.add(name)
+        ood_specs.append((name, Path(raw_path)))
 
-    detector = LanguageDetector(args.model)
-    texts, labels = _read_labeled_csv(args.csv, args.max_rows)
-    report = audit_dataset(detector, texts, labels, ood_layers=ood_layers, batch_size=args.batch_size)
-    report["model"] = str(args.model)
-    report["csv"] = str(args.csv)
-    if args.output is not None:
-        args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    try:
+        ood_layers = {name: _read_ood_texts(path, args.max_rows) for name, path in ood_specs}
+        detector = LanguageDetector(args.model)
+        texts, labels = _read_labeled_csv(args.csv, args.max_rows)
+        report = audit_dataset(detector, texts, labels, ood_layers=ood_layers, batch_size=args.batch_size)
+        report["model"] = str(args.model)
+        report["csv"] = str(args.csv)
+        if args.output is not None:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    except (ValueError, OSError) as error:
+        print(f"Error: {error}", file=sys.stderr)
+        return 1
 
     print(f"Samples: {report['overall']['msp']['samples']} (accuracy: {report['overall']['msp']['accuracy']:.4%})")
     print(f"{'Score':<14} {'AUGRC':>10} {'AURC':>10} {'NAURC':>10} {'AUROC_f':>10} {'R@95%':>10} {'C@0.5%':>10}")
     for name in SCORE_NAMES:
         row = report["overall"][name]
-        auroc = f"{row['auroc_f']:.4f}" if row["auroc_f"] is not None else "n/a"
         print(
-            f"{name:<14} {row['augrc']:>10.6f} {row['aurc']:>10.6f} {row['naurc']:>10.4f} "
-            f"{auroc:>10} {row['risk_at_coverage']['0.95']:>10.4%} {row['coverage_at_risk']['0.005']:>10.2%}"
+            f"{name:<14} {row['augrc']:>10.6f} {row['aurc']:>10.6f} {_fmt_opt(row['naurc'], '.4f'):>10} "
+            f"{_fmt_opt(row['auroc_f'], '.4f'):>10} {row['risk_at_coverage']['0.95']:>10.4%} "
+            f"{row['coverage_at_risk']['0.005']:>10.2%}"
         )
+    for layer_name, layer in report["ood"].items():
+        first = layer[SCORE_NAMES[0]]
+        print(f"\nOOD layer '{layer_name}' (n={first['ood_samples']}, prev={first['ood_prevalence']:.2%}):")
+        print(f"{'Score':<14} {'AUROC':>10} {'AUPR_ood':>10} {'FPR@95':>10} {'TPR@1%':>10}")
+        for name in SCORE_NAMES:
+            row = layer[name]
+            print(
+                f"{name:<14} {_fmt_opt(row['auroc'], '.4f'):>10} {row['aupr_ood']:>10.4f} "
+                f"{row['fpr_at_95tpr']:>10.2%} {row['tpr_at_1fpr']:>10.2%}"
+            )
     return 0
 
 
