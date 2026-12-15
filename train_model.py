@@ -18,6 +18,11 @@ from dataset_utils import add_word_rows, read_csv
 from language_detector import build_model, encode
 from scl_loss import supcon_loss, update_bank
 from text_augmentation import SHORT_SPAN_MODES, AugmentationConfig, prepare_training_texts
+from training_sampling import (
+    TemperatureSampler,
+    temperature_row_probabilities as temperature_row_probabilities,
+    validate_sampling_alpha,
+)
 from training_schedule import (
     DEFAULT_MIN_LR_RATIO,
     LR_SCHEDULES,
@@ -322,49 +327,6 @@ def _jsonable(value):
     return value
 
 
-def temperature_row_probabilities(
-    targets: torch.Tensor, counts: list[int], alpha: float
-) -> torch.Tensor:
-    """Per-row draw probabilities giving language L a share proportional to n_L**alpha."""
-    if not math.isfinite(alpha) or not 0.0 <= alpha <= 1.0:
-        raise ValueError("sampling alpha must be finite and in [0, 1]")
-    counts_tensor = torch.tensor([float(count) for count in counts], dtype=torch.float64)
-    if (counts_tensor == 0).any():
-        missing = [index for index, count in enumerate(counts) if count == 0]
-        raise ValueError(f"Temperature sampling needs data for every class: {missing}")
-    share = counts_tensor**alpha
-    share /= share.sum()
-    return (share / counts_tensor)[targets].to(torch.float32)
-
-
-class TemperatureSampler:
-    """Two-stage class-then-row sampler supporting >2^24 rows (unlike torch.multinomial)."""
-
-    def __init__(self, targets: torch.Tensor, counts: list[int], alpha: float):
-        if not math.isfinite(alpha) or not 0.0 <= alpha <= 1.0:
-            raise ValueError("sampling alpha must be finite and in [0, 1]")
-        counts_tensor = torch.tensor([float(count) for count in counts], dtype=torch.float64)
-        if (counts_tensor == 0).any():
-            missing = [index for index, count in enumerate(counts) if count == 0]
-            raise ValueError(f"Temperature sampling needs data for every class: {missing}")
-        share = counts_tensor**alpha
-        self.class_probs = share / share.sum()
-        self.by_class = [torch.nonzero(targets == index, as_tuple=False).flatten() for index in range(len(counts))]
-
-    def draw(self, num_samples: int) -> torch.Tensor:
-        if num_samples < 1:
-            raise ValueError("num_samples must be positive")
-        drawn_classes = torch.multinomial(self.class_probs, num_samples, replacement=True)
-        per_class = torch.bincount(drawn_classes, minlength=len(self.by_class)).tolist()
-        parts = [
-            rows[torch.randint(len(rows), (count,))]
-            for rows, count in zip(self.by_class, per_class)
-            if count > 0
-        ]
-        selected = torch.cat(parts)
-        return selected[torch.randperm(num_samples)]
-
-
 def score(
     model: nn.Module, data: EncodedDataset, batch_size: int, classes: int
 ) -> dict:
@@ -626,8 +588,10 @@ def main(argv: list[str] | None = None) -> None:
     if args.scl_weight and args.scl_memory < 1:
         parser.error("--scl-memory must be positive.")
     if args.sampling_alpha is not None:
-        if not math.isfinite(args.sampling_alpha) or not 0.0 <= args.sampling_alpha <= 1.0:
-            parser.error("--sampling-alpha must be finite and in [0, 1].")
+        try:
+            validate_sampling_alpha(args.sampling_alpha)
+        except ValueError as error:
+            parser.error(f"--sampling-alpha: {error}.")
         if not args.uniform_loss:
             parser.error(
                 "--sampling-alpha already rebalances languages; pass --uniform-loss "
@@ -895,6 +859,7 @@ def main(argv: list[str] | None = None) -> None:
         "config": config,
         "seed": args.seed,
         "training_samples": len(training),
+        "epoch_rows": epoch_rows,
         "validation_samples": len(validation),
         "train_files": [str(path) for path in train_files],
         "valid_files": [str(path) for path in valid_files],

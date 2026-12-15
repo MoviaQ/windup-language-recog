@@ -47,25 +47,39 @@ class TemperatureSamplingTests(unittest.TestCase):
         probabilities = temperature_row_probabilities(targets, [3, 1], 1.0)
         self.assertTrue(torch.allclose(probabilities, torch.full((4,), 0.25)))
 
-    def test_missing_class_and_bad_alpha_are_refused(self):
+    def test_missing_class_mismatched_counts_and_bad_alpha_are_refused(self):
         with self.assertRaises(ValueError):
             temperature_row_probabilities(torch.tensor([0]), [1, 0], 0.3)
-        for bad in (-0.1, 1.1, float("nan")):
+        with self.assertRaises(ValueError):
+            TemperatureSampler(torch.tensor([0]), [1, 0], 0.3)
+        with self.assertRaises(ValueError):
+            TemperatureSampler(torch.tensor([0, 1]), [2, 1], 0.5)
+        with self.assertRaises(ValueError):
+            TemperatureSampler(torch.tensor([0, 2]), [1, 1], 0.5)
+        with self.assertRaises(ValueError):
+            TemperatureSampler(torch.tensor([0, 1]), [-1, 1], 0.5)
+        for bad in (-0.1, 1.1, float("nan"), float("inf")):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 temperature_row_probabilities(torch.tensor([0, 1]), [1, 1], bad)
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 TemperatureSampler(torch.tensor([0, 1]), [1, 1], bad)
 
-    def test_temperature_sampler_balances_imbalanced_pools_and_supports_epoch_rows(self):
-        torch.manual_seed(0)
+    def test_temperature_sampler_matches_row_probabilities_and_is_reproducible(self):
         targets = torch.tensor([0] * 900 + [1] * 100)
-        sampler = TemperatureSampler(targets, [900, 100], alpha=0.0)
-        drawn = sampler.draw(4000)
-        self.assertEqual(len(drawn), 4000)
-        share_0 = (targets[drawn] == 0).float().mean().item()
-        self.assertAlmostEqual(share_0, 0.5, delta=0.03)
+        for alpha in (0.0, 0.3, 0.5, 1.0):
+            with self.subTest(alpha=alpha):
+                expected_share_0 = temperature_row_probabilities(targets, [900, 100], alpha)[targets == 0].sum().item()
+                sampler = TemperatureSampler(targets, [900, 100], alpha=alpha)
+                torch.manual_seed(17)
+                drawn = sampler.draw(8000)
+                torch.manual_seed(17)
+                drawn_again = sampler.draw(8000)
+                self.assertTrue(torch.equal(drawn, drawn_again))
+                self.assertEqual(len(drawn), 8000)
+                share_0 = (targets[drawn] == 0).float().mean().item()
+                self.assertAlmostEqual(share_0, expected_share_0, delta=0.025)
         with self.assertRaises(ValueError):
-            sampler.draw(0)
+            TemperatureSampler(targets, [900, 100], alpha=0.0).draw(0)
 
     def test_cli_balanced_sampling_with_epoch_rows_and_validation(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -111,13 +125,20 @@ class TemperatureSamplingTests(unittest.TestCase):
                         "0.0",
                         "--epoch-rows",
                         "8",
+                        "--scl-weight",
+                        "0.1",
                         "--seed",
                         "42",
                     ]
                 )
             report = json.loads((report_dir / "training.json").read_text(encoding="utf-8"))
+            self.assertEqual(report["training_samples"], 16)
+            self.assertEqual(report["epoch_rows"], 8)
             self.assertEqual(len(report["history"]), 2)
             self.assertAlmostEqual(report["history"][-1]["lr"], 0.001, places=6)
+            # Loss averages over epoch_rows (8), not pool size (16): initial 2-class CE is ~ln(2)=0.693.
+            self.assertGreater(report["history"][0]["train_loss"], 0.45)
+            self.assertGreater(report["history"][0]["scl_loss"], 0.0)
 
         for argv in (
             ["--sampling-alpha", "0.0"],
