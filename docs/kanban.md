@@ -28,27 +28,21 @@ Wysiłek: **S** ≤1 h · **M** kilka godzin · **L** 1–3 dni · **XL** tydzie
 > audycie polityki `und` A1–A5 (`docs/acceptance-experiments.md`) i researchu 00–10.
 > Zasada: każda zmiana z efektem <0,3 pp wymaga **2 seedów**; `devtest` czytamy raz na wydanie.
 
-- [ ] **V24.1** Etap 1 — Higiena optymalizacji: harmonogram LR (cosine + warmup) + fix `ReduceLROnPlateau` + AdamW (dense-only decay) + SWA / model soup (M)
-  - Kod wdrożony w PR #16 (`d438d86`): `training_schedule.py`, flagi `--lr-schedule`, `--warmup-epochs`, `--min-lr-ratio`, `--weight-decay`, `--swa-epochs` w `train_model.py`, narzędzie `tools/average_checkpoints.py`.
-  - Fix buga: w `train_model.py` `ReduceLROnPlateau(patience=2)` nigdy nie obniżał LR przy `--patience 2`; `plateau_patience` dopasowane tak, by LR zawsze opadł przynajmniej raz przed early stopping (`--patience >= 2`).
+- [x] **V24.1 (kod)** Etap 1 — Higiena optymalizacji: harmonogram LR (cosine + warmup) + fix `ReduceLROnPlateau` + AdamW (dense-only decay) + SWA / model soup (M) — **2026-12-15, PR #16 (`d438d86`)**
+  - Kod wdrożony: `training_schedule.py`, flagi `--lr-schedule`, `--warmup-epochs`, `--min-lr-ratio`, `--weight-decay`, `--swa-epochs` w `train_model.py`, narzędzie `tools/average_checkpoints.py`, wspólny `require_single_fp32_checkpoint` w `torch_models.py`.
   - Do wykonania na maszynie z `data/prepared_v3` i `reports/flores_dev.csv`: 2 seedy (`42`, `43`) z `--lr-schedule cosine --warmup-epochs 0.5 --min-lr-ratio 0.05 --swa-epochs 3` + porównanie z v23 i model soup.
   - Odrzuć, jeśli na 2 seedach nie redukuje rozrzutu albo traci >0,1 pp na FLORES/CommonLID.
-- [ ] **V24.2** Etap 2 — Krótkie teksty i web `en`/`es`: domknięcie dziury 2–3 słów + czyste `add_word_rows` (L, łączy M1/M3/M4)
-  - Kod (`text_augmentation.py`, `dataset_utils.py`, `train_model.py`):
-    - Dynamiczne wycinki co epokę w `StreamingDataset` (`--short-span-prob`, `--short-span-min-chars 5`, `--short-span-max-chars 40`, `--short-span-mode random|prefix`, z pominięciem wierszy słownych).
-    - Dynamiczna normalizacja z `p=0,15` (`--noise-norm-prob`, usuwanie interpunkcji/cyfr co epokę, styl GlotLID v4).
-    - Oczyszczenie `add_word_rows`: filtr kolizji międzyjęzykowych (`--word-row-min-dominance 0.85`, żeby angielskie zapożyczenia z `sw`/`ms`/`jv`/`sn`/`id` nie trenowały tych języków) oraz subsampling najczęstszych par (`--word-row-max-freq 1000`, styl LiteLID).
-  - Odrzuć, jeśli <+0,5 pp na FLORES ≤20 / krótkim CommonLID `en`/`es` albo >0,2 pp straty na >100.
-- [ ] **V24.3** Etap 3 — Wzbogacone dane `en`/`es` i web przy zbalansowanym próbkowaniu epokowym (L)
-  - Uruchomić `prepared_v3_enes` (oraz głębsze próbki webowe `en`/`es` z FineWeb-2/MADLAD) z `--sampling-alpha` (0,0–0,2) i `--uniform-loss`, żeby skorzystać z większej różnorodności bez rozwadniania pozostałych 98 języków (przyczyna porażki Exp O / E3.6 / Exp R).
-  - Odrzuć, jeśli na 2 seedach `en`/`es` na CommonLID nie rośnie ≥+1,0 pp bez spadku >0,1 pp na FLORES.
+- [x] **V24.2 (kod)** Etap 2 — Krótkie teksty i web `en`/`es`: domknięcie dziury 2–3 słów + czyste `add_word_rows` (L, łączy M1/M3/M4) — **2026-12-15, PR #17 (`decebc2`)**
+  - Kod wdrożony: `text_augmentation.py` (dynamiczne spany 5–40 znaków z bezpiecznym cięciem znaków łączących + `strip_punctuation_and_digits` zachowujący `L*`/`M*` i wewnętrzne apostrofy), `dataset_utils.py` (`--word-row-min-dominance`, `--word-row-max-freq`), `train_model.py` (`_BatchJob`, `augmentation_seed`, `word_row_seed` w kluczu cache’u).
+  - Odrzuć, jeśli po treningu na `prepared_v3` da <+0,5 pp na FLORES ≤20 / krótkim CommonLID `en`/`es` albo >0,2 pp straty na >100.
+- [ ] **V24.3** Etap 3 — Zbalansowane próbkowanie epokowe dla wzbogaconych danych `en`/`es` (L)
+  - Zakres: dwuetapowy `TemperatureSampler` w `train_model.py` (działa powyżej limitu `2^24` kategorii w `torch.multinomial`), `--sampling-alpha 0.0` oraz `--epoch-rows`; w osobnym PR, do odhaczenia po merge'u i 2-seedowym treningu na `data/prepared_v3_enes`.
+  - Odrzuć, jeśli `en`/`es` na CommonLID nie rośnie ≥+1,0 pp bez spadku >0,1 pp na FLORES.
 - [ ] **V24.4** Etap 4 — Audyt score’ów niepewności `und` (AUGRC) i OOD warstwami T1–T4 (M, łączy U2/U9)
-  - Na zamrożonych logitach v23/v24 porównać `MSP`, `p1−p2`, `RLog (z1−z2)`, entropię, energy i lekki meta-score `[z1, z1−z2, entropia, długość]` (metryka główna: AUGRC).
-  - Audyt OOD warstwami T1–T4 (kuzyni, obce języki, kod/URL/śmieci) przed ewentualną ablacją klasy `und`/`zxx` (U8).
-  - Opcjonalnie po V24.1–V24.3: test pojemności w stałym budżecie ~8,4 MB (`65k×128` lub PQ `M=16`, zob. M7/M8) tylko na 2 seedach.
-- [ ] **V24.5** Etap 5 — API v24, pakowanie i wydanie (M, łączy U6/A1–A6/P6)
-  - Ujawnić `und_reason` w `predict_details` (już liczone w `Decision.reasons`), naprawić `predict_many` (N wejść = N wyjść, `und` zamiast wyjątku), dodać `top_k`, `allowed_languages`, CLI `--jsonl` oraz `pyproject.toml`.
-  - Kompresja `int8_rowwise` → fit polityki → eksport `.npz` → parytet `.pt` vs `.npz` → jednorazowy raport na zamrożonym `devtest`, CommonLID (z CI) i public test (z adnotacją szumu WiLI) → CHANGELOG.
+  - Zakres: `tools/audit_uncertainty.py` (AUGRC, AURC, NAURC, AUROC_f, OOD) + raport dla v23; w osobnym PR, do odhaczenia po merge'u i powtórzeniu na FLORES dev, CommonLID oraz OOD T1–T4.
+- [x] **V24.5 (API + pakowanie + checklist)** Etap 5 — API v24, CLI, pakowanie i checklist wydania (M, łączy U6/A1–A6/A8/P6) — **2026-12-15**
+  - Kod wdrożony: `und_reason` i `reasons` w `predict_details`, `predict_many` N-in=N-out (`und` dla bezliterowych, leniwe batchowanie, spójny `tools/evaluate_commonlid.py`), `top_k` i `allowed_languages` (bez omijania skalibrowanych progów polityki, z `language_not_allowed`), hashowany klucz cache, `resolve_default_model`, CLI `--json`/`--jsonl`/`--input`/`-`/`--top-k`/`--allowed-languages`, `pyproject.toml` (`share/windup-language-recog`) oraz [release-checklist.md](release-checklist.md).
+  - Finalne wydanie `model.npz` v24 po merge'u V24.3/V24.4 i uruchomieniu treningu z [release-checklist.md](release-checklist.md).
 
 ---
 

@@ -18,6 +18,11 @@ from dataset_utils import add_word_rows, read_csv
 from language_detector import build_model, encode
 from scl_loss import supcon_loss, update_bank
 from text_augmentation import SHORT_SPAN_MODES, AugmentationConfig, prepare_training_texts
+from training_sampling import (
+    TemperatureSampler,
+    temperature_row_probabilities as temperature_row_probabilities,
+    validate_sampling_alpha,
+)
 from training_schedule import (
     DEFAULT_MIN_LR_RATIO,
     LR_SCHEDULES,
@@ -322,17 +327,6 @@ def _jsonable(value):
     return value
 
 
-def temperature_row_probabilities(targets: torch.Tensor, counts: list[int], alpha: float) -> torch.Tensor:
-    """Per-row draw probabilities giving language L a share proportional to n_L**alpha."""
-    counts_tensor = torch.tensor([float(count) for count in counts])
-    if (counts_tensor == 0).any():
-        missing = [index for index, count in enumerate(counts) if count == 0]
-        raise ValueError(f"Temperature sampling needs data for every class: {missing}")
-    share = counts_tensor**alpha
-    share /= share.sum()
-    return (share / counts_tensor)[targets]
-
-
 def score(model: nn.Module, data: EncodedDataset, batch_size: int, classes: int) -> dict:
     model.eval()
     confusion = torch.zeros((classes, classes), dtype=torch.long)
@@ -496,8 +490,16 @@ def main(argv: list[str] | None = None) -> None:
         "--sampling-alpha",
         type=float,
         help="Temperature sampling: each epoch draws rows so that language L "
-        "has probability proportional to n_L**alpha (0.3 as in NLLB/OpenLID). "
-        "Requires --uniform-loss so classes are not rebalanced twice.",
+        "has probability proportional to n_L**alpha (0.0 for equal per-language "
+        "share, 0.3 as in NLLB/OpenLID). Requires --uniform-loss so classes are "
+        "not rebalanced twice.",
+    )
+    parser.add_argument(
+        "--epoch-rows",
+        type=int,
+        default=None,
+        help="Rows drawn per epoch under --sampling-alpha (default: full training set size). "
+        "Keeps steps per epoch fixed when extra rows are added to a subset of languages.",
     )
     parser.add_argument(
         "--lr-schedule",
@@ -578,13 +580,20 @@ def main(argv: list[str] | None = None) -> None:
     if args.scl_weight and args.scl_memory < 1:
         parser.error("--scl-memory must be positive.")
     if args.sampling_alpha is not None:
-        if not 0 < args.sampling_alpha <= 1:
-            parser.error("--sampling-alpha must be in (0, 1].")
+        try:
+            validate_sampling_alpha(args.sampling_alpha)
+        except ValueError as error:
+            parser.error(f"--sampling-alpha: {error}.")
         if not args.uniform_loss:
             parser.error(
                 "--sampling-alpha already rebalances languages; pass --uniform-loss "
                 "to disable the inverse-square-root loss weights."
             )
+    if args.epoch_rows is not None:
+        if args.sampling_alpha is None:
+            parser.error("--epoch-rows requires --sampling-alpha.")
+        if args.epoch_rows < 1:
+            parser.error("--epoch-rows must be positive.")
     if args.encode_workers < 1:
         parser.error("--encode-workers must be positive.")
     if args.stream_workers < 0:
@@ -666,13 +675,14 @@ def main(argv: list[str] | None = None) -> None:
     if training.word_rows_added:
         print(f"Word rows added: {training.word_rows_added}", flush=True)
     validation = EncodedDataset(valid_files, languages, config, args.train_length, args.encode_workers)
-    row_probabilities = None
+    sampler = None
     if args.sampling_alpha is not None:
-        row_probabilities = temperature_row_probabilities(
+        sampler = TemperatureSampler(
             training.targets,
             [training.counts[language] for language in languages],
             args.sampling_alpha,
         )
+    epoch_rows = args.epoch_rows if args.epoch_rows is not None else len(training)
     model = build_model(len(languages), args.buckets, args.embedding_dim, args.hidden_dim, args.arch)
     optimizer = build_optimizer(model, lr=args.lr, weight_decay=args.weight_decay)
     # Inverse-square-root frequency weights reduce large-language dominance.
@@ -685,7 +695,7 @@ def main(argv: list[str] | None = None) -> None:
         optimizer,
         schedule=args.lr_schedule,
         epochs=args.epochs,
-        steps_per_epoch=math.ceil(len(training) / args.batch_size),
+        steps_per_epoch=math.ceil(epoch_rows / args.batch_size),
         early_stop_patience=args.patience,
         warmup_epochs=args.warmup_epochs,
         min_lr_ratio=min_lr_ratio,
@@ -701,10 +711,10 @@ def main(argv: list[str] | None = None) -> None:
         total_loss = 0.0
         total_scl = 0.0
         bank_embeddings = bank_labels = None
-        if row_probabilities is None:
+        if sampler is None:
             order = torch.randperm(len(training))
         else:
-            order = torch.multinomial(row_probabilities, len(training), replacement=True)
+            order = sampler.draw(epoch_rows)
         for indices, inputs in training.iter_batches(order.split(args.batch_size), epoch=epoch):
             optimizer.zero_grad(set_to_none=True)
             if args.dropout:
@@ -741,14 +751,14 @@ def main(argv: list[str] | None = None) -> None:
         scheduler.step_epoch(selection_score)
         record = {
             "epoch": epoch,
-            "train_loss": total_loss / len(training),
+            "train_loss": total_loss / epoch_rows,
             "valid_accuracy": metrics["accuracy"],
             "valid_macro_f1": metrics["macro_f1"],
             "seconds": time.perf_counter() - epoch_start,
             "lr": scheduler.lr,
         }
         if args.scl_weight:
-            record["scl_loss"] = total_scl / len(training)
+            record["scl_loss"] = total_scl / epoch_rows
         history.append(record)
         print(json.dumps(record), flush=True)
         if swa_snapshots is not None:
@@ -831,6 +841,7 @@ def main(argv: list[str] | None = None) -> None:
         "config": config,
         "seed": args.seed,
         "training_samples": len(training),
+        "epoch_rows": epoch_rows,
         "validation_samples": len(validation),
         "train_files": [str(path) for path in train_files],
         "valid_files": [str(path) for path in valid_files],
