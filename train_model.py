@@ -1,13 +1,14 @@
 """Reproducible training with feature caching and validation checkpoint selection."""
 
 import argparse
-import copy
 import csv
 import hashlib
 import json
+import math
 import time
-from collections import Counter
+from collections import Counter, deque
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 import torch
@@ -16,6 +17,14 @@ from torch import nn
 from dataset_utils import add_word_rows, read_csv
 from language_detector import build_model, encode
 from scl_loss import supcon_loss, update_bank
+from text_augmentation import SHORT_SPAN_MODES, AugmentationConfig, prepare_training_texts
+from training_schedule import (
+    DEFAULT_MIN_LR_RATIO,
+    LR_SCHEDULES,
+    average_state_dicts,
+    build_optimizer,
+    build_scheduler,
+)
 
 ROOT = Path(__file__).resolve().parent
 
@@ -47,9 +56,35 @@ def encoding_config(config: dict) -> dict:
     }
 
 
-def _encode_batch(job: tuple[list[str], dict, int]) -> tuple[np.ndarray, np.ndarray]:
-    texts, config, cap = job
-    pieces = [np.frombuffer(_encode_ids((text, config, cap)), dtype=np.int32) for text in texts]
+class _BatchJob(NamedTuple):
+    texts: list[str]
+    config: dict
+    cap: int
+    augmentation: AugmentationConfig | None
+    eligible: list[bool] | None
+    batch_seed: int
+
+
+def _encode_batch(job: _BatchJob) -> tuple[np.ndarray, np.ndarray]:
+    if job.augmentation is not None and job.augmentation.enabled:
+        if job.eligible is None:
+            raise ValueError("eligible mask is required when streaming augmentation is enabled")
+        prepared, remaining_preprocessing = prepare_training_texts(
+            job.texts,
+            preprocessing=job.config.get("preprocessing", "none"),
+            eligible=job.eligible,
+            augmentation=job.augmentation,
+            seed=job.batch_seed,
+        )
+        encode_cfg = (
+            {**job.config, "preprocessing": remaining_preprocessing}
+            if remaining_preprocessing != job.config.get("preprocessing", "none")
+            else job.config
+        )
+    else:
+        encode_cfg = job.config
+        prepared = job.texts
+    pieces = [np.frombuffer(_encode_ids((text, encode_cfg, job.cap)), dtype=np.int32) for text in prepared]
     lengths = np.fromiter((len(piece) for piece in pieces), dtype=np.int64, count=len(pieces))
     offsets = np.concatenate(([0], np.cumsum(lengths)[:-1]))
     return np.concatenate(pieces), offsets
@@ -60,7 +95,7 @@ class StreamingDataset:
 
     For corpora whose feature cache would not fit on disk. Encoding is
     deterministic, so a given row order gives the same batches as
-    EncodedDataset.
+    EncodedDataset when augmentation is disabled.
     """
 
     def __init__(
@@ -73,6 +108,10 @@ class StreamingDataset:
         word_row_share: float = 0.0,
         word_row_min_chars: int = 3,
         word_row_seed: int = 42,
+        word_row_min_dominance: float = 0.0,
+        word_row_max_freq: int = 0,
+        augmentation: AugmentationConfig | None = None,
+        augmentation_seed: int | None = None,
     ):
         lookup = {language: index for index, language in enumerate(languages)}
         self.texts: list[str] = []
@@ -92,7 +131,7 @@ class StreamingDataset:
             raise ValueError(f"Labels outside the language list: {dict(unknown)}")
         if not self.texts:
             raise ValueError("Dataset is empty.")
-        before = len(targets)
+        self.base_count = len(targets)
         self.texts, targets = add_word_rows(
             self.texts,
             targets,
@@ -100,16 +139,32 @@ class StreamingDataset:
             min_chars=word_row_min_chars,
             seed=word_row_seed,
             preprocessing=config.get("preprocessing", "none"),
+            min_dominance=word_row_min_dominance,
+            max_freq=word_row_max_freq,
         )
-        self.word_rows_added = len(targets) - before
+        self.word_rows_added = len(targets) - self.base_count
         self.targets = torch.tensor(targets, dtype=torch.long)
         self.counts = Counter({languages[i]: c for i, c in Counter(targets).items()})
         self.config, self.cap, self.workers = config, cap, workers
+        self.augmentation = augmentation
+        self.augmentation_seed = word_row_seed if augmentation_seed is None else augmentation_seed
 
     def __len__(self) -> int:
         return len(self.targets)
 
-    def iter_batches(self, index_batches, prefetch: int | None = None):
+    def _make_batch_job(self, indices: torch.Tensor, epoch: int, batch_index: int) -> _BatchJob:
+        raw_indices = indices.tolist()
+        batch_texts = [self.texts[i] for i in raw_indices]
+        if self.augmentation is not None and self.augmentation.enabled:
+            eligible = [i < self.base_count for i in raw_indices]
+            batch_seed = int.from_bytes(
+                hashlib.blake2b(f"{self.augmentation_seed}:{epoch}:{batch_index}".encode(), digest_size=8).digest(),
+                "little",
+            )
+            return _BatchJob(batch_texts, self.config, self.cap, self.augmentation, eligible, batch_seed)
+        return _BatchJob(batch_texts, self.config, self.cap, None, None, 0)
+
+    def iter_batches(self, index_batches, prefetch: int | None = None, epoch: int = 0):
         """Yield batches in order, encoding at most `prefetch` ahead.
 
         Pool.imap is not used: its feeder submits every job at once, so when
@@ -117,7 +172,6 @@ class StreamingDataset:
         (Exp D on 14.9M rows was OOM-killed at 13 GB).
         """
         import multiprocessing
-        from collections import deque
 
         prefetch = prefetch or 2 * self.workers
         if prefetch < 1:
@@ -125,12 +179,15 @@ class StreamingDataset:
         batches = iter(index_batches)
         pending: deque = deque()
         self.max_in_flight = 0
+        batch_index = 0
         with multiprocessing.get_context("spawn").Pool(self.workers) as pool:
 
             def submit() -> None:
+                nonlocal batch_index
                 indices = next(batches, None)
                 if indices is not None:
-                    job = ([self.texts[i] for i in indices.tolist()], self.config, self.cap)
+                    job = self._make_batch_job(indices, epoch, batch_index)
+                    batch_index += 1
                     pending.append((indices, pool.apply_async(_encode_batch, (job,))))
                     self.max_in_flight = max(self.max_in_flight, len(pending))
 
@@ -156,17 +213,26 @@ class EncodedDataset:
         word_row_share: float = 0.0,
         word_row_min_chars: int = 3,
         word_row_seed: int = 42,
+        word_row_min_dominance: float = 0.0,
+        word_row_max_freq: int = 0,
     ):
+        word_row_sig: dict[str, object] = {
+            "share": word_row_share,
+            "min_chars": word_row_min_chars,
+        }
+        if word_row_share > 0.0:
+            word_row_sig["seed"] = word_row_seed
+        if word_row_min_dominance > 0.0:
+            word_row_sig["min_dominance"] = word_row_min_dominance
+        if word_row_max_freq > 0:
+            word_row_sig["max_freq"] = word_row_max_freq
         signature = hashlib.sha256(
             json.dumps(
                 {
                     "encoding": encoding_config(config),
                     "cap": cap,
                     "languages": languages,
-                    "word_rows": {
-                        "share": word_row_share,
-                        "min_chars": word_row_min_chars,
-                    },
+                    "word_rows": word_row_sig,
                 },
                 sort_keys=True,
             ).encode()
@@ -191,6 +257,8 @@ class EncodedDataset:
             min_chars=word_row_min_chars,
             seed=word_row_seed,
             preprocessing=config.get("preprocessing", "none"),
+            min_dominance=word_row_min_dominance,
+            max_freq=word_row_max_freq,
         )
         self.word_rows_added = len(targets) - before
         self.targets = torch.tensor(targets, dtype=torch.long)
@@ -232,7 +300,8 @@ class EncodedDataset:
     def __len__(self) -> int:
         return len(self.targets)
 
-    def iter_batches(self, index_batches):
+    def iter_batches(self, index_batches, epoch: int = 0):
+        # Cached features are static; `epoch` matches StreamingDataset's interface.
         for indices in index_batches:
             yield indices, self.batch(indices)
 
@@ -303,7 +372,32 @@ def score(model: nn.Module, data: EncodedDataset, batch_size: int, classes: int)
     }
 
 
-def main() -> None:
+def _snapshot_state(model: nn.Module) -> dict[str, torch.Tensor]:
+    return {key: tensor.detach().cpu().clone() for key, tensor in model.state_dict().items()}
+
+
+def _save_checkpoint(
+    path: Path,
+    state_dict: dict[str, torch.Tensor],
+    languages: list[str],
+    config: dict,
+    training_meta: dict,
+) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(path.suffix + ".tmp")
+    torch.save(
+        {
+            "state_dict": state_dict,
+            "languages": languages,
+            "config": config,
+            "training": training_meta,
+        },
+        temporary,
+    )
+    temporary.replace(path)
+
+
+def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--epochs", type=int, default=20)
     parser.add_argument("--patience", type=int, default=5)
@@ -333,6 +427,37 @@ def main() -> None:
         "0 disables. Validation is never augmented.",
     )
     parser.add_argument("--word-row-min-chars", type=int, default=3)
+    parser.add_argument(
+        "--word-row-min-dominance",
+        type=float,
+        default=0.0,
+        help="Drop isolated-word rows whose share for their row's label is below this "
+        "threshold across sampled word rows (e.g. 0.85; 0 disables).",
+    )
+    parser.add_argument(
+        "--word-row-max-freq",
+        type=int,
+        default=0,
+        help="Subsample isolated-word (word, label) pairs above this count down to "
+        "an expected count of max-freq (LiteLID style, e.g. 1000; 0 disables).",
+    )
+    parser.add_argument(
+        "--short-span-prob",
+        type=float,
+        default=0.0,
+        help="Per-epoch probability of cropping a streaming training row to a short span "
+        "(requires --stream-workers >= 1; 0 disables).",
+    )
+    parser.add_argument("--short-span-min-chars", type=int, default=5)
+    parser.add_argument("--short-span-max-chars", type=int, default=40)
+    parser.add_argument("--short-span-mode", choices=SHORT_SPAN_MODES, default="random")
+    parser.add_argument(
+        "--noise-norm-prob",
+        type=float,
+        default=0.0,
+        help="Per-epoch probability of stripping punctuation and digits on a streaming "
+        "training row (requires --stream-workers >= 1; 0 disables).",
+    )
     parser.add_argument(
         "--scl-weight",
         type=float,
@@ -374,11 +499,78 @@ def main() -> None:
         "has probability proportional to n_L**alpha (0.3 as in NLLB/OpenLID). "
         "Requires --uniform-loss so classes are not rebalanced twice.",
     )
-    args = parser.parse_args()
-    if not 0.0 <= args.word_row_share <= 1.0:
-        parser.error("--word-row-share must be in [0, 1].")
+    parser.add_argument(
+        "--lr-schedule",
+        choices=LR_SCHEDULES,
+        default="plateau",
+        help="Learning-rate schedule: plateau (ReduceLROnPlateau) or cosine (per-batch cosine decay).",
+    )
+    parser.add_argument(
+        "--warmup-epochs",
+        type=float,
+        default=0.0,
+        help="Linear warmup length in epochs for --lr-schedule cosine.",
+    )
+    parser.add_argument(
+        "--min-lr-ratio",
+        type=float,
+        default=None,
+        help=f"Final LR fraction for --lr-schedule cosine (default {DEFAULT_MIN_LR_RATIO}).",
+    )
+    parser.add_argument(
+        "--weight-decay",
+        type=float,
+        default=0.0,
+        help="AdamW weight decay on 2-D+ non-embedding weights (0 keeps Adam).",
+    )
+    parser.add_argument(
+        "--swa-epochs",
+        type=int,
+        default=0,
+        help="Average the last N epoch checkpoints and select the average if it "
+        "matches or beats the best single epoch on validation (0 disables).",
+    )
+    args = parser.parse_args(argv)
+    if not math.isfinite(args.weight_decay) or args.weight_decay < 0:
+        parser.error("--weight-decay must be finite and non-negative.")
+    if args.swa_epochs < 0 or args.swa_epochs == 1:
+        parser.error("--swa-epochs must be 0 or at least 2.")
+    if args.swa_epochs > args.epochs:
+        parser.error("--swa-epochs cannot exceed --epochs.")
+    if args.lr_schedule == "plateau":
+        if args.warmup_epochs != 0.0:
+            parser.error("--warmup-epochs requires --lr-schedule cosine.")
+        if args.min_lr_ratio is not None:
+            parser.error("--min-lr-ratio requires --lr-schedule cosine.")
+        min_lr_ratio = DEFAULT_MIN_LR_RATIO
+    else:
+        if not math.isfinite(args.warmup_epochs) or not 0.0 <= args.warmup_epochs <= args.epochs:
+            parser.error("--warmup-epochs must be finite and in [0, --epochs].")
+        min_lr_ratio = DEFAULT_MIN_LR_RATIO if args.min_lr_ratio is None else args.min_lr_ratio
+        if not math.isfinite(min_lr_ratio) or not 0.0 <= min_lr_ratio <= 1.0:
+            parser.error("--min-lr-ratio must be finite and in [0, 1].")
+    if not math.isfinite(args.word_row_share) or not 0.0 <= args.word_row_share <= 1.0:
+        parser.error("--word-row-share must be finite and in [0, 1].")
     if args.word_row_min_chars < 1:
         parser.error("--word-row-min-chars must be positive.")
+    if not math.isfinite(args.word_row_min_dominance) or not 0.0 <= args.word_row_min_dominance <= 1.0:
+        parser.error("--word-row-min-dominance must be finite and in [0, 1].")
+    if args.word_row_max_freq < 0:
+        parser.error("--word-row-max-freq must be non-negative.")
+    if args.word_row_share == 0.0 and (args.word_row_min_dominance > 0.0 or args.word_row_max_freq > 0):
+        parser.error("--word-row-min-dominance and --word-row-max-freq require --word-row-share > 0.")
+    try:
+        augmentation = AugmentationConfig(
+            short_span_prob=args.short_span_prob,
+            short_span_min_chars=args.short_span_min_chars,
+            short_span_max_chars=args.short_span_max_chars,
+            short_span_mode=args.short_span_mode,
+            noise_norm_prob=args.noise_norm_prob,
+        )
+    except ValueError as error:
+        parser.error(str(error))
+    if augmentation.enabled and args.stream_workers == 0:
+        parser.error("--short-span-prob and --noise-norm-prob require --stream-workers >= 1.")
     if args.scl_weight < 0:
         parser.error("--scl-weight must be non-negative.")
     if args.scl_weight and args.scl_temperature <= 0:
@@ -408,6 +600,7 @@ def main() -> None:
             args.train_length,
         )
         < 1
+        or not math.isfinite(args.lr)
         or args.lr <= 0
     ):
         parser.error("Training parameters must be positive.")
@@ -452,6 +645,10 @@ def main() -> None:
             word_row_share=args.word_row_share,
             word_row_min_chars=args.word_row_min_chars,
             word_row_seed=args.seed,
+            word_row_min_dominance=args.word_row_min_dominance,
+            word_row_max_freq=args.word_row_max_freq,
+            augmentation=augmentation,
+            augmentation_seed=args.seed,
         )
     else:
         training = EncodedDataset(
@@ -463,6 +660,8 @@ def main() -> None:
             word_row_share=args.word_row_share,
             word_row_min_chars=args.word_row_min_chars,
             word_row_seed=args.seed,
+            word_row_min_dominance=args.word_row_min_dominance,
+            word_row_max_freq=args.word_row_max_freq,
         )
     if training.word_rows_added:
         print(f"Word rows added: {training.word_rows_added}", flush=True)
@@ -475,16 +674,27 @@ def main() -> None:
             args.sampling_alpha,
         )
     model = build_model(len(languages), args.buckets, args.embedding_dim, args.hidden_dim, args.arch)
-    optimizer = torch.optim.Adam(model.parameters(), lr=args.lr)
+    optimizer = build_optimizer(model, lr=args.lr, weight_decay=args.weight_decay)
     # Inverse-square-root frequency weights reduce large-language dominance.
     # A declared label with no training rows would make 0 ** -0.5 undefined;
     # weight 1 is harmless because such a label never appears in a batch.
     weights = torch.tensor([max(1, training.counts[language]) ** -0.5 for language in languages])
     weights /= weights.mean()
     criterion = nn.CrossEntropyLoss(weight=None if args.uniform_loss else weights)
-    scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(optimizer, mode="max", factor=0.5, patience=2)
+    scheduler = build_scheduler(
+        optimizer,
+        schedule=args.lr_schedule,
+        epochs=args.epochs,
+        steps_per_epoch=math.ceil(len(training) / args.batch_size),
+        early_stop_patience=args.patience,
+        warmup_epochs=args.warmup_epochs,
+        min_lr_ratio=min_lr_ratio,
+    )
     best, best_epoch, stale = -1.0, 0, 0
     history = []
+    swa_snapshots: deque[tuple[int, dict[str, torch.Tensor]]] | None = (
+        deque(maxlen=args.swa_epochs) if args.swa_epochs else None
+    )
     for epoch in range(1, args.epochs + 1):
         epoch_start = time.perf_counter()
         model.train()
@@ -495,7 +705,7 @@ def main() -> None:
             order = torch.randperm(len(training))
         else:
             order = torch.multinomial(row_probabilities, len(training), replacement=True)
-        for indices, inputs in training.iter_batches(order.split(args.batch_size)):
+        for indices, inputs in training.iter_batches(order.split(args.batch_size), epoch=epoch):
             optimizer.zero_grad(set_to_none=True)
             if args.dropout:
                 keep = torch.rand(len(inputs[0])) >= args.dropout
@@ -524,40 +734,47 @@ def main() -> None:
                 )
             loss.backward()
             optimizer.step()
+            scheduler.step_batch()
             total_loss += loss.item() * len(indices)
         metrics = score(model, validation, args.batch_size, len(languages))
         selection_score = metrics[args.selection]
-        scheduler.step(selection_score)
+        scheduler.step_epoch(selection_score)
         record = {
             "epoch": epoch,
             "train_loss": total_loss / len(training),
             "valid_accuracy": metrics["accuracy"],
             "valid_macro_f1": metrics["macro_f1"],
             "seconds": time.perf_counter() - epoch_start,
-            "lr": optimizer.param_groups[0]["lr"],
+            "lr": scheduler.lr,
         }
         if args.scl_weight:
             record["scl_loss"] = total_scl / len(training)
         history.append(record)
         print(json.dumps(record), flush=True)
+        if swa_snapshots is not None:
+            swa_snapshots.append((epoch, _snapshot_state(model)))
         if selection_score > best + 1e-5:
             best, best_epoch, stale = selection_score, epoch, 0
-            args.model.parent.mkdir(parents=True, exist_ok=True)
-            torch.save(
-                {
-                    "state_dict": copy.deepcopy(model.state_dict()),
-                    "languages": languages,
-                    "config": config,
-                    "training": {
-                        "seed": args.seed,
-                        "best_epoch": epoch,
-                        "selection_metric": args.selection,
-                        "selection_score": best,
-                        "validation_macro_f1": metrics["macro_f1"],
-                        "manifest": manifest,
-                    },
-                },
+            selected_meta = {
+                "kind": "epoch",
+                "epoch": epoch,
+                "selection_score": best,
+                "valid_macro_f1": metrics["macro_f1"],
+            }
+            _save_checkpoint(
                 args.model,
+                _snapshot_state(model),
+                languages,
+                config,
+                {
+                    "seed": args.seed,
+                    "best_epoch": epoch,
+                    "selection_metric": args.selection,
+                    "selection_score": best,
+                    "validation_macro_f1": metrics["macro_f1"],
+                    "selected": selected_meta,
+                    "manifest": manifest,
+                },
             )
         else:
             stale += 1
@@ -565,6 +782,51 @@ def main() -> None:
                 print("Early stopping: validation did not improve.", flush=True)
                 break
     best_record = next(record for record in history if record["epoch"] == best_epoch)
+    best_single_macro_f1 = best_record["valid_macro_f1"]
+    selected = {
+        "kind": "epoch",
+        "epoch": best_epoch,
+        "selection_score": best,
+        "valid_macro_f1": best_single_macro_f1,
+    }
+    swa_summary = None
+    if swa_snapshots is not None and len(swa_snapshots) >= 2:
+        swa_state = average_state_dicts([state for _, state in swa_snapshots])
+        model.load_state_dict(swa_state)
+        swa_metrics = score(model, validation, args.batch_size, len(languages))
+        swa_score = swa_metrics[args.selection]
+        swa_selected = swa_score >= best
+        swa_summary = {
+            "epochs": [ep for ep, _ in swa_snapshots],
+            "valid_accuracy": swa_metrics["accuracy"],
+            "valid_macro_f1": swa_metrics["macro_f1"],
+            "selection_score": swa_score,
+            "selected": swa_selected,
+        }
+        print(json.dumps({"swa": swa_summary}), flush=True)
+        if swa_selected:
+            selected = {
+                "kind": "swa",
+                "epochs": swa_summary["epochs"],
+                "selection_score": swa_score,
+                "valid_macro_f1": swa_metrics["macro_f1"],
+            }
+            _save_checkpoint(
+                args.model,
+                swa_state,
+                languages,
+                config,
+                {
+                    "seed": args.seed,
+                    "best_single_epoch": best_epoch,
+                    "selection_metric": args.selection,
+                    "selection_score": swa_score,
+                    "validation_macro_f1": swa_metrics["macro_f1"],
+                    "selected": selected,
+                    "swa": swa_summary,
+                    "manifest": manifest,
+                },
+            )
     report = {
         "config": config,
         "seed": args.seed,
@@ -573,17 +835,21 @@ def main() -> None:
         "train_files": [str(path) for path in train_files],
         "valid_files": [str(path) for path in valid_files],
         "best_epoch": best_epoch,
-        "best_valid_macro_f1": best_record["valid_macro_f1"],
+        "best_valid_macro_f1": best_single_macro_f1,
         "seconds": time.perf_counter() - start,
         "history": history,
         "arguments": {key: _jsonable(value) for key, value in vars(args).items()},
     }
     report["selection_metric"] = args.selection
     report["best_selection_score"] = best
+    report["selected"] = selected
+    if swa_summary is not None:
+        report["swa"] = swa_summary
     report_path = args.report_dir / "training.json"
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    print(f"Best epoch: {best_epoch}; saved {args.model}", flush=True)
+    selected_label = f"SWA({selected['epochs']})" if selected["kind"] == "swa" else f"epoch {best_epoch}"
+    print(f"Selected {selected_label}; saved {args.model}", flush=True)
 
 
 if __name__ == "__main__":
