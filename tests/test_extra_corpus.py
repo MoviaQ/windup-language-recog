@@ -64,27 +64,41 @@ class BuilderSmolTest(unittest.TestCase):
                 code = "pl" if index % 2 == 0 else "de"
                 # text_key drops digits, so the unique part must be letters.
                 token = chr(97 + index // 26) + chr(97 + index % 26)
-                lines.append(json.dumps({
-                    "sl": "en", "tl": code,
-                    "src": f"Source sentence {token}.",
-                    "trg": "Zdanie {} po {}.".format(
-                        token, "polsku" if code == "pl" else "niemiecku"
-                    ),
-                }, ensure_ascii=False))
+                lines.append(
+                    json.dumps(
+                        {
+                            "sl": "en",
+                            "tl": code,
+                            "src": f"Source sentence {token}.",
+                            "trg": "Zdanie {} po {}.".format(token, "polsku" if code == "pl" else "niemiecku"),
+                        },
+                        ensure_ascii=False,
+                    )
+                )
             (smol / "pl_de.jsonl").write_text("\n".join(lines), encoding="utf-8")
             flores = root / "flores.csv"
             flores.write_text("text,language\n", encoding="utf-8")
             output = root / "out"
-            exit_code = build_main([
-                "--openlid-dir", str(empty),
-                "--smol-dir", str(root / "smol"),
-                "--out", str(output),
-                "--languages", str(ROOT / "data" / "languages.json"),
-                "--flores-csv", str(flores),
-                "--cap", "10",
-                "--valid-per-language", "2",
-                "--min-chars", "3",
-            ])
+            exit_code = build_main(
+                [
+                    "--openlid-dir",
+                    str(empty),
+                    "--smol-dir",
+                    str(root / "smol"),
+                    "--out",
+                    str(output),
+                    "--languages",
+                    str(ROOT / "data" / "languages.json"),
+                    "--flores-csv",
+                    str(flores),
+                    "--cap",
+                    "10",
+                    "--valid-per-language",
+                    "2",
+                    "--min-chars",
+                    "3",
+                ]
+            )
             self.assertEqual(exit_code, 0)
             manifest = json.loads((output / "manifest.json").read_text(encoding="utf-8"))
             total = manifest["train_rows"] + manifest["valid_rows"]

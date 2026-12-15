@@ -138,17 +138,25 @@ def main() -> None:
     print(f"total feature occurrences (model-visible, words x{args.word_repeat}): {total_occurrences}")
     print(f"distinct features: {n_distinct} (n-grams: {ngram_distinct}, words: {word_distinct})")
     print(f"buckets used: {n_used_buckets} / {buckets} ({100 * n_used_buckets / buckets:.1f}%)")
-    print(f"colliding buckets (>1 distinct feature): {n_colliding_buckets} "
-          f"({100 * n_colliding_buckets / n_used_buckets:.2f}% of used)")
-    print(f"occurrences landing in colliding buckets: {colliding_occ} "
-          f"({100 * colliding_occ / total_occurrences:.2f}% of all)")
-    print("colliding-bucket types: "
-          f"mixed word<->n-gram: {mixed} ({100 * mixed / n_colliding_buckets:.1f}%), "
-          f"n-gram-only: {ngram_only} ({100 * ngram_only / n_colliding_buckets:.1f}%), "
-          f"word-only: {word_only} ({100 * word_only / n_colliding_buckets:.1f}%)")
-    print(f"occurrences in mixed buckets: {mixed_occ} "
-          f"({100 * mixed_occ / total_occurrences:.2f}% of all, "
-          f"{100 * mixed_occ / colliding_occ:.1f}% of colliding)")
+    print(
+        f"colliding buckets (>1 distinct feature): {n_colliding_buckets} "
+        f"({100 * n_colliding_buckets / n_used_buckets:.2f}% of used)"
+    )
+    print(
+        f"occurrences landing in colliding buckets: {colliding_occ} "
+        f"({100 * colliding_occ / total_occurrences:.2f}% of all)"
+    )
+    print(
+        "colliding-bucket types: "
+        f"mixed word<->n-gram: {mixed} ({100 * mixed / n_colliding_buckets:.1f}%), "
+        f"n-gram-only: {ngram_only} ({100 * ngram_only / n_colliding_buckets:.1f}%), "
+        f"word-only: {word_only} ({100 * word_only / n_colliding_buckets:.1f}%)"
+    )
+    print(
+        f"occurrences in mixed buckets: {mixed_occ} "
+        f"({100 * mixed_occ / total_occurrences:.2f}% of all, "
+        f"{100 * mixed_occ / colliding_occ:.1f}% of colliding)"
+    )
 
     # Top-N most frequent features that share their bucket with another feature.
     colliding_keys = {m for members in colliding.values() for m in members}
@@ -161,8 +169,10 @@ def main() -> None:
         members = colliding[bucket]
         others = sorted(((feature_counts[m], m) for m in members if m != key), reverse=True)[:3]
         others_s = ", ".join(f"{m!r}x{c}" for c, m in others)
-        print(f"{rank:2d}. {key!r} x{feature_counts[key]} -> bucket {bucket} "
-              f"({len(members)} features; top co-residents: {others_s})")
+        print(
+            f"{rank:2d}. {key!r} x{feature_counts[key]} -> bucket {bucket} "
+            f"({len(members)} features; top co-residents: {others_s})"
+        )
 
 
 if __name__ == "__main__":

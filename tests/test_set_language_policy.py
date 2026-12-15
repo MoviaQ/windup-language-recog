@@ -24,16 +24,27 @@ def tiny_model(path: Path, calibration: dict) -> None:
     """Two-bucket model: enough to load, cheap to write."""
     meta = {
         "languages": ["en", "pl"],
-        "members": [{"config": {"buckets": 8, "embedding_dim": 4, "ngram_max": 1,
-                                "word_features": False, "hidden_dim": 0,
-                                "preprocessing": "none"}}],
+        "members": [
+            {
+                "config": {
+                    "buckets": 8,
+                    "embedding_dim": 4,
+                    "ngram_max": 1,
+                    "word_features": False,
+                    "hidden_dim": 0,
+                    "preprocessing": "none",
+                }
+            }
+        ],
         "calibration": calibration,
     }
-    arrays = [{
-        "embedding.weight": np.zeros((8, 4), dtype=np.float32),
-        "classifier.weight": np.zeros((2, 4), dtype=np.float32),
-        "classifier.bias": np.zeros(2, dtype=np.float32),
-    }]
+    arrays = [
+        {
+            "embedding.weight": np.zeros((8, 4), dtype=np.float32),
+            "classifier.weight": np.zeros((2, 4), dtype=np.float32),
+            "classifier.bias": np.zeros(2, dtype=np.float32),
+        }
+    ]
     numpy_runtime.save_npz(path, meta, arrays)
 
 
@@ -43,8 +54,10 @@ class SetLanguagePolicyTest(unittest.TestCase):
         self.addCleanup(self.dir.cleanup)
         self.root = Path(self.dir.name)
         self.source = self.root / "model.npz"
-        tiny_model(self.source, {"temperature": 1.0, "min_confidence": 0.9,
-                                 "min_margin_by_length": {"short": 0.9, "long": 0.9}})
+        tiny_model(
+            self.source,
+            {"temperature": 1.0, "min_confidence": 0.9, "min_margin_by_length": {"short": 0.9, "long": 0.9}},
+        )
 
     def test_adds_per_language_keys_and_keeps_weights(self):
         out = self.root / "out.npz"
@@ -57,8 +70,7 @@ class SetLanguagePolicyTest(unittest.TestCase):
                 if name == numpy_runtime.META_KEY:
                     continue
                 np.testing.assert_array_equal(before[name], after[name])
-            self.assertNotEqual(bytes(before[numpy_runtime.META_KEY]),
-                                bytes(after[numpy_runtime.META_KEY]))
+            self.assertNotEqual(bytes(before[numpy_runtime.META_KEY]), bytes(after[numpy_runtime.META_KEY]))
 
     def test_refuses_to_overwrite_input_or_existing_output(self):
         with self.assertRaises(ValueError):
@@ -88,8 +100,7 @@ class SetLanguagePolicyTest(unittest.TestCase):
 
     def test_cli_reports_errors_without_writing(self):
         out = self.root / "cli.npz"
-        code = main(["--input", str(self.source), "--output", str(out),
-                     "--min-confidence-by-language", '{"xx": 0.5}'])
+        code = main(["--input", str(self.source), "--output", str(out), "--min-confidence-by-language", '{"xx": 0.5}'])
         self.assertEqual(code, 1)
         self.assertFalse(out.exists())
 
@@ -110,21 +121,20 @@ class PerLanguageDecisionTest(unittest.TestCase):
         # Flat model: both classes get probability 0.5, so margin is 0.
         strict = self.build({"temperature": 1.0, "min_margin_by_length": {"short": 0.5}})
         self.assertTrue(strict.decide("hello").uncertain)
-        relaxed = self.build({"temperature": 1.0, "min_margin_by_length": {"short": 0.5},
-                              "min_margin_by_language": {"en": 0.0}})
+        relaxed = self.build(
+            {"temperature": 1.0, "min_margin_by_length": {"short": 0.5}, "min_margin_by_language": {"en": 0.0}}
+        )
         self.assertFalse(relaxed.decide("hello").uncertain)
 
     def test_per_language_confidence_cutoff(self):
         strict = self.build({"temperature": 1.0, "min_confidence": 0.9})
         self.assertTrue(strict.decide("hello").uncertain)
-        relaxed = self.build({"temperature": 1.0, "min_confidence": 0.9,
-                              "min_confidence_by_language": {"en": 0.1}})
+        relaxed = self.build({"temperature": 1.0, "min_confidence": 0.9, "min_confidence_by_language": {"en": 0.1}})
         self.assertFalse(relaxed.decide("hello").uncertain)
 
     def test_other_languages_keep_the_global_policy(self):
         # Flat model: every text scores 0.5/0.5, so argmax is always index 0.
-        detector = self.build({"temperature": 1.0, "min_confidence": 0.9,
-                               "min_confidence_by_language": {"pl": 0.1}})
+        detector = self.build({"temperature": 1.0, "min_confidence": 0.9, "min_confidence_by_language": {"pl": 0.1}})
         decision = detector.decide("hello")
         self.assertEqual(decision.best_language, "en")
         self.assertTrue(decision.uncertain)
@@ -140,17 +150,21 @@ class PolicyResolutionTest(unittest.TestCase):
     """Most-specific-wins order for both cutoffs and floors."""
 
     def test_confidence_global_language_group(self):
-        calibration = {"min_confidence": 0.9,
-                       "min_confidence_by_language": {"en": 0.5},
-                       "min_confidence_by_language_and_length": {"en": {"short": 0.7}}}
+        calibration = {
+            "min_confidence": 0.9,
+            "min_confidence_by_language": {"en": 0.5},
+            "min_confidence_by_language_and_length": {"en": {"short": 0.7}},
+        }
         self.assertEqual(_confidence_cutoff(calibration, "pl", "short"), 0.9)
         self.assertEqual(_confidence_cutoff(calibration, "en", "long"), 0.5)
         self.assertEqual(_confidence_cutoff(calibration, "en", "short"), 0.7)
 
     def test_margin_length_language_group(self):
-        calibration = {"min_margin_by_length": {"short": 0.9},
-                       "min_margin_by_language": {"en": 0.3},
-                       "min_margin_by_language_and_length": {"en": {"short": 0.1}}}
+        calibration = {
+            "min_margin_by_length": {"short": 0.9},
+            "min_margin_by_language": {"en": 0.3},
+            "min_margin_by_language_and_length": {"en": {"short": 0.1}},
+        }
         self.assertEqual(_margin_floor(calibration, "pl", "short"), 0.9)
         self.assertEqual(_margin_floor(calibration, "en", "long"), 0.3)
         self.assertEqual(_margin_floor(calibration, "en", "short"), 0.1)

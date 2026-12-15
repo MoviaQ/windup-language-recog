@@ -119,11 +119,13 @@ def run_fresh_pairs() -> tuple[str, list[tuple[str, str]]]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__,
-                                     formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--predictions", type=Path,
-                        help="per-item predictions JSONL from evaluate_flores "
-                        "--predictions-out (default: auto-detect, else fresh inference)")
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument(
+        "--predictions",
+        type=Path,
+        help="per-item predictions JSONL from evaluate_flores "
+        "--predictions-out (default: auto-detect, else fresh inference)",
+    )
     args = parser.parse_args()
     if args.predictions is not None:
         source, pairs = str(args.predictions), load_jsonl_pairs(args.predictions)

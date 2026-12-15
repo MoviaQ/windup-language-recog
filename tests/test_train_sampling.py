@@ -47,13 +47,21 @@ class TemperatureSamplingTests(unittest.TestCase):
 )
 class StreamingDatasetTests(unittest.TestCase):
     CONFIG = {
-        "buckets": 4096, "ngrams": [1, 2, 3], "word_features": True,
-        "preprocessing": "ticket_v2", "embedding_dim": 16, "arch": "mlp",
+        "buckets": 4096,
+        "ngrams": [1, 2, 3],
+        "word_features": True,
+        "preprocessing": "ticket_v2",
+        "embedding_dim": 16,
+        "arch": "mlp",
     }
 
     def test_streaming_batches_equal_cached_batches(self):
-        rows = [("Dzień dobry, jak się masz?", "pl"), ("Good morning, how are you?", "en"),
-                ("Guten Morgen, wie geht es?", "de"), ("Ahoj, jak se máš dnes?", "cs")] * 5
+        rows = [
+            ("Dzień dobry, jak się masz?", "pl"),
+            ("Good morning, how are you?", "en"),
+            ("Guten Morgen, wie geht es?", "de"),
+            ("Ahoj, jak se máš dnes?", "cs"),
+        ] * 5
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "train.csv"
             with path.open("w", encoding="utf-8", newline="") as stream:

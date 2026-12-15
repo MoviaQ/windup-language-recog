@@ -12,9 +12,7 @@ import ticket_patterns as patterns
 # used: in scripts written without spaces (Japanese, Chinese, Thai) a `\w+`
 # run spans the whole clause, so one embedded "802.11n" erased the sentence.
 _ID = r"[0-9A-Za-z_À-ɏ]"
-_TECHNICAL_ID = re.compile(
-    rf"(?<!{_ID})(?:(?={_ID}*[A-Za-z])(?={_ID}*\d){_ID}+|{_ID}+_{_ID}+)(?!{_ID})"
-)
+_TECHNICAL_ID = re.compile(rf"(?<!{_ID})(?:(?={_ID}*[A-Za-z])(?={_ID}*\d){_ID}+|{_ID}+_{_ID}+)(?!{_ID})")
 
 
 def normalize_ticket_text(text: str) -> str:
@@ -60,9 +58,7 @@ def select_request_source(description: str = "") -> str:
 
 def has_request_substance(cleaned: str) -> bool:
     """True when cleaned text carries the request (body beats title)."""
-    return sum(word.isalpha() for word in cleaned.split()) >= 3 or sum(
-        char.isalpha() for char in cleaned
-    ) >= 12
+    return sum(word.isalpha() for word in cleaned.split()) >= 3 or sum(char.isalpha() for char in cleaned) >= 12
 
 
 def extract_ticket_text(title: str, description: str = "") -> str:

@@ -64,8 +64,7 @@ class SubsetTests(unittest.TestCase):
             labels_path.write_text(json.dumps(["de", "en"]), encoding="utf-8")
             output = io.StringIO()
             with redirect_stdout(output):
-                code = main(["--report", str(report_path), "--group", f"old={labels_path}",
-                             "--slice", "full"])
+                code = main(["--report", str(report_path), "--group", f"old={labels_path}", "--slice", "full"])
         self.assertEqual(code, 0)
         self.assertIn("| ours | old | 2 | 20 | 83.33 |", output.getvalue())
 

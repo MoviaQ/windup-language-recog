@@ -95,9 +95,7 @@ def invert_mapping(mapping: dict[str, tuple[str, ...]]) -> dict[str, str]:
     return inverse
 
 
-def marginalise(
-    labels: Sequence[str], probabilities: Sequence[float], inverse: dict[str, str]
-) -> dict[str, float]:
+def marginalise(labels: Sequence[str], probabilities: Sequence[float], inverse: dict[str, str]) -> dict[str, float]:
     """Sum teacher probabilities over every label that belongs to one of our codes."""
     scores: dict[str, float] = defaultdict(float)
     for label, probability in zip(labels, probabilities):
@@ -167,11 +165,7 @@ def classify(
     elif code == given and mass >= threshold:
         bucket = AGREE
     elif code is not None and mass >= threshold:
-        bucket = (
-            DISAGREE_AMBIGUOUS
-            if frozenset({given, code}) in ambiguous
-            else DISAGREE_SUPPORTED
-        )
+        bucket = DISAGREE_AMBIGUOUS if frozenset({given, code}) in ambiguous else DISAGREE_SUPPORTED
     else:
         bucket = UNCERTAIN
     return Verdict(bucket, code, mass, top_label, top_probability)
@@ -227,9 +221,7 @@ class StratifiedReservoir:
 
     def samples(self) -> list[Sample]:
         rows = [
-            Sample(language, text, stable_digest(text))
-            for language, heap in self._heaps.items()
-            for _, text in heap
+            Sample(language, text, stable_digest(text)) for language, heap in self._heaps.items() for _, text in heap
         ]
         rows.sort(key=lambda row: (row.language, row.digest))
         return rows
@@ -290,9 +282,7 @@ def audit(
     disagreements: list[dict] = []
     for sample in samples:
         labels, probabilities = teacher(sample.text)
-        verdict = classify(
-            sample.language, labels, probabilities, inverse, threshold, ambiguous
-        )
+        verdict = classify(sample.language, labels, probabilities, inverse, threshold, ambiguous)
         group = length_group(sample.text)
         by_length[group]["rows"] += 1
         by_length[group][verdict.bucket] += 1
@@ -341,8 +331,8 @@ def summarise_lengths(by_length: dict[str, Counter]) -> dict[str, dict]:
             "rows": counts["rows"],
             **{bucket: counts[bucket] for bucket in BUCKETS},
             "confident_rate": round(
-                (counts[AGREE] + counts[DISAGREE_SUPPORTED]
-                 + counts[DISAGREE_AMBIGUOUS] + counts[DISAGREE_UNSUPPORTED]) / rows,
+                (counts[AGREE] + counts[DISAGREE_SUPPORTED] + counts[DISAGREE_AMBIGUOUS] + counts[DISAGREE_UNSUPPORTED])
+                / rows,
                 4,
             ),
         }
@@ -360,9 +350,7 @@ def summarise(per_language: dict[str, Counter]) -> dict:
             "rows": counts["rows"],
             **{bucket: counts[bucket] for bucket in BUCKETS},
             "agree_rate": round(counts[AGREE] / rows, 4),
-            "suspicious_rate": round(
-                (counts[DISAGREE_SUPPORTED] + counts[DISAGREE_UNSUPPORTED]) / rows, 4
-            ),
+            "suspicious_rate": round((counts[DISAGREE_SUPPORTED] + counts[DISAGREE_UNSUPPORTED]) / rows, 4),
             "ambiguous_rate": round(counts[DISAGREE_AMBIGUOUS] / rows, 4),
             "our_disagrees_with_label": counts["our_disagrees_with_label"],
             "both_disagree_with_label": counts["both_disagree_with_label"],
@@ -414,8 +402,7 @@ def check_teacher_labels(
     unknown = sorted({label for labels in mapping.values() for label in labels} - known)
     if unknown and not allow_unknown:
         raise ValueError(
-            "teacher does not contain mapped labels (GlotLID version mismatch?): "
-            + ", ".join(unknown[:10])
+            "teacher does not contain mapped labels (GlotLID version mismatch?): " + ", ".join(unknown[:10])
         )
     return unknown
 
@@ -457,21 +444,19 @@ def load_our_model(path: Path) -> Callable[[str], tuple[str, float]]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--csv", type=Path, action="append", required=True,
-                        help="training CSV with text,language; repeatable")
-    parser.add_argument("--teacher", type=Path, required=True,
-                        help="GlotLID or another fastText .bin teacher")
+    parser.add_argument(
+        "--csv", type=Path, action="append", required=True, help="training CSV with text,language; repeatable"
+    )
+    parser.add_argument("--teacher", type=Path, required=True, help="GlotLID or another fastText .bin teacher")
     parser.add_argument("--out", type=Path, required=True, help="report directory")
     parser.add_argument("--mapping", type=Path, default=DEFAULT_MAPPING)
     parser.add_argument("--languages", type=Path, default=LANGUAGES_FILE)
     parser.add_argument("--per-language", type=int, default=200)
     parser.add_argument("--teacher-top-k", type=int, default=20)
     parser.add_argument("--threshold", type=float, default=DEFAULT_THRESHOLD)
-    parser.add_argument("--model", type=Path,
-                        help="optional .npz/.pt to compare our own prediction")
+    parser.add_argument("--model", type=Path, help="optional .npz/.pt to compare our own prediction")
     parser.add_argument("--max-disagreements", type=int, default=5000)
-    parser.add_argument("--limit-rows", type=int, default=None,
-                        help="read only the first N rows (smoke test)")
+    parser.add_argument("--limit-rows", type=int, default=None, help="read only the first N rows (smoke test)")
     parser.add_argument("--allow-unknown-labels", action="store_true")
     parser.add_argument(
         "--ambiguous-pairs",
@@ -507,18 +492,14 @@ def main(argv: list[str] | None = None) -> int:
         reservoir.add(row["language"], row["text"])
     samples = reservoir.samples()
 
-    result = audit(
-        samples, teacher, inverse, args.threshold, ambiguous, our_model
-    )
+    result = audit(samples, teacher, inverse, args.threshold, ambiguous, our_model)
     per_language = result.per_language
     report = {
         "tool": "tools/audit_label_noise.py",
         "teacher": str(args.teacher),
         "teacher_top_k": args.teacher_top_k,
         "threshold": args.threshold,
-        "ambiguous_pairs": sorted(
-            ":".join(sorted(pair)) for pair in ambiguous
-        ),
+        "ambiguous_pairs": sorted(":".join(sorted(pair)) for pair in ambiguous),
         "sampling": {
             "per_language": args.per_language,
             "method": "smallest blake2b digest per language",
@@ -536,22 +517,15 @@ def main(argv: list[str] | None = None) -> int:
         },
         "totals": {
             "rows": len(samples),
-            **{
-                bucket: sum(counts[bucket] for counts in per_language.values())
-                for bucket in BUCKETS
-            },
+            **{bucket: sum(counts[bucket] for counts in per_language.values()) for bucket in BUCKETS},
         },
         "per_language": summarise(per_language),
         "by_length": summarise_lengths(result.by_length),
         "top_confusions": top_confusions(result.confusions),
     }
     args.out.mkdir(parents=True, exist_ok=True)
-    (args.out / "report.json").write_text(
-        json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
-    )
-    written = write_disagreements(
-        args.out / "disagreements.csv", result.disagreements, args.max_disagreements
-    )
+    (args.out / "report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    written = write_disagreements(args.out / "disagreements.csv", result.disagreements, args.max_disagreements)
 
     totals = report["totals"]
     if totals["rows"]:

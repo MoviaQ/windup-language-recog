@@ -26,10 +26,13 @@ from language_detector import LanguageDetector
 
 model = LanguageDetector("model.npz")
 code = model.predict("Potrzebuję pomocy ze zmianą hasła.")
-codes = model.predict_many([
-    "Please reset my password.",
-    "Bitte setzen Sie mein Passwort zurück.",
-], batch_size=128)
+codes = model.predict_many(
+    [
+        "Please reset my password.",
+        "Bitte setzen Sie mein Passwort zurück.",
+    ],
+    batch_size=128,
+)
 ```
 
 Loading weights for every request wastes time. Construct one detector and reuse it. Check `model.languages` for supported codes. Japanese is `ja`; `jp` is a country code.

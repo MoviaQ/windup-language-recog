@@ -17,16 +17,12 @@ WINDOWS_PATH = re.compile(r"[A-Za-z]:\\\S+")
 NUMBER_SEQUENCE = re.compile(r"\b\d+(?:[.:/-]\d+)*\b")
 
 # select_request_source
-SERVICE_REQUEST_HEADER = re.compile(
-    r"^\s*Following Service Request.*?Users Comment:\s*", re.DOTALL | re.IGNORECASE
-)
+SERVICE_REQUEST_HEADER = re.compile(r"^\s*Following Service Request.*?Users Comment:\s*", re.DOTALL | re.IGNORECASE)
 SYSTEM_BANNER = re.compile(r"-{5,}\s*System:.*?-{5,}", re.DOTALL | re.IGNORECASE)
 ENVELOPE_START = re.compile(r"\s*(?:From|Von):", re.IGNORECASE)
 ENVELOPE_SEPARATOR = re.compile(r"\s---\s")
 SUBJECT = re.compile(r"\b(?:Subject|Betreff):", re.IGNORECASE)
-GREETING = re.compile(
-    r"\b(?:Hi|Dear|Hello|Hallo|Guten Morgen|Guten Tag|Ahoj)\b", re.IGNORECASE
-)
+GREETING = re.compile(r"\b(?:Hi|Dear|Hello|Hallo|Guten Morgen|Guten Tag|Ahoj)\b", re.IGNORECASE)
 QUOTED_REPLY = re.compile(r"-{8,}\s*(?=From:|Von:|发件人:)", re.IGNORECASE)
 SIGN_OFF = re.compile(
     r"(?<!\w)(?:Best regards|Freundliche Grüße|Mit freundlichen Grüßen|"

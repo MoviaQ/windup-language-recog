@@ -27,14 +27,26 @@ class BuildTests(unittest.TestCase):
         self.existing = {"en": {"name": "English"}}
         self.flores = {"en": "eng_Latn"}
         self.inventory = [
-            {"code": "zul", "primary_flores": "zul_Latn", "madlad_code": "zu", "wiki_code": "zu", "tatoeba_bytes": "10", "openlid_files": "data/zul_Latn.parquet"},
-            {"code": "ace", "primary_flores": "ace_Latn", "madlad_code": "ace", "wiki_code": "ace", "tatoeba_bytes": "0", "openlid_files": "data/ace_Latn.parquet"},
+            {
+                "code": "zul",
+                "primary_flores": "zul_Latn",
+                "madlad_code": "zu",
+                "wiki_code": "zu",
+                "tatoeba_bytes": "10",
+                "openlid_files": "data/zul_Latn.parquet",
+            },
+            {
+                "code": "ace",
+                "primary_flores": "ace_Latn",
+                "madlad_code": "ace",
+                "wiki_code": "ace",
+                "tatoeba_bytes": "0",
+                "openlid_files": "data/ace_Latn.parquet",
+            },
         ]
 
     def test_appends_new_labels_after_existing_in_sorted_order(self):
-        languages, document = build_label_set(
-            self.existing, self.inventory, self.flores
-        )
+        languages, document = build_label_set(self.existing, self.inventory, self.flores)
         self.assertEqual(list(languages), ["en", "ace", "zu"])
         self.assertEqual(document["labels"]["zu"], "zul_Latn")
         self.assertEqual(document["flores"]["ace_Latn"], "ace")
@@ -44,7 +56,14 @@ class BuildTests(unittest.TestCase):
 
     def test_wikipedia_edition_alias_when_inventory_has_no_code(self):
         inventory = [
-            {"code": "yue", "primary_flores": "yue_Hant", "madlad_code": "", "wiki_code": "", "tatoeba_bytes": "0", "openlid_files": ""},
+            {
+                "code": "yue",
+                "primary_flores": "yue_Hant",
+                "madlad_code": "",
+                "wiki_code": "",
+                "tatoeba_bytes": "0",
+                "openlid_files": "",
+            },
         ]
         _, document = build_label_set(self.existing, inventory, self.flores)
         self.assertEqual(document["sources"]["yue"]["wikipedia"], "zh-yue")
@@ -65,7 +84,16 @@ class BuildTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_label_set(
                 {"ace": {"name": "Achinese"}},
-                [{"code": "ace", "primary_flores": "ace_Latn", "madlad_code": "", "wiki_code": "", "tatoeba_bytes": "0", "openlid_files": ""}],
+                [
+                    {
+                        "code": "ace",
+                        "primary_flores": "ace_Latn",
+                        "madlad_code": "",
+                        "wiki_code": "",
+                        "tatoeba_bytes": "0",
+                        "openlid_files": "",
+                    }
+                ],
                 {"ace": "ace_Latn"},
             )
 
@@ -84,5 +112,4 @@ class ShippedLabelSetTests(unittest.TestCase):
         for code in ("acm", "ajp", "apc"):
             self.assertNotIn(code, languages)
             self.assertNotIn(code, document["labels"])
-        self.assertEqual(document["files"]["ar"],
-                         ["arb_Arab", "acm_Arab", "ajp_Arab", "apc_Arab"])
+        self.assertEqual(document["files"]["ar"], ["arb_Arab", "acm_Arab", "ajp_Arab", "apc_Arab"])

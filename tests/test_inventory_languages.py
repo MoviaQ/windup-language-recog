@@ -45,8 +45,12 @@ class RowTests(unittest.TestCase):
         wikipedia = {"ace": "ace", "abc": "abc"}
         tatoeba = {"ace": 50, "abc": None}
         rows = build_rows(
-            flores, skip=set(), openlid=openlid, madlad=madlad,
-            wikipedia=wikipedia, tatoeba=tatoeba,
+            flores,
+            skip=set(),
+            openlid=openlid,
+            madlad=madlad,
+            wikipedia=wikipedia,
+            tatoeba=tatoeba,
         )
         by_code = {row["code"]: row for row in rows}
         self.assertEqual(by_code["ace"]["non_flores_sources"], 4)
@@ -56,8 +60,12 @@ class RowTests(unittest.TestCase):
 
     def test_skip_removes_codes(self):
         rows = build_rows(
-            {"ace": ["ace_Latn"], "eng": ["eng_Latn"]}, skip={"ace"},
-            openlid={}, madlad={}, wikipedia={}, tatoeba={},
+            {"ace": ["ace_Latn"], "eng": ["eng_Latn"]},
+            skip={"ace"},
+            openlid={},
+            madlad={},
+            wikipedia={},
+            tatoeba={},
         )
         self.assertEqual([row["code"] for row in rows], ["eng"])
 

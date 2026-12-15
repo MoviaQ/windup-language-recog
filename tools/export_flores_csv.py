@@ -19,10 +19,10 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--flores-dir", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--languages-file", type=Path,
-                        help="label list (default: data/languages.json, the 100-code model)")
-    parser.add_argument("--flores-map", type=Path,
-                        help="label -> FLORES map (data/flores188_map.json)")
+    parser.add_argument(
+        "--languages-file", type=Path, help="label list (default: data/languages.json, the 100-code model)"
+    )
+    parser.add_argument("--flores-map", type=Path, help="label -> FLORES map (data/flores188_map.json)")
     args = parser.parse_args(argv)
     languages = configure(args.languages_file, args.flores_map)
     missing = check_coverage(args.flores_dir, "dev", languages)

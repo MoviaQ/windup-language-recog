@@ -59,10 +59,11 @@ Sygnatury z dokumentacji Pythona [12]:
 
 ```python
 import fasttext
+
 model = fasttext.load_model("lid.176.ftz")
-labels, probs = model.predict("Bonjour tout le monde")        # (('__label__fr',), array([0.98]))
-labels, probs = model.predict(["tekst 1", "tekst 2"], k=3)     # batch
-labels, probs = model.predict(text, k=1, threshold=0.5)        # odrzuca etykiety poniżej progu
+labels, probs = model.predict("Bonjour tout le monde")  # (('__label__fr',), array([0.98]))
+labels, probs = model.predict(["tekst 1", "tekst 2"], k=3)  # batch
+labels, probs = model.predict(text, k=1, threshold=0.5)  # odrzuca etykiety poniżej progu
 ```
 
 - Brak klasy "unknown": zawsze jest jakaś etykieta z 176 (modele `lid.176.*`) [13].
@@ -84,11 +85,11 @@ detector = (
     .with_preloaded_language_models()
     .build()
 )
-detector.detect_language_of(text)                  # Language | None
-detector.detect_multiple_languages_of(text)        # list[DetectionResult(start_index, end_index, word_count, language)]
+detector.detect_language_of(text)  # Language | None
+detector.detect_multiple_languages_of(text)  # list[DetectionResult(start_index, end_index, word_count, language)]
 detector.compute_language_confidence_values(text)  # list[ConfidenceValue(language, value)] malejąco
 detector.compute_language_confidence(text, Language.ENGLISH)  # float
-detector.detect_languages_in_parallel_of(texts)    # list[Language | None]
+detector.detect_languages_in_parallel_of(texts)  # list[Language | None]
 detector.detect_multiple_languages_in_parallel_of(texts)
 detector.compute_language_confidence_values_in_parallel(texts)
 detector.unload_language_models()
@@ -108,6 +109,7 @@ Binding Pythona [2]:
 
 ```python
 import gcld3
+
 detector = gcld3.NNetLanguageIdentifier(min_num_bytes=0, max_num_bytes=1000)
 result = detector.FindLanguage(text)
 # Result(language='en', probability=0.97, is_reliable=True, proportion=1.0)
@@ -136,9 +138,10 @@ Stałe z nagłówka i źródła C++ [1], potwierdzone lokalnie przez binding [2]
 
 ```python
 from langdetect import detect, detect_langs, DetectorFactory
-DetectorFactory.seed = 0          # bez tego wynik niedeterministyczny
-detect(text)                     # "pl" albo LangDetectException
-detect_langs(text)               # [pl:0.99, en:0.005, ...] (lista Language(lang, prob))
+
+DetectorFactory.seed = 0  # bez tego wynik niedeterministyczny
+detect(text)  # "pl" albo LangDetectException
+detect_langs(text)  # [pl:0.99, en:0.005, ...] (lista Language(lang, prob))
 ```
 
 - 55 języków, port z 2014, ostatnie wydanie 2021 [7].
@@ -228,9 +231,15 @@ Reguły:
 
 ```python
 UndReason = Literal[
-    "empty_text", "no_letters", "too_short", "member_disagreement",
-    "ambiguous_word", "language_not_allowed", "low_margin",
-    "low_confidence", "guard_veto",
+    "empty_text",
+    "no_letters",
+    "too_short",
+    "member_disagreement",
+    "ambiguous_word",
+    "language_not_allowed",
+    "low_margin",
+    "low_confidence",
+    "guard_veto",
 ]
 ```
 
@@ -258,27 +267,50 @@ class LanguageDetector:
     def predict_many(self, texts: Sequence[str], batch_size: int = 128) -> list[str]: ...
 
     def predict_details(
-        self, text: str, *, top_k: int = 1,
+        self,
+        text: str,
+        *,
+        top_k: int = 1,
         allowed_languages: Collection[str] | None = None,
     ) -> Detection: ...
     def predict_many_details(
-        self, texts: Sequence[str], *, batch_size: int = 128, top_k: int = 1,
+        self,
+        texts: Sequence[str],
+        *,
+        batch_size: int = 128,
+        top_k: int = 1,
         allowed_languages: Collection[str] | None = None,
     ) -> list[Detection]: ...
 
     def predict_ticket(
-        self, title: str, description: str = "", *, allow_uncertain: bool = False,
+        self,
+        title: str,
+        description: str = "",
+        *,
+        allow_uncertain: bool = False,
     ) -> str: ...
     def predict_ticket_details(
-        self, title: str, description: str = "", *, top_k: int = 1,
+        self,
+        title: str,
+        description: str = "",
+        *,
+        top_k: int = 1,
         allowed_languages: Collection[str] | None = None,
     ) -> Detection: ...
 
     def predict_guarded_ticket(
-        self, title: str, description: str = "", *, cutoff: float = 0.65,
+        self,
+        title: str,
+        description: str = "",
+        *,
+        cutoff: float = 0.65,
     ) -> str: ...
     def predict_guarded_ticket_details(
-        self, title: str, description: str = "", *, cutoff: float = 0.65,
+        self,
+        title: str,
+        description: str = "",
+        *,
+        cutoff: float = 0.65,
         top_k: int = 1,
     ) -> GuardedDetection: ...
 
@@ -290,13 +322,15 @@ class LanguageDetector:
 ```python
 from typing import TypedDict
 
+
 class Candidate(TypedDict):
     language: str
     score: float
 
+
 class Detection(TypedDict):
     schema_version: int
-    language: str                  # etykieta albo "und"
+    language: str  # etykieta albo "und"
     best_language: str
     confidence: float
     margin: float
@@ -308,8 +342,10 @@ class Detection(TypedDict):
     truncated: bool
     model_version: str
 
+
 class GuardedDetection(Detection):
     guard: "GuardInfo"
+
 
 class GuardInfo(TypedDict):
     cutoff: float
@@ -317,11 +353,12 @@ class GuardInfo(TypedDict):
     sentences_scored: int
     veto: "VetoInfo | None"
 
+
 class VetoInfo(TypedDict):
-    start: int          # offset w przygotowanym tekście, nie w oryginale
+    start: int  # offset w przygotowanym tekście, nie w oryginale
     end: int
     language: str
-    confidence: float   # bez zwracania treści zdania
+    confidence: float  # bez zwracania treści zdania
 ```
 
 ### 3.3 Semantyka
@@ -476,6 +513,7 @@ Model czytany przez `importlib.resources` [32], nie przez `__file__`:
 
 ```python
 from importlib.resources import files
+
 with files("windup_lang.data").joinpath("model.npz").open("rb") as f:
     meta, model = load_model(f)
 ```

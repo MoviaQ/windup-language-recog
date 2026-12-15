@@ -47,11 +47,11 @@ def benchmark_keys(directory: Path) -> dict[str, str]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__,
-                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--benchmark-dir", type=Path, required=True)
-    parser.add_argument("--corpus", type=Path, action="append", required=True,
-                        help="training CSV(s) with text,language; repeatable")
+    parser.add_argument(
+        "--corpus", type=Path, action="append", required=True, help="training CSV(s) with text,language; repeatable"
+    )
     parser.add_argument("--output", type=Path)
     args = parser.parse_args(argv)
     keys = benchmark_keys(args.benchmark_dir)
@@ -78,8 +78,7 @@ def main(argv: list[str] | None = None) -> int:
     print("by corpus label:", hits.most_common(15))
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n",
-                               encoding="utf-8")
+        args.output.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         print(f"wrote {args.output}")
     return 0
 

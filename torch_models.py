@@ -12,6 +12,7 @@ from torch import nn
 
 from language_detector import BUCKETS, encode
 
+
 def batch(texts: list[str], **encoding_options) -> tuple[torch.Tensor, torch.Tensor]:
     ids, offsets = [], []
     for text in texts:
@@ -28,9 +29,7 @@ class LanguageModel(nn.Module):
         self.embedding = nn.EmbeddingBag(buckets, embedding_dim, mode="mean")
         self.classifier = nn.Linear(embedding_dim, languages)
 
-    def forward(
-        self, ids: torch.Tensor, offsets: torch.Tensor, return_embedding: bool = False
-    ):
+    def forward(self, ids: torch.Tensor, offsets: torch.Tensor, return_embedding: bool = False):
         embedding = self.embedding(ids, offsets)
         logits = self.classifier(embedding)
         return (logits, embedding) if return_embedding else logits
@@ -52,9 +51,7 @@ class LanguageModelMLP(nn.Module):
         self.activation = nn.ReLU()
         self.classifier = nn.Linear(hidden_dim, languages)
 
-    def forward(
-        self, ids: torch.Tensor, offsets: torch.Tensor, return_embedding: bool = False
-    ):
+    def forward(self, ids: torch.Tensor, offsets: torch.Tensor, return_embedding: bool = False):
         embedding = self.embedding(ids, offsets)
         hidden = self.activation(self.hidden(embedding))
         logits = self.classifier(hidden)
@@ -99,9 +96,7 @@ def train(data: Path, output: Path, epochs: int) -> None:
             loss.backward()
             optimizer.step()
         if (epoch + 1) % 20 == 0 or epoch == epochs - 1:
-            print(
-                f"Epoch {epoch + 1}/{epochs}, last batch loss: {loss.item():.4f}"
-            )
+            print(f"Epoch {epoch + 1}/{epochs}, last batch loss: {loss.item():.4f}")
     output.parent.mkdir(parents=True, exist_ok=True)
     torch.save({"state_dict": model.state_dict(), "languages": languages}, output)
     print(f"Saved model: {output}")
@@ -191,8 +186,15 @@ def decompress_state_dict(state_dict: dict, storage: str) -> dict:
                 continue
             if tensor.dtype == torch.int8:
                 scale = state_dict.get(name + ROW_SCALE_SUFFIX)
-                if tensor.dim() != 2 or scale is None or scale.dtype != torch.float32 or scale.shape != (tensor.shape[0], 1):
-                    raise ValueError(f"int8 tensor {name} needs 2 dimensions and a float32 row scale of shape (rows, 1)")
+                if (
+                    tensor.dim() != 2
+                    or scale is None
+                    or scale.dtype != torch.float32
+                    or scale.shape != (tensor.shape[0], 1)
+                ):
+                    raise ValueError(
+                        f"int8 tensor {name} needs 2 dimensions and a float32 row scale of shape (rows, 1)"
+                    )
                 unused_scales.discard(name + ROW_SCALE_SUFFIX)
                 restored[name] = tensor.float() * scale
             elif tensor.dtype == torch.float32:
@@ -207,13 +209,26 @@ def decompress_state_dict(state_dict: dict, storage: str) -> dict:
 
 def model_from_checkpoint(checkpoint):
     config = checkpoint.get("config", {})
-    model = build_model(len(checkpoint["languages"]), config.get("buckets", BUCKETS), config.get("embedding_dim", 32), config.get("hidden_dim", 128), config.get("arch", "linear"))
+    model = build_model(
+        len(checkpoint["languages"]),
+        config.get("buckets", BUCKETS),
+        config.get("embedding_dim", 32),
+        config.get("hidden_dim", 128),
+        config.get("arch", "linear"),
+    )
     model.load_state_dict(decompress_state_dict(checkpoint["state_dict"], config.get("weight_storage", "fp32")))
     ensemble = checkpoint.get("ensemble")
     if ensemble:
         companions = ensemble["companions"]
         feature_keys = ("buckets", "ngrams", "max_length", "word_features", "preprocessing", "word_repeat")
-        defaults = {"buckets": BUCKETS, "ngrams": (1, 2, 3), "max_length": 2000, "word_features": False, "preprocessing": "none", "word_repeat": 4}
+        defaults = {
+            "buckets": BUCKETS,
+            "ngrams": (1, 2, 3),
+            "max_length": 2000,
+            "word_features": False,
+            "preprocessing": "none",
+            "word_repeat": 4,
+        }
         for other in companions:
             if other["languages"] != checkpoint["languages"]:
                 raise ValueError("Ensemble members must use the same language order")
@@ -224,5 +239,10 @@ def model_from_checkpoint(checkpoint):
                     left, right = tuple(left), tuple(right)
                 if left != right:
                     raise ValueError("Incompatible ensemble feature encoding: " + key)
-        model = LanguageModelEnsemble([model] + [model_from_checkpoint(c) for c in companions], ensemble["weights"], ensemble["temperatures"], ensemble.get("require_agreement", False))
+        model = LanguageModelEnsemble(
+            [model] + [model_from_checkpoint(c) for c in companions],
+            ensemble["weights"],
+            ensemble["temperatures"],
+            ensemble.get("require_agreement", False),
+        )
     return model

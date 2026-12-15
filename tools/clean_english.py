@@ -60,8 +60,7 @@ def find_disagreements(explicit: Path | None) -> Path:
     candidates = sorted((ROOT / "reports").glob("*/disagreements.csv"))
     if not candidates:
         raise SystemExit(
-            "no disagreements.csv found under reports/; "
-            "run tools/audit_label_noise.py first or pass --disagreements"
+            "no disagreements.csv found under reports/; run tools/audit_label_noise.py first or pass --disagreements"
         )
     return candidates[0]
 
@@ -105,17 +104,18 @@ def load_our_model(path: Path):
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--disagreements", type=Path, default=None,
-                        help="audit disagreements.csv (default: reports/audit_v3/)")
-    parser.add_argument("--out", type=Path, default=None,
-                        help="key list to write (default: sibling to_remove_en.txt)")
+    parser.add_argument(
+        "--disagreements", type=Path, default=None, help="audit disagreements.csv (default: reports/audit_v3/)"
+    )
+    parser.add_argument("--out", type=Path, default=None, help="key list to write (default: sibling to_remove_en.txt)")
     parser.add_argument("--threshold", type=float, default=DEFAULT_THRESHOLD)
-    parser.add_argument("--model", type=Path, default=None,
-                        help="our .npz checkpoint; without it this is a dry run")
-    parser.add_argument("--ambiguous-pairs", default=DEFAULT_AMBIGUOUS,
-                        help="stored languages in these pairs need manual review")
-    parser.add_argument("--include-ambiguous", action="store_true",
-                        help="write ambiguous-language rows to the removal list too")
+    parser.add_argument("--model", type=Path, default=None, help="our .npz checkpoint; without it this is a dry run")
+    parser.add_argument(
+        "--ambiguous-pairs", default=DEFAULT_AMBIGUOUS, help="stored languages in these pairs need manual review"
+    )
+    parser.add_argument(
+        "--include-ambiguous", action="store_true", help="write ambiguous-language rows to the removal list too"
+    )
     args = parser.parse_args(argv)
 
     disagreements = find_disagreements(args.disagreements)
@@ -178,19 +178,26 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Skipped where our model agrees with the label: {skipped_our_agrees}")
     if held:
         held_counts = Counter(row["language"] for row in held)
-        verb = "WRITTEN but needs a human look (--include-ambiguous)" \
-            if args.include_ambiguous else "HELD for manual review (not written)"
+        verb = (
+            "WRITTEN but needs a human look (--include-ambiguous)"
+            if args.include_ambiguous
+            else "HELD for manual review (not written)"
+        )
         print(f"{verb} (stored language in --ambiguous-pairs):")
         for language in sorted(held_counts):
             print(f"  {language:6} {held_counts[language]:4}")
-        print("Rule safety: REVIEW NEEDED "
-              f"({len(held)} candidate(s) touch ambiguous languages; "
-              "delete only after a human look)")
+        print(
+            "Rule safety: REVIEW NEEDED "
+            f"({len(held)} candidate(s) touch ambiguous languages; "
+            "delete only after a human look)"
+        )
     else:
         print("Rule safety: SAFE (no candidate touches ambiguous languages)")
     if dry_run:
-        print("Note: dry-run numbers are an upper bound; re-run with --model "
-              "to enforce the our-model-disagrees conjunct before deleting.")
+        print(
+            "Note: dry-run numbers are an upper bound; re-run with --model "
+            "to enforce the our-model-disagrees conjunct before deleting."
+        )
     return 0
 
 

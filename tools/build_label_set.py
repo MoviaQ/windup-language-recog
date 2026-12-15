@@ -124,11 +124,7 @@ def main(argv: list[str] | None = None) -> int:
 
     existing = json.loads(args.existing.read_text(encoding="utf-8"))
     with args.inventory.open(encoding="utf-8", newline="") as stream:
-        inventory = [
-            row
-            for row in csv.DictReader(stream)
-            if int(row["non_flores_sources"]) >= args.min_sources
-        ]
+        inventory = [row for row in csv.DictReader(stream) if int(row["non_flores_sources"]) >= args.min_sources]
     if not inventory:
         parser.error(f"{args.inventory} has no rows with at least {args.min_sources} sources")
 
@@ -136,16 +132,9 @@ def main(argv: list[str] | None = None) -> int:
     if len(languages) != 188:
         parser.error(f"expected 188 labels, got {len(languages)} (inventory changed?)")
 
-    args.out_languages.write_text(
-        json.dumps(languages, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
-    )
-    args.out_map.write_text(
-        json.dumps(document, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
-    )
-    print(
-        f"wrote {args.out_languages} ({len(languages)} labels) and "
-        f"{args.out_map} ({len(document['labels'])} files)"
-    )
+    args.out_languages.write_text(json.dumps(languages, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    args.out_map.write_text(json.dumps(document, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"wrote {args.out_languages} ({len(languages)} labels) and {args.out_map} ({len(document['labels'])} files)")
     return 0
 
 

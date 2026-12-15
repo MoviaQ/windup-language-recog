@@ -38,14 +38,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--model", type=Path, required=True, help="fastText .bin (lid.176.bin, lid218e.bin)")
     parser.add_argument("--name", help="system name in reports (default: model file stem)")
     parser.add_argument("--flores-dir", type=Path, required=True)
-    parser.add_argument("--languages-file", type=Path,
-                        help="label list (default: data/languages.json, the 100-code model)")
-    parser.add_argument("--flores-map", type=Path,
-                        help="label -> FLORES map (data/flores188_map.json); fills in the other scripts")
+    parser.add_argument(
+        "--languages-file", type=Path, help="label list (default: data/languages.json, the 100-code model)"
+    )
+    parser.add_argument(
+        "--flores-map", type=Path, help="label -> FLORES map (data/flores188_map.json); fills in the other scripts"
+    )
     parser.add_argument("--split", choices=SPLITS, default="devtest")
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--top-k", type=int, default=10,
-                        help="labels kept per item; extended per item until one maps to our codes")
+    parser.add_argument(
+        "--top-k", type=int, default=10, help="labels kept per item; extended per item until one maps to our codes"
+    )
     parser.add_argument("--limit-per-language", type=int)
     args = parser.parse_args(argv)
     if args.top_k < 1:
@@ -58,8 +61,9 @@ def main(argv: list[str] | None = None) -> int:
     missing = check_coverage(args.flores_dir, args.split, languages)
     codes = [code for code in languages if code not in missing]
     variants = all(split_file(args.flores_dir, args.split, f).is_file() for f in EXTRA_VARIANTS)
-    items = build_items(args.flores_dir, args.split, codes, variants=variants,
-                        limit_per_language=args.limit_per_language)
+    items = build_items(
+        args.flores_dir, args.split, codes, variants=variants, limit_per_language=args.limit_per_language
+    )
     model = fasttext.load_model(str(args.model))
     labels = list(model.get_labels())
     meta = {
@@ -92,16 +96,25 @@ def main(argv: list[str] | None = None) -> int:
                 extended += 1
                 predicted, probabilities = model.predict([text], k=-1)
                 labels_k, probs_k = list(predicted[0]), list(probabilities[0])
-                last = next((i for i, l in enumerate(labels_k) if map_external_label(l, language_set)), len(labels_k) - 1)
+                last = next(
+                    (i for i, l in enumerate(labels_k) if map_external_label(l, language_set)), len(labels_k) - 1
+                )
                 labels_k, probs_k = labels_k[: last + 1], probs_k[: last + 1]
-            stream.write(json.dumps({
-                "id": item["id"],
-                "sha": text_digest(item["text"]),
-                "labels": labels_k,
-                "probs": [round(float(p), 6) for p in probs_k],
-            }) + "\n")
-    print(f"{meta['name']}: {len(items)} items in {time.time() - started:.1f}s; "
-          f"{len(labels)} labels; {extended} items extended beyond top-{args.top_k}; missing languages {sorted(missing)} -> {args.output}")
+            stream.write(
+                json.dumps(
+                    {
+                        "id": item["id"],
+                        "sha": text_digest(item["text"]),
+                        "labels": labels_k,
+                        "probs": [round(float(p), 6) for p in probs_k],
+                    }
+                )
+                + "\n"
+            )
+    print(
+        f"{meta['name']}: {len(items)} items in {time.time() - started:.1f}s; "
+        f"{len(labels)} labels; {extended} items extended beyond top-{args.top_k}; missing languages {sorted(missing)} -> {args.output}"
+    )
     return 0
 
 

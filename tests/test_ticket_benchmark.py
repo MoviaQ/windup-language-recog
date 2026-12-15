@@ -104,8 +104,7 @@ class TicketBenchmarkTests(unittest.TestCase):
                 load_cases(path)
 
     def test_report_cannot_replace_any_input(self):
-        args = Namespace(input=Path("tickets.jsonl"), model=Path("model.pt"),
-                         ft_model=Path("lid.176.bin"), out=None)
+        args = Namespace(input=Path("tickets.jsonl"), model=Path("model.pt"), ft_model=Path("lid.176.bin"), out=None)
         for path in (args.input, args.model, args.ft_model):
             with self.assertRaises(ValueError):
                 validate_output(Namespace(**{**vars(args), "out": path}))

@@ -44,7 +44,8 @@ def convert_member(config: dict, arrays: dict[str, np.ndarray], storage: str) ->
     converted = dict(arrays)
     weight = converted.pop("embedding.weight")
     converted["embedding.weight"], converted["embedding.weight" + numpy_runtime.ROW_SCALE_SUFFIX] = (
-        numpy_runtime.quantize_rowwise_int8(weight))
+        numpy_runtime.quantize_rowwise_int8(weight)
+    )
     return config, converted
 
 
@@ -87,8 +88,9 @@ def main(argv: list[str] | None = None) -> int:
 
     checkpoint = torch.load(args.input, map_location="cpu", weights_only=True)
     try:
-        meta, member_arrays = export(checkpoint, args.storage,
-                                     {"source_file": args.input.name, "source_sha256": file_sha256(args.input)})
+        meta, member_arrays = export(
+            checkpoint, args.storage, {"source_file": args.input.name, "source_sha256": file_sha256(args.input)}
+        )
         numpy_runtime.save_npz(args.output, meta, member_arrays)
     except ValueError as error:
         print(f"error: {error}", file=sys.stderr)

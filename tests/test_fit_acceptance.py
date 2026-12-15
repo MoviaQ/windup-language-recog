@@ -18,8 +18,24 @@ from language_detector import LanguageDetector, build_model
 from tools import fit_acceptance as fa
 
 LANGUAGES = ["de", "en", "pl"]
-WORDS = ["hallo", "hello", "dzien", "dobry", "guten", "morgen", "good", "morning",
-         "prosze", "bitte", "please", "konto", "account", "zugang", "access", "dostep"]
+WORDS = [
+    "hallo",
+    "hello",
+    "dzien",
+    "dobry",
+    "guten",
+    "morgen",
+    "good",
+    "morning",
+    "prosze",
+    "bitte",
+    "please",
+    "konto",
+    "account",
+    "zugang",
+    "access",
+    "dostep",
+]
 
 
 def tiny_checkpoint(seed=0):
@@ -28,8 +44,11 @@ def tiny_checkpoint(seed=0):
     with torch.no_grad():
         for parameter in model.parameters():
             parameter.mul_(4.0)
-    return {"languages": LANGUAGES, "config": {"buckets": 64, "embedding_dim": 8, "hidden_dim": 8, "arch": "mlp"},
-            "state_dict": model.state_dict()}
+    return {
+        "languages": LANGUAGES,
+        "config": {"buckets": 64, "embedding_dim": 8, "hidden_dim": 8, "arch": "mlp"},
+        "state_dict": model.state_dict(),
+    }
 
 
 def random_texts(count, seed):
@@ -51,8 +70,9 @@ def arrays_for(detector, texts, gold, negative_weight=1.0):
     lengths, _ = fa.evidence_profiles(texts)
     data = fa.FitData()
     data.extend(texts, gold, texts, "synthetic")
-    return fa.build_arrays(logits, detector.calibration.get("temperature", 1.0), data, LANGUAGES, lengths,
-                           negative_weight)
+    return fa.build_arrays(
+        logits, detector.calibration.get("temperature", 1.0), data, LANGUAGES, lengths, negative_weight
+    )
 
 
 class BestThresholdTests(unittest.TestCase):
@@ -109,8 +129,14 @@ class SimulationParityTests(unittest.TestCase):
     def test_fitted_policy_keys_are_known_to_inference(self):
         rng = np.random.default_rng(0)
         n = 600
-        arrays = fa.Arrays(rng.integers(0, 3, n), rng.uniform(0.3, 1, n), rng.uniform(0, 1, n),
-                           rng.integers(0, 2, n).astype(np.int8), rng.uniform(0, 1, n) < 0.9, np.ones(n))
+        arrays = fa.Arrays(
+            rng.integers(0, 3, n),
+            rng.uniform(0.3, 1, n),
+            rng.uniform(0, 1, n),
+            rng.integers(0, 2, n).astype(np.int8),
+            rng.uniform(0, 1, n) < 0.9,
+            np.ones(n),
+        )
         for components in fa.CANDIDATES.values():
             policy = fa.fit_policy(components, LANGUAGES, arrays, 25.0, 20)
             self.assertLessEqual(set(policy), fa.POLICY_KEYS)
@@ -171,8 +197,21 @@ class EndToEndTests(unittest.TestCase):
         write_csv(self.test, texts[600:], labels[600:])
 
     def run_tool(self, *extra, out="out.pt"):
-        argv = ["--model", str(self.model), "--out", str(self.root / out), "--report", str(self.root / (out + ".json")),
-                "--min-samples", "20", "--workers", "1", "--verify-sample", "200", *extra]
+        argv = [
+            "--model",
+            str(self.model),
+            "--out",
+            str(self.root / out),
+            "--report",
+            str(self.root / (out + ".json")),
+            "--min-samples",
+            "20",
+            "--workers",
+            "1",
+            "--verify-sample",
+            "200",
+            *extra,
+        ]
         stream = io.StringIO()
         with redirect_stdout(stream), redirect_stderr(stream):
             code = fa.main(argv)
@@ -188,14 +227,21 @@ class EndToEndTests(unittest.TestCase):
         leaked = self.root / "valid_leak.csv"
         with self.test.open(encoding="utf-8", newline="") as stream:
             rows = list(csv.DictReader(stream))[:5]
-        write_csv(leaked, [r["text"] for r in rows] + ["unique words here"],
-                  [r["language"] for r in rows] + ["en"])
-        code, output = self.run_tool("--csv", f"leak={leaked}", "--csv", f"v={self.valid}",
-                                     "--reporting-csv", str(self.test))
+        write_csv(leaked, [r["text"] for r in rows] + ["unique words here"], [r["language"] for r in rows] + ["en"])
+        code, output = self.run_tool(
+            "--csv", f"leak={leaked}", "--csv", f"v={self.valid}", "--reporting-csv", str(self.test)
+        )
         self.assertEqual(code, 2)
         self.assertIn("also occur in reporting-only data", output)
-        code, output = self.run_tool("--csv", f"leak={leaked}", "--csv", f"v={self.valid}",
-                                     "--reporting-csv", str(self.test), "--drop-reporting-overlap")
+        code, output = self.run_tool(
+            "--csv",
+            f"leak={leaked}",
+            "--csv",
+            f"v={self.valid}",
+            "--reporting-csv",
+            str(self.test),
+            "--drop-reporting-overlap",
+        )
         self.assertEqual(code, 0, output)
         fit = torch.load(self.root / "out.pt", weights_only=True)["acceptance_fit"]
         self.assertEqual(fit["reporting_overlap_dropped"], {"leak": 5})
@@ -232,8 +278,9 @@ class EndToEndTests(unittest.TestCase):
         negatives = self.root / "nn.csv"
         write_csv(negatives, random_texts(400, seed=11), ["nn"] * 400)
         self.assertEqual(self.run_tool("--csv", f"v={self.valid}", out="plain.pt")[0], 0)
-        code, output = self.run_tool("--csv", f"v={self.valid}", "--negatives", f"nn={negatives}",
-                                     "--negative-scale", "0", out="measured.pt")
+        code, output = self.run_tool(
+            "--csv", f"v={self.valid}", "--negatives", f"nn={negatives}", "--negative-scale", "0", out="measured.pt"
+        )
         self.assertEqual(code, 0, output)
         plain = torch.load(self.root / "plain.pt", weights_only=True)
         measured = torch.load(self.root / "measured.pt", weights_only=True)
@@ -247,8 +294,18 @@ class EndToEndTests(unittest.TestCase):
         torch.save(checkpoint, self.model)
         with self.assertRaises(SystemExit):
             with redirect_stderr(io.StringIO()):
-                fa.main(["--model", str(self.model), "--out", str(self.root / "o.pt"),
-                         "--report", str(self.root / "o.json"), "--csv", f"v={self.valid}"])
+                fa.main(
+                    [
+                        "--model",
+                        str(self.model),
+                        "--out",
+                        str(self.root / "o.pt"),
+                        "--report",
+                        str(self.root / "o.json"),
+                        "--csv",
+                        f"v={self.valid}",
+                    ]
+                )
 
 
 class SelectionTests(unittest.TestCase):

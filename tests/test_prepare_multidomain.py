@@ -93,14 +93,26 @@ class LabelMappingTest(unittest.TestCase):
 
     def test_source_tables_only_use_known_labels(self):
         known = set(LABELS) | set(prep.NEGATIVE_LABELS)
-        for table in (prep.OPENLID_FILES, prep.TATOEBA_CODES, prep.MADLAD_CODES,
-                      prep.WIKI_CODES, prep.FINEWEB2_SLICES):
+        for table in (prep.OPENLID_FILES, prep.TATOEBA_CODES, prep.MADLAD_CODES, prep.WIKI_CODES, prep.FINEWEB2_SLICES):
             self.assertLessEqual(set(table), known)
         self.assertEqual(set(prep.OPENLID_FILES), set(LABELS))
         self.assertNotIn("sh", sum(prep.WIKI_CODES.values(), []))
         self.assertFalse(set(prep.OPENLID_ALLOWED_TAGS) & set(prep.OPENLID_EXCLUDED_TAGS))
-        for tag in ("xlsum", "leipzig", "leipzigwiki", "til", "afriqa", "lti", "tep", "madar", "wiki",
-                    "bhojpuri", "manipuri", "pilar", "koumankanmtdyufr"):
+        for tag in (
+            "xlsum",
+            "leipzig",
+            "leipzigwiki",
+            "til",
+            "afriqa",
+            "lti",
+            "tep",
+            "madar",
+            "wiki",
+            "bhojpuri",
+            "manipuri",
+            "pilar",
+            "koumankanmtdyufr",
+        ):
             self.assertIn(tag, prep.OPENLID_EXCLUDED_TAGS)
         self.assertIn("mt560", prep.OPENLID_ALLOWED_TAGS)
         # Owner decision 2026-12-06: HKCanCor and Vuk'uzenzele are CC BY 4.0.
@@ -146,7 +158,9 @@ class ContaminationTest(unittest.TestCase):
     def test_minority_overlap_kept(self):
         # Under half of the 8-word shingles come from FLORES.
         words = FLORES_LINE.split()[:9]
-        text = " ".join(words + "and then the committee met again on a rainy afternoon to discuss other matters".split())
+        text = " ".join(
+            words + "and then the committee met again on a rainy afternoon to discuss other matters".split()
+        )
         self.assertIsNone(self.index.check(text_key(text)))
 
     def test_refuses_incomplete_flores(self):
@@ -238,9 +252,13 @@ class FilterTest(unittest.TestCase):
 
 class OnDiskOutputTest(unittest.TestCase):
     def test_selection_round_trip(self):
-        out = {"train": [("sentence", "web", "src/a", "Zdanie numer jeden.", -5),
-                         ("crop", "crop/web", "src/a", "Zdanie", 2 ** 62)],
-               "valid": [("sentence", "wiki", "src/b", "Ein Satz mit\u00a0Leerzeichen.", 7)]}
+        out = {
+            "train": [
+                ("sentence", "web", "src/a", "Zdanie numer jeden.", -5),
+                ("crop", "crop/web", "src/a", "Zdanie", 2**62),
+            ],
+            "valid": [("sentence", "wiki", "src/b", "Ein Satz mit\u00a0Leerzeichen.", 7)],
+        }
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "sel" / "pl.tsv"
             prep.write_selection(path, out)
@@ -270,8 +288,11 @@ class OnDiskOutputTest(unittest.TestCase):
                 self.assertEqual(meta.split("\t")[3], rows[index][3])
             return data[1:]
 
-        with tempfile.TemporaryDirectory() as first, tempfile.TemporaryDirectory() as second, \
-                tempfile.TemporaryDirectory() as third:
+        with (
+            tempfile.TemporaryDirectory() as first,
+            tempfile.TemporaryDirectory() as second,
+            tempfile.TemporaryDirectory() as third,
+        ):
             a = build(Path(first), "0:train")
             b = build(Path(second), "0:train")
             c = build(Path(third), "1:train")
@@ -295,8 +316,18 @@ class OnDiskOutputTest(unittest.TestCase):
 
 class ResumeTest(unittest.TestCase):
     def run_main(self, raw: Path, *extra: str):
-        return prep.main(["--raw-dir", str(raw), "--flores-dir", str(raw / "no-flores"),
-                          "--languages", "pl", "--skip-public", *extra])
+        return prep.main(
+            [
+                "--raw-dir",
+                str(raw),
+                "--flores-dir",
+                str(raw / "no-flores"),
+                "--languages",
+                "pl",
+                "--skip-public",
+                *extra,
+            ]
+        )
 
     def test_resume_refuses_without_or_with_different_run(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -354,9 +385,7 @@ class RangeFileRetryTests(unittest.TestCase):
 
         source = prep.RangeFile("https://example.invalid/file", 4)
         buffer = bytearray(4)
-        with mock.patch.object(prep, "_request", request), mock.patch.object(
-            prep.time, "sleep", lambda _seconds: None
-        ):
+        with mock.patch.object(prep, "_request", request), mock.patch.object(prep.time, "sleep", lambda _seconds: None):
             self.assertEqual(source.readinto(buffer), 4)
         self.assertEqual(bytes(buffer), b"abcd")
         self.assertEqual(len(calls), 2)
@@ -366,9 +395,7 @@ class RangeFileRetryTests(unittest.TestCase):
             raise TimeoutError("read timed out")
 
         source = prep.RangeFile("https://example.invalid/file", 4)
-        with mock.patch.object(prep, "_request", request), mock.patch.object(
-            prep.time, "sleep", lambda _seconds: None
-        ):
+        with mock.patch.object(prep, "_request", request), mock.patch.object(prep.time, "sleep", lambda _seconds: None):
             with self.assertRaisesRegex(RuntimeError, "range read failed"):
                 source.readinto(bytearray(4))
 
@@ -393,16 +420,23 @@ class SmallPoolSelectionTest(unittest.TestCase):
         self.root = Path(self.tmp.name)
         (self.root / "cand").mkdir()
         (self.root / "sel").mkdir()
-        self.rows = [
-            f"short\ttatoeba:xyz\tnieduża próbka zdania numer {i}" for i in range(9)
-        ]
+        self.rows = [f"short\ttatoeba:xyz\tnieduża próbka zdania numer {i}" for i in range(9)]
         (self.root / "cand" / "zz.tsv").write_text("\n".join(self.rows) + "\n", encoding="utf-8")
         prep.CONTEXT.update(
-            cap=100, valid=50, negatives_cap=0, crop_share=0.15, seed=42,
+            cap=100,
+            valid=50,
+            negatives_cap=0,
+            crop_share=0.15,
+            seed=42,
             mix={"web": 0.5, "wiki": 0.3, "short": 0.12, "other": 0.08},
-            min_chars=2, max_chars=2000, min_words=1, scripts={},
-            conflicts=np.array([], dtype=np.int64), work=self.root,
-            flores=_NoMatch(), heldout=_NoMatch(),
+            min_chars=2,
+            max_chars=2000,
+            min_words=1,
+            scripts={},
+            conflicts=np.array([], dtype=np.int64),
+            work=self.root,
+            flores=_NoMatch(),
+            heldout=_NoMatch(),
         )
 
     def tearDown(self):
