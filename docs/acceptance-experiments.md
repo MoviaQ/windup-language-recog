@@ -36,13 +36,14 @@ precision**; the only question is how much.
 
 ## A1. English only: cutoff 0.50, margin floor 0.30
 
-Fitted on dev, one language. Implemented in this branch's `model.npz`
-(`min_confidence_by_language`, `min_margin_by_language`); weights byte-identical.
+Fitted on dev, one language, as an isolated probe: how much does English alone gain?
+(This is the English-only variant. The shipped `model.npz` carries the fifty-language
+A2 policy below, which includes `en` at 0.50 / 0.30; its numbers are the A2 row.)
 
 | Source | Change | Coverage | Precision |
 | --- | --- | --- | --- |
 | FLORES devtest | +1,724 correct, +17 errors | 91.82% → 92.28% | 99.9008% → 99.8964% |
-| CommonLID | +6,855 correct, +135 errors | 86.39% → 88.39% | 99.6420% → 99.6070% |
+| CommonLID | +6,855 correct, +135 errors | 86.39% → 88.39% | 99.6420% → 99.6065% |
 | Public test | +1,401 correct, +365 errors | 93.06% → 93.99% | 99.7761% → 99.5735% |
 
 English acceptances on devtest: 1,677 → 3,418 of 3,780 predicted-English rows (44.4% → 90.4%).

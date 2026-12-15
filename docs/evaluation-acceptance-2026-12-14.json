@@ -38,7 +38,7 @@
     "rule": "min_confidence_by_language {en: 0.50}, min_margin_by_language {en: 0.30}",
     "sources": {
       "flores_devtest": {"accepted": 346474, "correct_delta": 1724, "errors": 359, "coverage": 0.92279, "precision": 0.998964},
-      "commonlid": {"accepted": 309763, "correct_delta": 6855, "errors": 1219, "coverage": 0.88387, "precision": 0.996070},
+      "commonlid": {"accepted": 309763, "correct_delta": 6855, "errors": 1219, "coverage": 0.88387, "precision": 0.996065},
       "public": {"accepted": 178208, "correct_delta": 1401, "errors": 760, "coverage": 0.93992, "precision": 0.995735}
     },
     "english_acceptances_devtest": {"before": 1677, "after": 3418, "predicted_english_rows": 3780}
