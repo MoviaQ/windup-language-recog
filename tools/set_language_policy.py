@@ -56,8 +56,9 @@ def parse_thresholds(raw: str | None, key: str, languages: set[str]) -> dict[str
     return parsed
 
 
-def update(input_path: Path, output_path: Path, confidence: dict[str, float],
-           margin: dict[str, float], note: str | None) -> dict:
+def update(
+    input_path: Path, output_path: Path, confidence: dict[str, float], margin: dict[str, float], note: str | None
+) -> dict:
     """Write a copy of ``input_path`` with the given per-language thresholds."""
     if input_path.resolve() == output_path.resolve():
         raise ValueError("refusing to overwrite the input model; give another --output")
@@ -88,8 +89,7 @@ def update(input_path: Path, output_path: Path, confidence: dict[str, float],
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__,
-                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--input", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--min-confidence-by-language")
@@ -107,8 +107,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     languages = set(meta["languages"])
     try:
-        confidence = parse_thresholds(args.min_confidence_by_language,
-                                      "min_confidence_by_language", languages)
+        confidence = parse_thresholds(args.min_confidence_by_language, "min_confidence_by_language", languages)
         margin = parse_thresholds(args.min_margin_by_language, "min_margin_by_language", languages)
         calibration = update(args.input, args.output, confidence, margin, args.note)
     except ValueError as error:

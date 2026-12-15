@@ -21,9 +21,7 @@ def _is_letters(value: str) -> bool:
     includes characters such as U+1372 ETHIOPIC NUMBER TEN. Those fail
     `str.isalpha()` and make `encode()` raise, so filter them here.
     """
-    return any(char.isalpha() for char in value) and all(
-        char.isalpha() or char in "'’" for char in value
-    )
+    return any(char.isalpha() for char in value) and all(char.isalpha() or char in "'’" for char in value)
 
 
 def _survives_preprocessing(value: str, preprocessing: str) -> bool:
@@ -161,7 +159,5 @@ def write_csv(path: Path, rows: list[dict]) -> None:
 
 def text_key(text: str) -> str:
     text = text.casefold().translate(str.maketrans({"ł": "l"}))
-    text = "".join(
-        c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c)
-    )
+    text = "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
     return " ".join("".join(c if c.isalpha() else " " for c in text[:384]).split())

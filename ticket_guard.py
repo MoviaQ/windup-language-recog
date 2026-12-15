@@ -90,7 +90,7 @@ def _split_prefix_sentences(raw: str) -> List[str]:
         offset += len(cleaned) + 1
         if start >= FULL_PREFIX_CHARS:
             continue
-        cleaned = cleaned[:FULL_PREFIX_CHARS - start]
+        cleaned = cleaned[: FULL_PREFIX_CHARS - start]
         for part in SENTENCE_SPLIT.split(cleaned):
             part = part.strip()
             if part and len(letter_words(part)) >= 3:

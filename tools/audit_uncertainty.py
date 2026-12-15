@@ -356,7 +356,9 @@ def audit_dataset(
     for group in ("short", "long"):
         mask = np.array([g == group for g in groups], dtype=bool)
         if mask.any():
-            by_length_group[group] = {name: selective_metrics(scores[name][mask], correct[mask]) for name in SCORE_NAMES}
+            by_length_group[group] = {
+                name: selective_metrics(scores[name][mask], correct[mask]) for name in SCORE_NAMES
+            }
 
     by_chars: dict[str, dict[str, object]] = {}
     buckets = [_length_bucket(text) for text in kept_texts]
@@ -368,9 +370,7 @@ def audit_dataset(
     ood_report: dict[str, dict[str, object]] = {}
     for layer_name, ood_texts in (ood_layers or {}).items():
         _, _, ood_scores = score_texts(detector, ood_texts, batch_size=batch_size)
-        ood_report[layer_name] = {
-            name: ood_metrics(scores[name], ood_scores[name]) for name in SCORE_NAMES
-        }
+        ood_report[layer_name] = {name: ood_metrics(scores[name], ood_scores[name]) for name in SCORE_NAMES}
 
     return {
         "temperature": float(detector.calibration.get("temperature", 1.0)),

@@ -37,9 +37,18 @@ class MappingTests(unittest.TestCase):
         self.assertEqual(len(set(FLORES_FOR_CODE.values())), len(FLORES_FOR_CODE))
 
     def test_documented_ambiguous_choices(self):
-        expected = {"fa": "pes_Arab", "ku": "kmr_Latn", "zh": "zho_Hans", "nb": "nob_Latn",
-                    "ms": "zsm_Latn", "sq": "als_Latn", "mg": "plt_Latn", "om": "gaz_Latn",
-                    "sr": "srp_Cyrl", "ar": "arb_Arab"}
+        expected = {
+            "fa": "pes_Arab",
+            "ku": "kmr_Latn",
+            "zh": "zho_Hans",
+            "nb": "nob_Latn",
+            "ms": "zsm_Latn",
+            "sq": "als_Latn",
+            "mg": "plt_Latn",
+            "om": "gaz_Latn",
+            "sr": "srp_Cyrl",
+            "ar": "arb_Arab",
+        }
         self.assertEqual({k: FLORES_FOR_CODE[k] for k in expected}, expected)
 
     def test_variants_target_supported_codes_and_differ_from_primary(self):
@@ -132,10 +141,14 @@ class SyntheticFloresTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
-        write_split(self.root, "dev", {
-            "eng_Latn": ["The quick brown fox jumps over the lazy dog again and again"],
-            "deu_Latn": ["Kurz"],
-        })
+        write_split(
+            self.root,
+            "dev",
+            {
+                "eng_Latn": ["The quick brown fox jumps over the lazy dog again and again"],
+                "deu_Latn": ["Kurz"],
+            },
+        )
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -147,8 +160,18 @@ class SyntheticFloresTests(unittest.TestCase):
     def test_cli_refuses_missing_languages(self):
         stderr = io.StringIO()
         with redirect_stderr(stderr):
-            code = main(["--flores-dir", str(self.root), "--split", "dev", "--workers", "1",
-                         "--output", str(self.root / "out.json")])
+            code = main(
+                [
+                    "--flores-dir",
+                    str(self.root),
+                    "--split",
+                    "dev",
+                    "--workers",
+                    "1",
+                    "--output",
+                    str(self.root / "out.json"),
+                ]
+            )
         self.assertEqual(code, 2)
         self.assertIn("98 languages lack", stderr.getvalue())
         self.assertFalse((self.root / "out.json").exists())
@@ -178,8 +201,17 @@ class SyntheticFloresTests(unittest.TestCase):
                 stream.write(json.dumps({"meta": {"name": "ft", "split": split, "labels": ["__label__en"]}}) + "\n")
                 for item in items:
                     if item["id"] != drop:
-                        stream.write(json.dumps({"id": item["id"], "sha": text_digest(item["text"]),
-                                                 "labels": rows[item["id"]], "probs": []}) + "\n")
+                        stream.write(
+                            json.dumps(
+                                {
+                                    "id": item["id"],
+                                    "sha": text_digest(item["text"]),
+                                    "labels": rows[item["id"]],
+                                    "probs": [],
+                                }
+                            )
+                            + "\n"
+                        )
 
         write()
         result = load_external(path, "dev", items, sorted(LANGUAGES))
@@ -211,9 +243,12 @@ class LabelSetConfigurationTests(unittest.TestCase):
             self.assertEqual(map_external_label("ajp_Arab", frozenset(languages)), "ar")
             self.assertIsNone(map_external_label("nno_Latn", frozenset(languages)))
         finally:
-            FLORES_FOR_CODE.clear(); FLORES_FOR_CODE.update(saved[0])
-            EXTRA_VARIANTS.clear(); EXTRA_VARIANTS.update(saved[1])
-            NLLB_LABELS.clear(); NLLB_LABELS.update(saved[2])
+            FLORES_FOR_CODE.clear()
+            FLORES_FOR_CODE.update(saved[0])
+            EXTRA_VARIANTS.clear()
+            EXTRA_VARIANTS.update(saved[1])
+            NLLB_LABELS.clear()
+            NLLB_LABELS.update(saved[2])
             evaluate_flores.LANGUAGES_FILE = saved[3]
 
 

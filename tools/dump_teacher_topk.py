@@ -52,24 +52,23 @@ def load_inverse(mapping_path: Path, languages: list[str]) -> dict[str, str]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__,
-                                     formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--teacher", type=Path, required=True,
-                        help="fastText .bin teacher (e.g. GlotLID v4 small)")
-    parser.add_argument("--csv", type=Path, action="append", required=True,
-                        help="training CSV with text column; repeatable")
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--teacher", type=Path, required=True, help="fastText .bin teacher (e.g. GlotLID v4 small)")
+    parser.add_argument(
+        "--csv", type=Path, action="append", required=True, help="training CSV with text column; repeatable"
+    )
     parser.add_argument("--mapping", type=Path, default=ROOT / "data" / "glotlid_labels.json")
     parser.add_argument("--languages", type=Path, default=ROOT / "data" / "languages.json")
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--top-k", type=int, default=20,
-                        help="raw teacher labels per row before mapping to our codes")
-    parser.add_argument("--keep", type=int, default=5,
-                        help="our-classes kept per row (by probability mass)")
-    parser.add_argument("--limit", type=int, default=0,
-                        help="score only the first N rows per file (0 = all)")
-    parser.add_argument("--sample-rate", type=float, default=1.0,
-                        help="keep this fraction of rows, drawn by a stable hash of "
-                        "the text key (spreads across the file; 1.0 = all)")
+    parser.add_argument("--top-k", type=int, default=20, help="raw teacher labels per row before mapping to our codes")
+    parser.add_argument("--keep", type=int, default=5, help="our-classes kept per row (by probability mass)")
+    parser.add_argument("--limit", type=int, default=0, help="score only the first N rows per file (0 = all)")
+    parser.add_argument(
+        "--sample-rate",
+        type=float,
+        default=1.0,
+        help="keep this fraction of rows, drawn by a stable hash of the text key (spreads across the file; 1.0 = all)",
+    )
     args = parser.parse_args(argv)
     if args.top_k < 1 or args.keep < 1 or args.limit < 0:
         parser.error("--top-k and --keep must be positive, --limit non-negative")
@@ -123,13 +122,17 @@ def main(argv: list[str] | None = None) -> int:
                     rows_out += 1
                     if rows_in % 500000 == 0:
                         elapsed = time.perf_counter() - start
-                        print(f"... {rows_in} rows in, {rows_out} out, "
-                              f"{elapsed:.0f}s ({rows_in / elapsed:.0f} rows/s)", flush=True)
+                        print(
+                            f"... {rows_in} rows in, {rows_out} out, {elapsed:.0f}s ({rows_in / elapsed:.0f} rows/s)",
+                            flush=True,
+                        )
             if args.limit and rows_in >= args.limit:
                 break
     elapsed = time.perf_counter() - start
-    print(f"done: {rows_in} rows in, {rows_out} with teacher, {skipped} skipped, "
-          f"{elapsed:.0f}s -> {args.output}", flush=True)
+    print(
+        f"done: {rows_in} rows in, {rows_out} with teacher, {skipped} skipped, {elapsed:.0f}s -> {args.output}",
+        flush=True,
+    )
     return 0
 
 

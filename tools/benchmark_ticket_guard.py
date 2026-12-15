@@ -51,9 +51,7 @@ def load_cases(path: Path) -> list[dict[str, Any]]:
             except json.JSONDecodeError as error:
                 raise ValueError(f"invalid JSON at line {number}") from error
             keys = ("id", "title", "description", "language")
-            if not isinstance(case, dict) or any(
-                not isinstance(case.get(key), str) for key in keys
-            ):
+            if not isinstance(case, dict) or any(not isinstance(case.get(key), str) for key in keys):
                 raise ValueError(f"invalid ticket fields at line {number}")
             if not case["id"] or not case["language"] or case["id"] in seen:
                 raise ValueError(f"empty or duplicate identifier at line {number}")
@@ -64,9 +62,7 @@ def load_cases(path: Path) -> list[dict[str, Any]]:
     return cases
 
 
-def summarize(
-    cases: list[dict[str, Any]], predictions: list[str]
-) -> dict[str, Any]:
+def summarize(cases: list[dict[str, Any]], predictions: list[str]) -> dict[str, Any]:
     """C/E/U sum to n; desired abstentions are never accepted-correct."""
     if len(cases) != len(predictions):
         raise ValueError("case/prediction population drift")
@@ -77,7 +73,10 @@ def summarize(
     mixed = [(case, pred) for case, pred in pairs if case["language"] == "und"]
     answered = correct + wrong
     return {
-        "n": len(cases), "C": correct, "E": wrong, "U": withheld,
+        "n": len(cases),
+        "C": correct,
+        "E": wrong,
+        "U": withheld,
         "answered": answered,
         "precision": correct / answered if answered else None,
         "correct_answer_rate": correct / len(cases) if cases else None,
@@ -98,15 +97,12 @@ def ft_vote(model: Any, text: str) -> RawPrediction:
     prefix = "__label__"
     if not isinstance(label, str) or not label.startswith(prefix):
         raise ValueError("invalid fastText label")
-    code = label[len(prefix):]
+    code = label[len(prefix) :]
     if not code or code == "und":
         raise ValueError("invalid fastText language code")
     if isinstance(score, bool) or not isinstance(score, Real):
         raise ValueError("invalid fastText probability type")
-    if (
-        not math.isfinite(float(score))
-        or not 0.0 <= score <= 1.0 + FT_PROBABILITY_TOLERANCE
-    ):
+    if not math.isfinite(float(score)) or not 0.0 <= score <= 1.0 + FT_PROBABILITY_TOLERANCE:
         raise ValueError("invalid fastText probability")
     return RawPrediction(code, min(float(score), 1.0))
 
@@ -116,17 +112,13 @@ def matched_predictions(rows: list[dict[str, Any]], count: int):
     if isinstance(count, bool) or not isinstance(count, int) or count < 0:
         raise ValueError("answer count must be a nonnegative integer")
     eligible = [row for row in rows if row["ft_eligible"]]
-    info = {"matched": count <= len(eligible), "eligible": len(eligible),
-            "requested": count}
+    info = {"matched": count <= len(eligible), "eligible": len(eligible), "requested": count}
     if not info["matched"]:
         return None, info
     ordered = sorted(eligible, key=lambda row: (-row["ft_score"], row["id"]))
     chosen = {row["id"] for row in ordered[:count]}
-    predictions = [
-        row["ft_label"] if row["id"] in chosen else "und" for row in rows
-    ]
-    info.update({"answered": count,
-                 "cutoff": ordered[count - 1]["ft_score"] if count else None})
+    predictions = [row["ft_label"] if row["id"] in chosen else "und" for row in rows]
+    info.update({"answered": count, "cutoff": ordered[count - 1]["ft_score"] if count else None})
     return predictions, info
 
 
@@ -136,9 +128,7 @@ def predict_row(detector: Any, fasttext_model: Any, case: dict[str, Any]):
     prepared = prepare_ticket(title, description)
     whole = ft_vote(fasttext_model, prepared.text)
     segments = {text: ft_vote(fasttext_model, text) for text in prepared.sentences}
-    ft_guarded = guarded_language(
-        whole.best, prepared.sentences, segments.__getitem__, SENTENCE_CUTOFF
-    )
+    ft_guarded = guarded_language(whole.best, prepared.sentences, segments.__getitem__, SENTENCE_CUTOFF)
     has_letters = any(char.isalpha() for char in prepared.text)
     main = detector.predict_details(prepared.text)["language"] if has_letters else "und"
     return {
@@ -146,7 +136,8 @@ def predict_row(detector: Any, fasttext_model: Any, case: dict[str, Any]):
         "main_policy": main,
         "fasttext_065": ft_guarded if whole.confidence >= 0.65 else "und",
         "fasttext_080": ft_guarded if whole.confidence >= 0.80 else "und",
-        "ft_label": whole.best, "ft_score": whole.confidence,
+        "ft_label": whole.best,
+        "ft_score": whole.confidence,
         "ft_eligible": ft_guarded != "und",
     }
 
@@ -154,7 +145,8 @@ def predict_row(detector: Any, fasttext_model: Any, case: dict[str, Any]):
 def dominates(candidate: dict[str, Any], reference: dict[str, Any]) -> bool:
     """Never claim that withholding every answer is a win."""
     return (
-        candidate["answered"] > 0 and candidate["C"] >= reference["C"]
+        candidate["answered"] > 0
+        and candidate["C"] >= reference["C"]
         and candidate["E"] <= reference["E"]
         and (candidate["C"] > reference["C"] or candidate["E"] < reference["E"])
     )
@@ -170,16 +162,16 @@ def cohort_report(cases: list[dict[str, Any]], rows: list[dict[str, Any]]):
     matched, matching = matched_predictions(rows, ours["answered"])
     comparison = summarize(cases, matched) if matched is not None else None
     return {
-        "n": len(cases), "systems": systems, "exact_matching": matching,
+        "n": len(cases),
+        "systems": systems,
+        "exact_matching": matching,
         "fasttext_matched": comparison,
         "strict_win_primary": dominates(ours, systems["fasttext_065"]),
         "strict_win_matched": dominates(ours, comparison) if comparison else False,
     }
 
 
-def evaluate_cases(
-    detector: Any, ft_model: Any, cases: list[dict[str, Any]], excluded: set[str]
-):
+def evaluate_cases(detector: Any, ft_model: Any, cases: list[dict[str, Any]], excluded: set[str]):
     rows = [{"id": case["id"], **predict_row(detector, ft_model, case)} for case in cases]
     report = {"full": cohort_report(cases, rows)}
     indices = [index for index, case in enumerate(cases) if case["id"] not in excluded]
@@ -213,10 +205,7 @@ def run_benchmark(args: argparse.Namespace) -> dict[str, Any]:
 
     input_sha = file_digest(args.input)
     metadata = json.loads(METADATA.read_text(encoding="utf-8"))
-    if (
-        args.input.resolve() == DEFAULT_INPUT.resolve()
-        and input_sha != metadata["file"]["sha256"]
-    ):
+    if args.input.resolve() == DEFAULT_INPUT.resolve() and input_sha != metadata["file"]["sha256"]:
         raise ValueError("the committed synthetic fixture has changed")
     cases = load_cases(args.input)
     detector = LanguageDetector(args.model)
@@ -225,17 +214,19 @@ def run_benchmark(args: argparse.Namespace) -> dict[str, Any]:
         raise ValueError("gold language is outside the model's supported scope")
     ft_model = fasttext.load_model(str(args.ft_model))
     excluded = (
-        set(metadata["benchmark"]["clean_cohort_ids_excluded"])
-        if input_sha == metadata["file"]["sha256"] else set()
+        set(metadata["benchmark"]["clean_cohort_ids_excluded"]) if input_sha == metadata["file"]["sha256"] else set()
     )
     start = time.perf_counter()
     report = evaluate_cases(detector, ft_model, cases, excluded)
     report["evaluation_seconds"] = time.perf_counter() - start
     report["provenance"] = {
-        "input_sha256": input_sha, "model_sha256": file_digest(args.model),
-        "fasttext_sha256": file_digest(args.ft_model), "python": platform.python_version(),
+        "input_sha256": input_sha,
+        "model_sha256": file_digest(args.model),
+        "fasttext_sha256": file_digest(args.ft_model),
+        "python": platform.python_version(),
         "numpy": str(numpy.__version__),
-        "sentence_cutoff": SENTENCE_CUTOFF, "fitted_on_input": False,
+        "sentence_cutoff": SENTENCE_CUTOFF,
+        "fitted_on_input": False,
         "warning": (
             "Small AI-authored fixture, human-unverified; not production evidence."
             if input_sha == metadata["file"]["sha256"]
@@ -255,10 +246,7 @@ def main() -> None:
     try:
         report = run_benchmark(args)
     except ImportError as error:
-        parser.exit(
-            2, f"Missing optional benchmark dependency: {error}. "
-            "Install requirements-benchmark.txt.\n"
-        )
+        parser.exit(2, f"Missing optional benchmark dependency: {error}. Install requirements-benchmark.txt.\n")
     except (ValueError, OSError) as error:
         parser.exit(2, f"Benchmark failed: {error}\n")
     output = json.dumps(report, ensure_ascii=False, indent=2) + "\n"

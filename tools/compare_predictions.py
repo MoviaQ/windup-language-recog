@@ -56,8 +56,13 @@ def compare(
     """Per-slice paired difference (ours - other) on aligned item lists."""
     return {
         name: paired_comparison(
-            list(golds), list(ours), list(other), indices, list(groups),
-            resamples=resamples, seed=seed,
+            list(golds),
+            list(ours),
+            list(other),
+            indices,
+            list(groups),
+            resamples=resamples,
+            seed=seed,
         )
         for name, indices in slices.items()
     }
@@ -65,10 +70,8 @@ def compare(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--ours", type=Path, required=True,
-                        help="prediction JSONL for the new checkpoint (B)")
-    parser.add_argument("--other", type=Path, required=True,
-                        help="prediction JSONL for the baseline (A)")
+    parser.add_argument("--ours", type=Path, required=True, help="prediction JSONL for the new checkpoint (B)")
+    parser.add_argument("--other", type=Path, required=True, help="prediction JSONL for the baseline (A)")
     parser.add_argument("--flores-dir", type=Path, required=True)
     parser.add_argument("--split", choices=("dev", "devtest"), default="devtest")
     parser.add_argument("--extra-variants", action="store_true")
@@ -79,9 +82,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     languages = list(json.loads(args.languages.read_text(encoding="utf-8")))
-    items = build_items(
-        args.flores_dir, args.split, languages, variants=args.extra_variants
-    )
+    items = build_items(args.flores_dir, args.split, languages, variants=args.extra_variants)
     slices = slice_items(items)
     ours = load_predictions(args.ours)
     other = load_predictions(args.other)
@@ -104,8 +105,13 @@ def main(argv: list[str] | None = None) -> int:
         parser.error(f"{len(mismatched)} items disagree on the gold label")
 
     result = compare(
-        golds, ours_labels, other_labels, groups, slices,
-        resamples=args.resamples, seed=args.seed,
+        golds,
+        ours_labels,
+        other_labels,
+        groups,
+        slices,
+        resamples=args.resamples,
+        seed=args.seed,
     )
     report = {
         "meta": {
@@ -129,9 +135,7 @@ def main(argv: list[str] | None = None) -> int:
         )
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_text(
-            json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
-        )
+        args.output.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         print(f"wrote {args.output}")
     return 0
 

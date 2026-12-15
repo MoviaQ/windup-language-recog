@@ -30,10 +30,20 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from tools.evaluate_flores import (
-    TRUNCATION_CAPS, build_items, file_sha256, git_state, load_languages, prediction_row, read_lines,
-    score, slice_items, split_file, truncate_prefix,
+    TRUNCATION_CAPS,
+    build_items,
+    file_sha256,
+    git_state,
+    load_languages,
+    prediction_row,
+    read_lines,
+    score,
+    slice_items,
+    split_file,
+    truncate_prefix,
 )
 from tools.fit_acceptance import negative_partition, read_labeled_csv
+
 
 def run_details(model: Path, texts: list[str], workers: int) -> list[dict[str, Any]]:
     from tools.detector_pool import decide_many
@@ -57,17 +67,22 @@ def labelled_report(golds: list[str], rows: list[dict[str, Any]]) -> dict[str, A
         "accepted_precision": correct / len(taken) if taken else None,
         "accepted_macro_fpr": gated["macro_fpr"],
         "errors_raised": sum("error" in r for r in rows),
-        "top_accepted_confusions": [[g, a, c] for (g, a), c in Counter(
-            (g, a) for g, a in taken if g != a).most_common(10)],
+        "top_accepted_confusions": [
+            [g, a, c] for (g, a), c in Counter((g, a) for g, a in taken if g != a).most_common(10)
+        ],
     }
 
 
 def negative_report(rows: list[dict[str, Any]]) -> dict[str, Any]:
     accepted = Counter(r["accepted"] for r in rows if r.get("accepted"))
     raw = Counter(r.get("raw") for r in rows if r.get("raw"))
-    return {"texts": len(rows), "accepted": sum(accepted.values()),
-            "accepted_rate": sum(accepted.values()) / len(rows) if rows else None,
-            "accepted_as": dict(accepted.most_common(8)), "raw_top1": dict(raw.most_common(5))}
+    return {
+        "texts": len(rows),
+        "accepted": sum(accepted.values()),
+        "accepted_rate": sum(accepted.values()) / len(rows) if rows else None,
+        "accepted_as": dict(accepted.most_common(8)),
+        "raw_top1": dict(raw.most_common(5)),
+    }
 
 
 def length_groups(texts: list[str]) -> list[str]:
@@ -96,16 +111,19 @@ def flores_predictions_report(flores_dir: Path, path: Path) -> dict[str, Any]:
         for line in stream:
             row = json.loads(line)
             rows[row["id"]] = row
-    items = build_items(flores_dir, "devtest", load_languages(), variants=any(
-        r["id"].startswith(("zho_Hant", "prs_Arab", "ckb_Arab")) for r in rows.values()))
+    items = build_items(
+        flores_dir,
+        "devtest",
+        load_languages(),
+        variants=any(r["id"].startswith(("zho_Hant", "prs_Arab", "ckb_Arab")) for r in rows.values()),
+    )
     if len(items) != len(rows) or any(item["id"] not in rows for item in items):
         raise ValueError(f"{path}: predictions do not cover the devtest items exactly")
     result = {}
     for name, indices in slice_items(items).items():
         golds = [items[i]["gold"] for i in indices]
         predictions = [rows[items[i]["id"]] for i in indices]
-        result[name] = labelled_report(golds, [{"raw": p["ours"], "accepted": p["ours_accepted"]}
-                                               for p in predictions])
+        result[name] = labelled_report(golds, [{"raw": p["ours"], "accepted": p["ours_accepted"]} for p in predictions])
     return result
 
 
@@ -123,7 +141,8 @@ def ticket_report(model: Path, fixture: Path) -> dict[str, Any]:
         systems["main_policy"].append(detector.predict_details(prepared.text)["language"] if has_letters else "und")
         systems["main_guarded"].append(detector.predict_guarded_ticket(case["title"], case["description"]))
         systems["predict_ticket_allow_uncertain"].append(
-            detector.predict_ticket(case["title"], case["description"], allow_uncertain=True))
+            detector.predict_ticket(case["title"], case["description"], allow_uncertain=True)
+        )
     return {name: summarize(cases, predictions) for name, predictions in systems.items()}
 
 
@@ -131,13 +150,23 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--model", action="append", required=True, metavar="NAME=PATH")
     parser.add_argument("--csv", action="append", default=[], metavar="NAME=PATH", help="labelled reporting CSV")
-    parser.add_argument("--negatives", action="append", default=[], metavar="NAME=PATH",
-                        help="negatives CSV; only the reporting part (partition >= --negatives-fit-share)")
+    parser.add_argument(
+        "--negatives",
+        action="append",
+        default=[],
+        metavar="NAME=PATH",
+        help="negatives CSV; only the reporting part (partition >= --negatives-fit-share)",
+    )
     parser.add_argument("--negatives-fit-share", type=float, default=0.5)
     parser.add_argument("--flores-dir", type=Path)
     parser.add_argument("--flores-negative", action="append", default=[], help="devtest file code, e.g. nno_Latn")
-    parser.add_argument("--flores-predictions", action="append", default=[], metavar="NAME=JSONL",
-                        help="evaluate_flores.py --predictions-out file of the model NAME")
+    parser.add_argument(
+        "--flores-predictions",
+        action="append",
+        default=[],
+        metavar="NAME=JSONL",
+        help="evaluate_flores.py --predictions-out file of the model NAME",
+    )
     parser.add_argument("--tickets", type=Path, help="authored ticket fixture JSONL")
     parser.add_argument("--workers", type=int, default=2)
     parser.add_argument("--output", type=Path, required=True)
@@ -161,12 +190,16 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("--flores-negative needs --flores-dir")
         datasets[f"flores_devtest_{code}"] = (flores_negative_texts(args.flores_dir, "devtest", code), None)
 
-    report: dict[str, Any] = {"meta": {
-        "command": [Path(sys.argv[0]).name, *(argv if argv is not None else sys.argv[1:])],
-        "git": git_state(), "fits_nothing": True,
-        "models": {name: {"path": path, "sha256": file_sha256(Path(path))} for name, path in models.items()},
-        "datasets": {name: len(texts) for name, (texts, _) in datasets.items()},
-    }, "results": {}}
+    report: dict[str, Any] = {
+        "meta": {
+            "command": [Path(sys.argv[0]).name, *(argv if argv is not None else sys.argv[1:])],
+            "git": git_state(),
+            "fits_nothing": True,
+            "models": {name: {"path": path, "sha256": file_sha256(Path(path))} for name, path in models.items()},
+            "datasets": {name: len(texts) for name, (texts, _) in datasets.items()},
+        },
+        "results": {},
+    }
     for name, (texts, golds) in datasets.items():
         groups = length_groups(texts) if golds is not None else None
         report["results"][name] = {}
@@ -181,12 +214,17 @@ def main(argv: list[str] | None = None) -> int:
                 if idx:
                     entry[group] = labelled_report([golds[i] for i in idx], [rows[i] for i in idx])
             report["results"][name][model_name] = entry
-            print(f"{name} / {model_name}: {json.dumps({k: v for k, v in entry['all'].items() if k != 'top_accepted_confusions'})}", flush=True)
+            print(
+                f"{name} / {model_name}: {json.dumps({k: v for k, v in entry['all'].items() if k != 'top_accepted_confusions'})}",
+                flush=True,
+            )
     for spec in args.flores_predictions:
         model_name, path = spec.split("=", 1)
         if args.flores_dir is None:
             parser.error("--flores-predictions needs --flores-dir")
-        report["results"].setdefault("flores_devtest", {})[model_name] = flores_predictions_report(args.flores_dir, Path(path))
+        report["results"].setdefault("flores_devtest", {})[model_name] = flores_predictions_report(
+            args.flores_dir, Path(path)
+        )
     if args.tickets:
         report["results"]["authored_tickets"] = {m: ticket_report(Path(p), args.tickets) for m, p in models.items()}
     args.output.parent.mkdir(parents=True, exist_ok=True)

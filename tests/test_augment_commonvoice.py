@@ -18,10 +18,12 @@ HEADER = "sentence_id\tsentence\tsentence_domain\tsource\tis_used\tclips_count\n
 
 class SentenceRowsTest(unittest.TestCase):
     def test_extracts_only_the_sentence_column(self):
-        rows = [HEADER.rstrip("\n"),
-                "a\tPierwsze zdanie testowe.\t\twiki\t0\t1",
-                "b\t\t\t\t0\t0",                      # empty sentence is skipped
-                "c\tDrugie zdanie testowe.\t\tother\t1\t0"]
+        rows = [
+            HEADER.rstrip("\n"),
+            "a\tPierwsze zdanie testowe.\t\twiki\t0\t1",
+            "b\t\t\t\t0\t0",  # empty sentence is skipped
+            "c\tDrugie zdanie testowe.\t\tother\t1\t0",
+        ]
         self.assertEqual(sentence_rows(rows), ["Pierwsze zdanie testowe.", "Drugie zdanie testowe."])
 
     def test_refuses_a_file_without_the_column(self):
@@ -52,18 +54,19 @@ class AugmentEndToEndTest(unittest.TestCase):
             writer = csv.writer(handle)
             writer.writerow(["text", "language"])
             writer.writerow(["Walidacyjne zdanie.", "pl"])
-        (self.base / "manifest.json").write_text(json.dumps(
-            {"languages": ["en", "pl"], "train_rows": 2}))
+        (self.base / "manifest.json").write_text(json.dumps({"languages": ["en", "pl"], "train_rows": 2}))
         self.local = root / "cv"
         (self.local / "pl").mkdir(parents=True)
         with (self.local / "pl" / "validated_sentences.tsv").open("w", encoding="utf-8", newline="") as handle:
             handle.write(HEADER)
             handle.write("1\tZupełnie nowe zdanie po polsku.\t\tother\t0\t0\n")
-            handle.write("2\tZdanie już obecne w korpusie.\t\tother\t0\t0\n")          # duplicate
-            handle.write("3\tab\t\tother\t0\t0\n")                                     # too short
-            handle.write("4\tTo zdanie jest zdecydowanie za długie, ponieważ ma bardzo wiele znaków i słów, "
-                         "które nie wnoszą nic do korpusu treningowego, a jedynie zwiększają jego rozmiar "
-                         "ponad przyjęty limit dwustu czterdziestu znaków na wiersz.\t\tother\t0\t0\n")
+            handle.write("2\tZdanie już obecne w korpusie.\t\tother\t0\t0\n")  # duplicate
+            handle.write("3\tab\t\tother\t0\t0\n")  # too short
+            handle.write(
+                "4\tTo zdanie jest zdecydowanie za długie, ponieważ ma bardzo wiele znaków i słów, "
+                "które nie wnoszą nic do korpusu treningowego, a jedynie zwiększają jego rozmiar "
+                "ponad przyjęty limit dwustu czterdziestu znaków na wiersz.\t\tother\t0\t0\n"
+            )
         self.out = root / "out"
         self.flores = root / "flores.csv"
         with self.flores.open("w", encoding="utf-8", newline="") as handle:
@@ -72,10 +75,24 @@ class AugmentEndToEndTest(unittest.TestCase):
             writer.writerow(["Some FLORES sentence that must never be trained on.", "en"])
 
     def test_appends_only_new_rows_and_keeps_validation(self):
-        code = main(["--base-dir", str(self.base), "--out", str(self.out),
-                     "--local-dir", str(self.local), "--languages", "pl",
-                     "--cap-per-language", "10", "--max-chars", "120",
-                     "--flores-csv", str(self.flores)])
+        code = main(
+            [
+                "--base-dir",
+                str(self.base),
+                "--out",
+                str(self.out),
+                "--local-dir",
+                str(self.local),
+                "--languages",
+                "pl",
+                "--cap-per-language",
+                "10",
+                "--max-chars",
+                "120",
+                "--flores-csv",
+                str(self.flores),
+            ]
+        )
         self.assertEqual(code, 0)
         with (self.out / "train.csv").open(encoding="utf-8", newline="") as handle:
             rows = list(csv.DictReader(handle))
@@ -91,39 +108,104 @@ class AugmentEndToEndTest(unittest.TestCase):
         self.assertGreaterEqual(manifest["augmented"]["dropped"]["too_long"], 1)
 
     def test_cap_is_respected(self):
-        code = main(["--base-dir", str(self.base), "--out", str(self.out),
-                     "--local-dir", str(self.local), "--languages", "pl",
-                     "--cap-per-language", "1", "--max-chars", "120",
-                     "--flores-csv", str(self.flores)])
+        code = main(
+            [
+                "--base-dir",
+                str(self.base),
+                "--out",
+                str(self.out),
+                "--local-dir",
+                str(self.local),
+                "--languages",
+                "pl",
+                "--cap-per-language",
+                "1",
+                "--max-chars",
+                "120",
+                "--flores-csv",
+                str(self.flores),
+            ]
+        )
         self.assertEqual(code, 0)
         manifest = json.loads((self.out / "manifest.json").read_text())
         self.assertEqual(manifest["augmented"]["languages"], {"pl": 1})
 
     def test_unknown_language_is_refused(self):
         with self.assertRaises(SystemExit):
-            main(["--base-dir", str(self.base), "--out", str(self.out),
-                  "--local-dir", str(self.local), "--languages", "xx",
-                  "--flores-csv", str(self.flores)])
+            main(
+                [
+                    "--base-dir",
+                    str(self.base),
+                    "--out",
+                    str(self.out),
+                    "--local-dir",
+                    str(self.local),
+                    "--languages",
+                    "xx",
+                    "--flores-csv",
+                    str(self.flores),
+                ]
+            )
 
     def test_out_equal_to_base_is_refused(self):
         """Copying into the base directory would truncate the corpus it is reading."""
         with self.assertRaises(SystemExit):
-            main(["--base-dir", str(self.base), "--out", str(self.base),
-                  "--local-dir", str(self.local), "--languages", "pl",
-                  "--flores-csv", str(self.flores)])
+            main(
+                [
+                    "--base-dir",
+                    str(self.base),
+                    "--out",
+                    str(self.base),
+                    "--local-dir",
+                    str(self.local),
+                    "--languages",
+                    "pl",
+                    "--flores-csv",
+                    str(self.flores),
+                ]
+            )
         with (self.base / "train.csv").open(encoding="utf-8", newline="") as handle:
             self.assertEqual(len(list(csv.DictReader(handle))), 2)
 
     def test_missing_transcript_stops_the_build(self):
         """A language with no transcript must not silently vanish from the corpus."""
         with self.assertRaises(SystemExit):
-            main(["--base-dir", str(self.base), "--out", str(self.out),
-                  "--local-dir", str(self.local), "--languages", "pl", "en",
-                  "--max-chars", "120", "--flores-csv", str(self.flores)])
+            main(
+                [
+                    "--base-dir",
+                    str(self.base),
+                    "--out",
+                    str(self.out),
+                    "--local-dir",
+                    str(self.local),
+                    "--languages",
+                    "pl",
+                    "en",
+                    "--max-chars",
+                    "120",
+                    "--flores-csv",
+                    str(self.flores),
+                ]
+            )
         self.assertFalse((self.out / "train.csv").exists(), "nothing should be written")
-        code = main(["--base-dir", str(self.base), "--out", str(self.out),
-                     "--local-dir", str(self.local), "--languages", "pl", "en",
-                     "--allow-missing", "--max-chars", "120", "--flores-csv", str(self.flores)])
+        code = main(
+            [
+                "--base-dir",
+                str(self.base),
+                "--out",
+                str(self.out),
+                "--local-dir",
+                str(self.local),
+                "--languages",
+                "pl",
+                "en",
+                "--allow-missing",
+                "--max-chars",
+                "120",
+                "--flores-csv",
+                str(self.flores),
+            ]
+        )
         self.assertEqual(code, 0)
         manifest = json.loads((self.out / "manifest.json").read_text())
         self.assertEqual(manifest["augmented"]["languages"], {"pl": 1, "en": 0})
@@ -136,9 +218,20 @@ class AugmentEndToEndTest(unittest.TestCase):
             handle.write(HEADER)
             handle.write("1\tZdanie już obecne w korpusie.\t\tother\t0\t0\n")
         with self.assertRaises(SystemExit):
-            main(["--base-dir", str(self.base), "--out", str(self.out),
-                  "--local-dir", str(broken), "--languages", "pl",
-                  "--flores-csv", str(self.flores)])
+            main(
+                [
+                    "--base-dir",
+                    str(self.base),
+                    "--out",
+                    str(self.out),
+                    "--local-dir",
+                    str(broken),
+                    "--languages",
+                    "pl",
+                    "--flores-csv",
+                    str(self.flores),
+                ]
+            )
 
     def test_flores_dir_requires_both_splits(self):
         """A guard that silently covers only dev would let devtest rows into training."""
@@ -146,9 +239,20 @@ class AugmentEndToEndTest(unittest.TestCase):
         (only_dev / "dev").mkdir(parents=True)
         (only_dev / "dev" / "eng_Latn.dev").write_text("Some dev sentence.\n", encoding="utf-8")
         with self.assertRaises(SystemExit):
-            main(["--base-dir", str(self.base), "--out", str(self.out),
-                  "--local-dir", str(self.local), "--languages", "pl",
-                  "--flores-dir", str(only_dev)])
+            main(
+                [
+                    "--base-dir",
+                    str(self.base),
+                    "--out",
+                    str(self.out),
+                    "--local-dir",
+                    str(self.local),
+                    "--languages",
+                    "pl",
+                    "--flores-dir",
+                    str(only_dev),
+                ]
+            )
         self.assertFalse((self.out / "train.csv").exists())
 
     def test_cross_label_duplicate_is_skipped(self):
@@ -161,9 +265,22 @@ class AugmentEndToEndTest(unittest.TestCase):
             # the same sentence as two languages.
             handle.write("1\tZdanie już obecne w korpusie.\t\tother\t0\t0\n")
             handle.write("2\tA genuinely new English sentence.\t\tother\t0\t0\n")
-        code = main(["--base-dir", str(self.base), "--out", str(self.out),
-                     "--local-dir", str(local), "--languages", "en",
-                     "--cap-per-language", "10", "--flores-csv", str(self.flores)])
+        code = main(
+            [
+                "--base-dir",
+                str(self.base),
+                "--out",
+                str(self.out),
+                "--local-dir",
+                str(local),
+                "--languages",
+                "en",
+                "--cap-per-language",
+                "10",
+                "--flores-csv",
+                str(self.flores),
+            ]
+        )
         self.assertEqual(code, 0)
         with (self.out / "train.csv").open(encoding="utf-8", newline="") as handle:
             rows = list(csv.DictReader(handle))
@@ -176,12 +293,25 @@ class AugmentEndToEndTest(unittest.TestCase):
     def test_previous_augmentation_and_row_count_are_kept(self):
         """train_rows counts real rows, and an earlier augmentation is not overwritten."""
         previous = {"source": "OpenLID-v3", "languages": {"pl": 5}}
-        (self.base / "manifest.json").write_text(json.dumps(
-            {"languages": ["en", "pl"], "augmented": previous}))
-        code = main(["--base-dir", str(self.base), "--out", str(self.out),
-                     "--local-dir", str(self.local), "--languages", "pl",
-                     "--cap-per-language", "10", "--max-chars", "120",
-                     "--flores-csv", str(self.flores)])
+        (self.base / "manifest.json").write_text(json.dumps({"languages": ["en", "pl"], "augmented": previous}))
+        code = main(
+            [
+                "--base-dir",
+                str(self.base),
+                "--out",
+                str(self.out),
+                "--local-dir",
+                str(self.local),
+                "--languages",
+                "pl",
+                "--cap-per-language",
+                "10",
+                "--max-chars",
+                "120",
+                "--flores-csv",
+                str(self.flores),
+            ]
+        )
         self.assertEqual(code, 0)
         manifest = json.loads((self.out / "manifest.json").read_text())
         with (self.out / "train.csv").open(encoding="utf-8", newline="") as handle:
@@ -196,12 +326,15 @@ class AugmentEndToEndTest(unittest.TestCase):
         from unittest import mock
         import urllib.error
         from tools import augment_commonvoice as module
-        with mock.patch.object(module.urllib.request, "urlopen",
-                               side_effect=urllib.error.HTTPError("u", 500, "boom", None, None)):
+
+        with mock.patch.object(
+            module.urllib.request, "urlopen", side_effect=urllib.error.HTTPError("u", 500, "boom", None, None)
+        ):
             with self.assertRaises(urllib.error.HTTPError):
                 module.available_files("repo", "pl")
-        with mock.patch.object(module.urllib.request, "urlopen",
-                               side_effect=urllib.error.HTTPError("u", 404, "gone", None, None)):
+        with mock.patch.object(
+            module.urllib.request, "urlopen", side_effect=urllib.error.HTTPError("u", 404, "gone", None, None)
+        ):
             self.assertEqual(module.available_files("repo", "pl"), [])
 
 

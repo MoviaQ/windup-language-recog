@@ -61,14 +61,20 @@ from language_detector import LanguageDetector
 
 detector = LanguageDetector("model.npz")
 print(detector.predict("Nie mogę zalogować się do konta."))
-print(detector.predict_many([
-    "I cannot sign in to my account.",
-    "Ich kann mich nicht anmelden.",
-]))
-print(detector.predict_ticket(
-    title="Login problem",
-    description="Nie mogę się zalogować po zmianie hasła.",
-))
+print(
+    detector.predict_many(
+        [
+            "I cannot sign in to my account.",
+            "Ich kann mich nicht anmelden.",
+        ]
+    )
+)
+print(
+    detector.predict_ticket(
+        title="Login problem",
+        description="Nie mogę się zalogować po zmianie hasła.",
+    )
+)
 print(detector.predict_details("Non riesco ad accedere al mio account."))
 ```
 

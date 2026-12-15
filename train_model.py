@@ -327,9 +327,7 @@ def _jsonable(value):
     return value
 
 
-def score(
-    model: nn.Module, data: EncodedDataset, batch_size: int, classes: int
-) -> dict:
+def score(model: nn.Module, data: EncodedDataset, batch_size: int, classes: int) -> dict:
     model.eval()
     confusion = torch.zeros((classes, classes), dtype=torch.long)
     total_loss = 0.0
@@ -337,13 +335,11 @@ def score(
         for indices in torch.arange(len(data)).split(batch_size):
             logits = model(*data.batch(indices))
             targets = data.targets[indices]
-            total_loss += nn.functional.cross_entropy(
-                logits, targets, reduction="sum"
-            ).item()
+            total_loss += nn.functional.cross_entropy(logits, targets, reduction="sum").item()
             predicted = logits.argmax(dim=1)
-            confusion += torch.bincount(
-                targets * classes + predicted, minlength=classes * classes
-            ).reshape(classes, classes)
+            confusion += torch.bincount(targets * classes + predicted, minlength=classes * classes).reshape(
+                classes, classes
+            )
     support = confusion.sum(dim=1)
     present = support > 0
     correct = confusion.diag()
@@ -413,12 +409,8 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--report-dir", type=Path, default=ROOT / "reports")
     parser.add_argument("--word-features", action="store_true")
     parser.add_argument("--ngram-max", type=int, default=4)
-    parser.add_argument(
-        "--preprocessing", choices=("none", "ticket_v2"), default="none"
-    )
-    parser.add_argument(
-        "--selection", choices=("macro_f1", "accuracy"), default="macro_f1"
-    )
+    parser.add_argument("--preprocessing", choices=("none", "ticket_v2"), default="none")
+    parser.add_argument("--selection", choices=("macro_f1", "accuracy"), default="macro_f1")
     parser.add_argument("--uniform-loss", action="store_true")
     parser.add_argument("--dropout", type=float, default=0.0)
     parser.add_argument(
@@ -622,9 +614,7 @@ def main(argv: list[str] | None = None) -> None:
     ):
         parser.error("Training parameters must be positive.")
     if args.train_length > 384:
-        parser.error(
-            "--train-length cannot exceed the 384 characters checked for duplicates."
-        )
+        parser.error("--train-length cannot exceed the 384 characters checked for duplicates.")
     if not 0 <= args.dropout < 1 or args.ngram_max < 1:
         parser.error("Dropout must be in [0, 1), and --ngram-max must be positive.")
     start = time.perf_counter()
@@ -643,14 +633,10 @@ def main(argv: list[str] | None = None) -> None:
         "preprocessing": args.preprocessing,
     }
     suffixes = (
-        ("_short", "_mixed", "_ascii", "_chat")
-        if args.short_only
-        else ("", "_short", "_mixed", "_ascii", "_chat")
+        ("_short", "_mixed", "_ascii", "_chat") if args.short_only else ("", "_short", "_mixed", "_ascii", "_chat")
     )
     train_files = [
-        args.data_dir / f"train{suffix}.csv"
-        for suffix in suffixes
-        if (args.data_dir / f"train{suffix}.csv").exists()
+        args.data_dir / f"train{suffix}.csv" for suffix in suffixes if (args.data_dir / f"train{suffix}.csv").exists()
     ]
     valid_files = args.valid_csv or [
         args.data_dir / f"valid{suffix}.csv"
@@ -688,9 +674,7 @@ def main(argv: list[str] | None = None) -> None:
         )
     if training.word_rows_added:
         print(f"Word rows added: {training.word_rows_added}", flush=True)
-    validation = EncodedDataset(
-        valid_files, languages, config, args.train_length, args.encode_workers
-    )
+    validation = EncodedDataset(valid_files, languages, config, args.train_length, args.encode_workers)
     sampler = None
     if args.sampling_alpha is not None:
         sampler = TemperatureSampler(
@@ -704,9 +688,7 @@ def main(argv: list[str] | None = None) -> None:
     # Inverse-square-root frequency weights reduce large-language dominance.
     # A declared label with no training rows would make 0 ** -0.5 undefined;
     # weight 1 is harmless because such a label never appears in a batch.
-    weights = torch.tensor(
-        [max(1, training.counts[language]) ** -0.5 for language in languages]
-    )
+    weights = torch.tensor([max(1, training.counts[language]) ** -0.5 for language in languages])
     weights /= weights.mean()
     criterion = nn.CrossEntropyLoss(weight=None if args.uniform_loss else weights)
     scheduler = build_scheduler(

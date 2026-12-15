@@ -21,9 +21,7 @@ def release_policy_keys(checkpoint: dict) -> list[str]:
     """Checkpoint parts this workflow would destroy by rewriting calibration."""
     calibration = checkpoint.get("calibration", {})
     return sorted(k for k in ("ensemble", "adaptation_v21") if k in checkpoint) + sorted(
-        k
-        for k in ("min_margin_by_length", "min_margin_by_language", "min_confidence_by_language")
-        if k in calibration
+        k for k in ("min_margin_by_length", "min_margin_by_language", "min_confidence_by_language") if k in calibration
     )
 
 
@@ -52,26 +50,17 @@ def main():
         )
     detector = LanguageDetector(path)
     config = checkpoint["config"]
-    validation = EncodedDataset(
-        [ROOT / "data/prepared/valid_short.csv"], detector.languages, config, 384
-    )
+    validation = EncodedDataset([ROOT / "data/prepared/valid_short.csv"], detector.languages, config, 384)
     with torch.no_grad():
         logits = torch.cat(
-            [
-                detector.model(*validation.batch(indices))
-                for indices in torch.arange(len(validation)).split(512)
-            ]
+            [detector.model(*validation.batch(indices)) for indices in torch.arange(len(validation)).split(512)]
         )
     log_temperature = torch.zeros(1, requires_grad=True)
-    optimizer = torch.optim.LBFGS(
-        [log_temperature], max_iter=35, line_search_fn="strong_wolfe"
-    )
+    optimizer = torch.optim.LBFGS([log_temperature], max_iter=35, line_search_fn="strong_wolfe")
 
     def closure():
         optimizer.zero_grad()
-        loss = torch.nn.functional.cross_entropy(
-            logits / log_temperature.exp().clamp(0.1, 10), validation.targets
-        )
+        loss = torch.nn.functional.cross_entropy(logits / log_temperature.exp().clamp(0.1, 10), validation.targets)
         loss.backward()
         return loss
 
@@ -84,27 +73,20 @@ def main():
     }
     torch.save(checkpoint, path)
     detector = LanguageDetector(path)
-    test = EncodedDataset(
-        [ROOT / "data/prepared/test_short.csv"], detector.languages, config, 384
-    )
+    test = EncodedDataset([ROOT / "data/prepared/test_short.csv"], detector.languages, config, 384)
     metrics = score(detector.model, test, 512, len(detector.languages))
-    metrics["per_language"] = {
-        detector.languages[int(i)]: v for i, v in metrics["per_language"].items()
-    }
+    metrics["per_language"] = {detector.languages[int(i)]: v for i, v in metrics["per_language"].items()}
     rows = [r for r in read_csv(ROOT / "data/synthetic.csv") if r["language"] != "und"]
     predictions = detector.predict_many([r["text"] for r in rows])
     synthetic = {
         "samples": len(rows),
         "languages": len({r["language"] for r in rows}),
-        "accuracy": sum(r["language"] == p for r, p in zip(rows, predictions))
-        / len(rows),
+        "accuracy": sum(r["language"] == p for r, p in zip(rows, predictions)) / len(rows),
         "kind": "Assistant-authored, held-out diagnostic; not a production benchmark",
     }
     benchmark = {}
     for length in (64, 256, 2000):
-        text = ("Nie mogę się zalogować po ostatnim update. Proszę o pomoc. " * 50)[
-            :length
-        ]
+        text = ("Nie mogę się zalogować po ostatnim update. Proszę o pomoc. " * 50)[:length]
         for _ in range(30):
             detector.clear_cache()
             detector.predict(text)
@@ -135,14 +117,10 @@ def main():
             "threads": 2,
         },
         "protocol": "30 warmup+1000 uncached predictions per length; encoding+network, excludes imports/loading/extraction; public/source and synthetic tests only.",
-        "test_sha256": hashlib.sha256(
-            (ROOT / "data/prepared/test_short.csv").read_bytes()
-        ).hexdigest(),
+        "test_sha256": hashlib.sha256((ROOT / "data/prepared/test_short.csv").read_bytes()).hexdigest(),
     }
     (ROOT / "reports").mkdir(exist_ok=True)
-    (ROOT / "reports/public_evaluation.json").write_text(
-        json.dumps(summary, indent=2) + "\n"
-    )
+    (ROOT / "reports/public_evaluation.json").write_text(json.dumps(summary, indent=2) + "\n")
     print(
         json.dumps(
             {

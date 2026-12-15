@@ -12,8 +12,7 @@ class LoadTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "p.jsonl"
             path.write_text(
-                '{"id": "a:1:full", "gold": "en", "ours": "en"}\n'
-                '{"id": "a:1:p20", "gold": "en", "ours": "de"}\n',
+                '{"id": "a:1:full", "gold": "en", "ours": "en"}\n{"id": "a:1:p20", "gold": "en", "ours": "de"}\n',
                 encoding="utf-8",
             )
             rows = load_predictions(path)
@@ -24,8 +23,7 @@ class LoadTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "p.jsonl"
             path.write_text(
-                '{"id": "a:1:full", "gold": "en", "ours": "en"}\n'
-                '{"id": "a:1:full", "gold": "en", "ours": "de"}\n',
+                '{"id": "a:1:full", "gold": "en", "ours": "en"}\n{"id": "a:1:full", "gold": "en", "ours": "de"}\n',
                 encoding="utf-8",
             )
             with self.assertRaises(ValueError):
@@ -38,8 +36,12 @@ class CompareTests(unittest.TestCase):
         other = ["en", "en", "de", "de"]
         ours = ["en", "de", "de", "de"]
         result = compare(
-            golds, ours, other, groups=["s1", "s1", "s2", "s2"],
-            slices={"full": [0, 1, 2, 3]}, resamples=200,
+            golds,
+            ours,
+            other,
+            groups=["s1", "s1", "s2", "s2"],
+            slices={"full": [0, 1, 2, 3]},
+            resamples=200,
         )
         entry = result["full"]
         self.assertAlmostEqual(entry["accuracy_difference"], -0.25)
@@ -52,8 +54,12 @@ class CompareTests(unittest.TestCase):
         other = ["en", "en"]
         ours = ["en", "de"]
         result = compare(
-            golds, ours, other, groups=["s1", "s2"],
-            slices={"full": [0, 1]}, resamples=200,
+            golds,
+            ours,
+            other,
+            groups=["s1", "s2"],
+            slices={"full": [0, 1]},
+            resamples=200,
         )
         self.assertAlmostEqual(result["full"]["accuracy_difference"], 0.5)
         self.assertEqual(result["full"]["ours_only_correct"], 1)
@@ -63,8 +69,12 @@ class CompareTests(unittest.TestCase):
         other = ["en", "en"]
         ours = ["de", "de"]
         result = compare(
-            golds, ours, other, groups=["s1", "s2"],
-            slices={"full": [0, 1], "first": [0]}, resamples=200,
+            golds,
+            ours,
+            other,
+            groups=["s1", "s2"],
+            slices={"full": [0, 1], "first": [0]},
+            resamples=200,
         )
         self.assertAlmostEqual(result["full"]["accuracy_difference"], 0.0)
         self.assertAlmostEqual(result["first"]["accuracy_difference"], -1.0)

@@ -26,9 +26,18 @@ _word_cache: dict[tuple[str, int], int] = {}
 _word_cache_lock = threading.Lock()
 # Training-side names kept importable from here; they load PyTorch on first use.
 _TORCH_EXPORTS = {
-    "batch", "LanguageModel", "LanguageModelMLP", "build_model", "train",
-    "LanguageModelEnsemble", "WEIGHT_STORAGES", "ROW_SCALE_SUFFIX", "quantize_rowwise_int8",
-    "compress_state_dict", "decompress_state_dict", "model_from_checkpoint",
+    "batch",
+    "LanguageModel",
+    "LanguageModelMLP",
+    "build_model",
+    "train",
+    "LanguageModelEnsemble",
+    "WEIGHT_STORAGES",
+    "ROW_SCALE_SUFFIX",
+    "quantize_rowwise_int8",
+    "compress_state_dict",
+    "decompress_state_dict",
+    "model_from_checkpoint",
 }
 
 
@@ -46,16 +55,14 @@ class NoLettersError(ValueError):
 
 def ngram_bucket(piece: str, buckets: int = BUCKETS) -> int:
     """Hash bucket of one character n-gram (single source of truth)."""
-    return int.from_bytes(
-        hashlib.blake2b(piece.encode(), digest_size=8).digest(), "little"
-    ) % buckets
+    return int.from_bytes(hashlib.blake2b(piece.encode(), digest_size=8).digest(), "little") % buckets
 
 
 def word_bucket(word: str, buckets: int = BUCKETS, offset: int = 0) -> int:
     """Hash bucket of one whole word; ``offset`` moves it past the char range."""
-    return offset + int.from_bytes(
-        hashlib.blake2b(("\x00W" + word).encode(), digest_size=8).digest(), "little"
-    ) % buckets
+    return (
+        offset + int.from_bytes(hashlib.blake2b(("\x00W" + word).encode(), digest_size=8).digest(), "little") % buckets
+    )
 
 
 def encode(
@@ -81,11 +88,7 @@ def encode(
     if not any(char.isalpha() for char in text):
         raise NoLettersError("Text must contain at least one letter.")
     text = " " + text + " "
-    features = [
-        ngram_bucket(text[i : i + n], buckets)
-        for n in ngrams
-        for i in range(len(text) - n + 1)
-    ]
+    features = [ngram_bucket(text[i : i + n], buckets) for n in ngrams for i in range(len(text) - n + 1)]
     if word_features:
         words = re.findall(r"[^\W\d_]+(?:['’][^\W\d_]+)*", text, flags=re.UNICODE)
         for word in words:
@@ -98,7 +101,6 @@ def encode(
                 index = _word_cache[key]
             features.extend([index] * word_repeat)
     return features
-
 
 
 def encode_batch(texts: list[str], **encoding_options) -> tuple[np.ndarray, np.ndarray]:
@@ -438,9 +440,7 @@ class LanguageDetector:
         """Return calibrated score details and abstain when evidence is insufficient."""
         return self.decide(text, allowed_languages=allowed_languages, top_k=top_k).details
 
-    def predict_guarded_ticket(
-        self, title: str, description: str = "", *, cutoff: float = 0.65
-    ) -> str:
+    def predict_guarded_ticket(self, title: str, description: str = "", *, cutoff: float = 0.65) -> str:
         """Optional frozen ticket guard (opt-in only).
 
         Same input selection as the whole-ticket text (title/description
@@ -480,9 +480,7 @@ class LanguageDetector:
 
         return guarded_language(whole, prepared.sentences, _raw, float(cutoff))
 
-    def predict_ticket(
-        self, title: str, description: str = "", *, allow_uncertain: bool = False
-    ) -> str:
+    def predict_ticket(self, title: str, description: str = "", *, allow_uncertain: bool = False) -> str:
         from ticket_text import extract_ticket_text
 
         text = extract_ticket_text(title, description)

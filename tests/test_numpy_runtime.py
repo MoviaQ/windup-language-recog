@@ -24,15 +24,28 @@ from torch_models import (
 
 ROOT = Path(__file__).resolve().parents[1]
 LANGUAGES = ["de", "en", "fr", "pl", "ru"]
-TEXTS = ["Hello, I need help signing in.", "Dzień dobry, nie mogę się zalogować.",
-         "Bonjour à tous", "Привет, как дела?", "Guten Morgen", "a", "Zażółć gęślą jaźń " * 40]
+TEXTS = [
+    "Hello, I need help signing in.",
+    "Dzień dobry, nie mogę się zalogować.",
+    "Bonjour à tous",
+    "Привет, как дела?",
+    "Guten Morgen",
+    "a",
+    "Zażółć gęślą jaźń " * 40,
+]
 
 
 def tiny(arch="mlp", seed=0, storage="fp32", calibration=None):
     torch.manual_seed(seed)
     model = build_model(len(LANGUAGES), 64, 8, hidden_dim=16, arch=arch)
-    config = {"buckets": 64, "embedding_dim": 8, "hidden_dim": 16, "arch": arch, "ngrams": [1, 2, 3],
-              "word_features": True}
+    config = {
+        "buckets": 64,
+        "embedding_dim": 8,
+        "hidden_dim": 16,
+        "arch": arch,
+        "ngrams": [1, 2, 3],
+        "word_features": True,
+    }
     state = model.state_dict()
     if storage != "fp32":
         config["weight_storage"] = storage
@@ -90,11 +103,19 @@ class RuntimeTests(unittest.TestCase):
                     self.assertTrue(np.array_equal(got_pt, got_npz))  # .pt and .npz: same bits
 
     def test_ensemble_agreement_and_policy_survive_export(self):
-        calibration = {"temperature": 1.5, "min_confidence": 0.3, "min_margin_by_length": {"short": 0.1},
-                       "min_confidence_by_language_and_length": {"en": {"long": 0.4}}}
+        calibration = {
+            "temperature": 1.5,
+            "min_confidence": 0.3,
+            "min_margin_by_length": {"short": 0.1},
+            "min_confidence_by_language_and_length": {"en": {"long": 0.4}},
+        }
         checkpoint = tiny("linear", seed=1, calibration=calibration)
-        checkpoint["ensemble"] = {"companions": [tiny("mlp", seed=2, storage="int8_rowwise")],
-                                  "weights": [3.0, 1.0], "temperatures": [2.0, 1.0], "require_agreement": True}
+        checkpoint["ensemble"] = {
+            "companions": [tiny("mlp", seed=2, storage="int8_rowwise")],
+            "weights": [3.0, 1.0],
+            "temperatures": [2.0, 1.0],
+            "require_agreement": True,
+        }
         checkpoint["training"] = {"note": "kept as source metadata", "epochs": [1, 2]}
         pt = self.save_pt(checkpoint)
         expected, expected_agree = torch_logits(checkpoint)
@@ -144,7 +165,9 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         lines = result.stdout.splitlines()
         reference = LanguageDetector(npz)
-        self.assertEqual(lines[0], f"{reference.predict('Hello there')} True {reference.predict_many(['Hello', 'Привет'])}")
+        self.assertEqual(
+            lines[0], f"{reference.predict('Hello there')} True {reference.predict_many(['Hello', 'Привет'])}"
+        )
         self.assertEqual(lines[1], "pt-refused True")
         self.assertEqual(lines[2], "False")
 

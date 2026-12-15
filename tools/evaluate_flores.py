@@ -37,45 +37,101 @@ TOP_CONFUSIONS = 20
 
 # Our code -> FLORES-200 file code used as gold. Ambiguous choices:
 FLORES_FOR_CODE: dict[str, str] = {
-    "af": "afr_Latn", "am": "amh_Ethi",
+    "af": "afr_Latn",
+    "am": "amh_Ethi",
     "ar": "arb_Arab",  # Modern Standard Arabic; dialect files are not gold
     "as": "asm_Beng",
     "az": "azj_Latn",  # North Azerbaijani (Latin); azb_Arab is South Azerbaijani
-    "be": "bel_Cyrl", "bg": "bul_Cyrl", "bn": "ben_Beng", "bo": "bod_Tibt", "bs": "bos_Latn",
-    "ca": "cat_Latn", "cs": "ces_Latn", "cy": "cym_Latn", "da": "dan_Latn", "de": "deu_Latn",
-    "el": "ell_Grek", "en": "eng_Latn", "es": "spa_Latn",
-    "et": "est_Latn", "eu": "eus_Latn",
+    "be": "bel_Cyrl",
+    "bg": "bul_Cyrl",
+    "bn": "ben_Beng",
+    "bo": "bod_Tibt",
+    "bs": "bos_Latn",
+    "ca": "cat_Latn",
+    "cs": "ces_Latn",
+    "cy": "cym_Latn",
+    "da": "dan_Latn",
+    "de": "deu_Latn",
+    "el": "ell_Grek",
+    "en": "eng_Latn",
+    "es": "spa_Latn",
+    "et": "est_Latn",
+    "eu": "eus_Latn",
     "fa": "pes_Arab",  # Iranian Persian; Dari (prs_Arab) only via --extra-variants
-    "fi": "fin_Latn", "fr": "fra_Latn", "ga": "gle_Latn", "gl": "glg_Latn",
-    "gn": "grn_Latn", "gu": "guj_Gujr", "ha": "hau_Latn", "he": "heb_Hebr", "hi": "hin_Deva",
-    "hr": "hrv_Latn", "ht": "hat_Latn", "hu": "hun_Latn", "hy": "hye_Armn", "id": "ind_Latn",
-    "ig": "ibo_Latn", "is": "isl_Latn", "it": "ita_Latn", "ja": "jpn_Jpan", "jv": "jav_Latn",
-    "ka": "kat_Geor", "kk": "kaz_Cyrl", "km": "khm_Khmr", "kn": "kan_Knda", "ko": "kor_Hang",
+    "fi": "fin_Latn",
+    "fr": "fra_Latn",
+    "ga": "gle_Latn",
+    "gl": "glg_Latn",
+    "gn": "grn_Latn",
+    "gu": "guj_Gujr",
+    "ha": "hau_Latn",
+    "he": "heb_Hebr",
+    "hi": "hin_Deva",
+    "hr": "hrv_Latn",
+    "ht": "hat_Latn",
+    "hu": "hun_Latn",
+    "hy": "hye_Armn",
+    "id": "ind_Latn",
+    "ig": "ibo_Latn",
+    "is": "isl_Latn",
+    "it": "ita_Latn",
+    "ja": "jpn_Jpan",
+    "jv": "jav_Latn",
+    "ka": "kat_Geor",
+    "kk": "kaz_Cyrl",
+    "km": "khm_Khmr",
+    "kn": "kan_Knda",
+    "ko": "kor_Hang",
     "ku": "kmr_Latn",  # Kurmanji (Latin); Sorani (ckb_Arab) only via --extra-variants
-    "ky": "kir_Cyrl", "lb": "ltz_Latn", "lo": "lao_Laoo", "lt": "lit_Latn",
+    "ky": "kir_Cyrl",
+    "lb": "ltz_Latn",
+    "lo": "lao_Laoo",
+    "lt": "lit_Latn",
     "lv": "lvs_Latn",  # Standard Latvian
     "mg": "plt_Latn",  # Plateau Malagasy, the standard variety
-    "mk": "mkd_Cyrl", "ml": "mal_Mlym",
+    "mk": "mkd_Cyrl",
+    "ml": "mal_Mlym",
     "mn": "khk_Cyrl",  # Halh Mongolian (Cyrillic)
     "mr": "mar_Deva",
     "ms": "zsm_Latn",  # Standard Malay
-    "mt": "mlt_Latn", "my": "mya_Mymr",
+    "mt": "mlt_Latn",
+    "my": "mya_Mymr",
     "nb": "nob_Latn",  # Bokmal; nno_Latn (Nynorsk) is not one of our codes
-    "ne": "npi_Deva", "nl": "nld_Latn",
+    "ne": "npi_Deva",
+    "nl": "nld_Latn",
     "om": "gaz_Latn",  # West Central Oromo
-    "or": "ory_Orya", "pa": "pan_Guru", "pl": "pol_Latn",
+    "or": "ory_Orya",
+    "pa": "pan_Guru",
+    "pl": "pol_Latn",
     "ps": "pbt_Arab",  # Southern Pashto
     "pt": "por_Latn",
     "qu": "quy_Latn",  # Ayacucho Quechua, the only Quechua file in FLORES-200
-    "ro": "ron_Latn", "ru": "rus_Cyrl", "rw": "kin_Latn", "sd": "snd_Arab", "si": "sin_Sinh",
-    "sk": "slk_Latn", "sl": "slv_Latn", "sn": "sna_Latn", "so": "som_Latn",
+    "ro": "ron_Latn",
+    "ru": "rus_Cyrl",
+    "rw": "kin_Latn",
+    "sd": "snd_Arab",
+    "si": "sin_Sinh",
+    "sk": "slk_Latn",
+    "sl": "slv_Latn",
+    "sn": "sna_Latn",
+    "so": "som_Latn",
     "sq": "als_Latn",  # Tosk Albanian, the standard variety
     "sr": "srp_Cyrl",  # FLORES has Serbian only in Cyrillic
-    "su": "sun_Latn", "sv": "swe_Latn",
+    "su": "sun_Latn",
+    "sv": "swe_Latn",
     "sw": "swh_Latn",  # Swahili (individual language)
-    "ta": "tam_Taml", "te": "tel_Telu", "tg": "tgk_Cyrl", "th": "tha_Thai", "tk": "tuk_Latn",
-    "tl": "tgl_Latn", "tn": "tsn_Latn", "tr": "tur_Latn", "tt": "tat_Cyrl", "ug": "uig_Arab",
-    "uk": "ukr_Cyrl", "ur": "urd_Arab",
+    "ta": "tam_Taml",
+    "te": "tel_Telu",
+    "tg": "tgk_Cyrl",
+    "th": "tha_Thai",
+    "tk": "tuk_Latn",
+    "tl": "tgl_Latn",
+    "tn": "tsn_Latn",
+    "tr": "tur_Latn",
+    "tt": "tat_Cyrl",
+    "ug": "uig_Arab",
+    "uk": "ukr_Cyrl",
+    "ur": "urd_Arab",
     "uz": "uzn_Latn",  # Northern Uzbek (Latin)
     "vi": "vie_Latn",
     "yi": "ydd_Hebr",  # Eastern Yiddish
@@ -90,8 +146,14 @@ EXTRA_VARIANTS: dict[str, str] = {"zho_Hant": "zh", "prs_Arab": "fa", "ckb_Arab"
 # of FLORES_FOR_CODE. Arabic dialect labels collapse to ar because we have one
 # Arabic code; every other NLLB label is unmapped (counted wrong when top-1).
 NLLB_DIALECTS: dict[str, str] = {
-    "ars_Arab": "ar", "acm_Arab": "ar", "acq_Arab": "ar", "aeb_Arab": "ar",
-    "ajp_Arab": "ar", "apc_Arab": "ar", "ary_Arab": "ar", "arz_Arab": "ar",
+    "ars_Arab": "ar",
+    "acm_Arab": "ar",
+    "acq_Arab": "ar",
+    "aeb_Arab": "ar",
+    "ajp_Arab": "ar",
+    "apc_Arab": "ar",
+    "ary_Arab": "ar",
+    "arz_Arab": "ar",
 }
 NLLB_EXTRA_LABELS: dict[str, str] = dict(NLLB_DIALECTS) | EXTRA_VARIANTS
 NLLB_LABELS: dict[str, str] = {}
@@ -131,6 +193,7 @@ def configure(languages_file: Path | None = None, flores_map: Path | None = None
         refresh_label_maps()
     return load_languages()
 
+
 # GlotLID v4 labels (ISO 639-3 + script) mapped onto our codes. The file is the
 # same one the label-noise audit validates against the teacher's label list.
 GLOTLID_MAPPING_FILE = ROOT / "data" / "glotlid_labels.json"
@@ -140,11 +203,7 @@ def _load_glotlid_labels() -> dict[str, str]:
     if not GLOTLID_MAPPING_FILE.is_file():
         return {}
     document = json.loads(GLOTLID_MAPPING_FILE.read_text(encoding="utf-8"))
-    return {
-        label: code
-        for code, labels in document["labels"].items()
-        for label in labels
-    }
+    return {label: code for code, labels in document["labels"].items() for label in labels}
 
 
 GLOTLID_LABELS: dict[str, str] = _load_glotlid_labels()
@@ -254,8 +313,15 @@ def build_items(
 
 
 def _item(group: str, src: str, line: int, variant: str, gold: str, text: str) -> dict[str, Any]:
-    return {"id": f"{src}:{line}:{variant}", "group": group, "src": src, "variant": variant,
-            "gold": gold, "text": text, "n": len(text)}
+    return {
+        "id": f"{src}:{line}:{variant}",
+        "group": group,
+        "src": src,
+        "variant": variant,
+        "gold": gold,
+        "text": text,
+        "n": len(text),
+    }
 
 
 def slice_items(items: list[dict[str, Any]]) -> dict[str, list[int]]:
@@ -342,12 +408,12 @@ def abstention(golds: list[str], accepted: list[str | None]) -> dict[str, Any]:
 
 # --- our checkpoint -------------------------------------------------------
 
+
 def prediction_row(decision) -> dict[str, Any]:
     """Report row of one detector_pool decision; a letterless text is an error row."""
     if decision is None:
         return {"error": "NoLettersError: no letter after cleanup"}
-    return {"raw": decision.best_language,
-            "accepted": None if decision.uncertain else decision.best_language}
+    return {"raw": decision.best_language, "accepted": None if decision.uncertain else decision.best_language}
 
 
 def predict_ours(model_path: Path, texts: list[str], workers: int) -> list[dict[str, Any]]:
@@ -411,6 +477,7 @@ def load_external(path: Path, split: str, items: list[dict[str, Any]], languages
 
 # --- driver -------------------------------------------------------------------
 
+
 def file_sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as stream:
@@ -441,8 +508,13 @@ def evaluate_system(items, slices, predictions, accepted=None) -> dict[str, Any]
 
 
 def paired_comparison(
-    golds: list[str], ours: list[str], other: list[str], indices: list[int],
-    groups: list[str], resamples: int = 1000, seed: int = 0,
+    golds: list[str],
+    ours: list[str],
+    other: list[str],
+    indices: list[int],
+    groups: list[str],
+    resamples: int = 1000,
+    seed: int = 0,
 ) -> dict[str, Any]:
     """Paired accuracy difference (ours - other) on identical items.
 
@@ -465,9 +537,7 @@ def paired_comparison(
     for i in indices:
         by_group.setdefault(groups[i], []).append(i)
     keys = sorted(by_group)
-    diff_per_group = [
-        sum((ours[i] == golds[i]) - (other[i] == golds[i]) for i in by_group[k]) for k in keys
-    ]
+    diff_per_group = [sum((ours[i] == golds[i]) - (other[i] == golds[i]) for i in by_group[k]) for k in keys]
     size_per_group = [len(by_group[k]) for k in keys]
     rng = random.Random(seed)
     estimates = []
@@ -489,27 +559,40 @@ def paired_comparison(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--flores-dir", type=Path, required=True, help="extracted flores200_dataset directory")
-    parser.add_argument("--languages-file", type=Path,
-                        help="label list (default: data/languages.json, the 100-code model)")
-    parser.add_argument("--flores-map", type=Path,
-                        help="label -> FLORES map (data/flores188_map.json); fills in the other scripts")
-    parser.add_argument("--split", choices=SPLITS, default="devtest",
-                        help="dev: selection; devtest: reporting only (default)")
+    parser.add_argument(
+        "--languages-file", type=Path, help="label list (default: data/languages.json, the 100-code model)"
+    )
+    parser.add_argument(
+        "--flores-map", type=Path, help="label -> FLORES map (data/flores188_map.json); fills in the other scripts"
+    )
+    parser.add_argument(
+        "--split", choices=SPLITS, default="devtest", help="dev: selection; devtest: reporting only (default)"
+    )
     parser.add_argument("--model", type=Path, default=ROOT / "model.npz", help="model (.npz or .pt), opened read-only")
-    parser.add_argument("--fasttext-predictions", type=Path, action="append", default=[],
-                        help="JSONL from tools/predict_fasttext.py; repeatable")
+    parser.add_argument(
+        "--fasttext-predictions",
+        type=Path,
+        action="append",
+        default=[],
+        help="JSONL from tools/predict_fasttext.py; repeatable",
+    )
     parser.add_argument("--output", type=Path, help="default: reports/flores_<split>.json")
-    parser.add_argument("--allow-missing", action="store_true",
-                        help="evaluate languages that have a FLORES file and list the rest")
-    parser.add_argument("--allow-extra-model-labels", action="store_true",
-                        help="a larger model is fine; its labels outside the evaluated set count as errors")
-    parser.add_argument("--extra-variants", action="store_true",
-                        help="also report the non-primary FLORES files of the label set")
+    parser.add_argument(
+        "--allow-missing", action="store_true", help="evaluate languages that have a FLORES file and list the rest"
+    )
+    parser.add_argument(
+        "--allow-extra-model-labels",
+        action="store_true",
+        help="a larger model is fine; its labels outside the evaluated set count as errors",
+    )
+    parser.add_argument(
+        "--extra-variants", action="store_true", help="also report the non-primary FLORES files of the label set"
+    )
     parser.add_argument("--limit-per-language", type=int, help="first N sentences per file (smoke runs)")
-    parser.add_argument("--workers", type=int, default=os.cpu_count() or 1,
-                        help="processes for our model")
-    parser.add_argument("--predictions-out", type=Path,
-                        help="also write per-item gold and predictions of every system as JSONL")
+    parser.add_argument("--workers", type=int, default=os.cpu_count() or 1, help="processes for our model")
+    parser.add_argument(
+        "--predictions-out", type=Path, help="also write per-item gold and predictions of every system as JSONL"
+    )
     args = parser.parse_args(argv)
     if args.limit_per_language is not None and args.limit_per_language < 1:
         parser.error("--limit-per-language must be positive")
@@ -517,24 +600,29 @@ def main(argv: list[str] | None = None) -> int:
 
     languages = configure(args.languages_file, args.flores_map)
     model_languages = checkpoint_languages(args.model)
-    if model_languages != languages and not (
-        args.allow_extra_model_labels and set(languages) <= set(model_languages)
-    ):
-        print(f"Error: checkpoint languages differ from {LANGUAGES_FILE}: "
-              f"{sorted(set(model_languages) ^ set(languages))}", file=sys.stderr)
+    if model_languages != languages and not (args.allow_extra_model_labels and set(languages) <= set(model_languages)):
+        print(
+            f"Error: checkpoint languages differ from {LANGUAGES_FILE}: "
+            f"{sorted(set(model_languages) ^ set(languages))}",
+            file=sys.stderr,
+        )
         return 2
     missing = check_coverage(args.flores_dir, args.split, languages)
     if missing:
         listing = "\n".join(f"  {code}: {reason}" for code, reason in sorted(missing.items()))
         if not args.allow_missing:
-            print(f"Error: {len(missing)} languages lack a FLORES mapping or file "
-                  f"(pass --allow-missing to evaluate the rest):\n{listing}", file=sys.stderr)
+            print(
+                f"Error: {len(missing)} languages lack a FLORES mapping or file "
+                f"(pass --allow-missing to evaluate the rest):\n{listing}",
+                file=sys.stderr,
+            )
             return 2
         print(f"Warning: skipping {len(missing)} languages:\n{listing}", file=sys.stderr)
     codes = [code for code in languages if code not in missing]
     try:
-        items = build_items(args.flores_dir, args.split, codes, variants=args.extra_variants,
-                            limit_per_language=args.limit_per_language)
+        items = build_items(
+            args.flores_dir, args.split, codes, variants=args.extra_variants, limit_per_language=args.limit_per_language
+        )
     except (OSError, ValueError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 2
@@ -550,8 +638,10 @@ def main(argv: list[str] | None = None) -> int:
     errors = [(items[i]["id"], row["error"]) for i, row in enumerate(ours) if "error" in row]
     raw = [row.get("raw") or "<error>" for row in ours]
     accepted = [row.get("accepted") for row in ours]
-    print(f"our model: {len(items)} items in {seconds:.1f}s with {args.workers} workers; "
-          f"{len(errors)} raised (counted wrong)")
+    print(
+        f"our model: {len(items)} items in {seconds:.1f}s with {args.workers} workers; "
+        f"{len(errors)} raised (counted wrong)"
+    )
 
     systems = {"ours": evaluate_system(items, slices, raw, accepted)}
     external_info = {}
@@ -570,8 +660,10 @@ def main(argv: list[str] | None = None) -> int:
         systems[f"{name}_unrestricted"] = evaluate_system(items, slices, external["unrestricted"])
         external_info[name] = {k: v for k, v in external.items() if k not in ("restricted", "unrestricted")}
         external_predictions[name] = external["restricted"]
-        print(f"{name}: {external['restricted_no_mapped_label_in_top_k']} items without a mapped label "
-              f"in top-k (counted wrong when restricted); unreachable codes {external['unreachable_codes']}")
+        print(
+            f"{name}: {external['restricted_no_mapped_label_in_top_k']} items without a mapped label "
+            f"in top-k (counted wrong when restricted); unreachable codes {external['unreachable_codes']}"
+        )
 
     golds = [item["gold"] for item in items]
     groups = [item["id"].rsplit(":", 1)[0] for item in items]
@@ -622,14 +714,18 @@ def main(argv: list[str] | None = None) -> int:
             ab = entry.get("abstention")
             extra = f"{100 * ab['coverage']:.2f} / {100 * (ab['accepted_precision'] or 0):.2f}" if ab else "-"
             fpr = "-" if entry["macro_fpr"] is None else f"{100 * entry['macro_fpr']:.4f}"
-            print(f"| {system} | {name} | {entry['texts']} | {100 * entry['accuracy']:.2f} | "
-                  f"{100 * entry['macro_f1']:.2f} | {fpr} | {extra} |")
+            print(
+                f"| {system} | {name} | {entry['texts']} | {100 * entry['accuracy']:.2f} | "
+                f"{100 * entry['macro_f1']:.2f} | {fpr} | {extra} |"
+            )
     for comparison, by_slice in paired.items():
         print(f"| {comparison} | slice | accuracy diff (pp) | 95% CI (pp) | ours-only / other-only | McNemar p |")
         for name, entry in by_slice.items():
             low, high = entry["ci95"]
-            print(f"| | {name} | {100 * entry['accuracy_difference']:+.2f} | {100 * low:+.2f} .. {100 * high:+.2f} | "
-                  f"{entry['ours_only_correct']} / {entry['other_only_correct']} | {entry['mcnemar_p']:.2g} |")
+            print(
+                f"| | {name} | {100 * entry['accuracy_difference']:+.2f} | {100 * low:+.2f} .. {100 * high:+.2f} | "
+                f"{entry['ours_only_correct']} / {entry['other_only_correct']} | {entry['mcnemar_p']:.2g} |"
+            )
     print(f"wrote {output}")
     return 0
 

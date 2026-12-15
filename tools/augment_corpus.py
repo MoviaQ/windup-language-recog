@@ -38,17 +38,14 @@ PARQUET_FOR_CODE = {"en": "eng_Latn", "es": "spa_Latn", "pl": "pol_Latn"}
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__,
-                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--base-dir", type=Path, default=Path("data/prepared_v3"))
     parser.add_argument("--openlid-dir", type=Path, default=Path("data/raw_openlid"))
     parser.add_argument("--out", type=Path, default=Path("data/prepared_v3_enes"))
     parser.add_argument("--languages", nargs="+", default=["en", "es"])
-    parser.add_argument("--cap-per-language", type=int, default=250_000,
-                        help="maximum NEW rows appended per language")
+    parser.add_argument("--cap-per-language", type=int, default=250_000, help="maximum NEW rows appended per language")
     parser.add_argument("--min-chars", type=int, default=8)
-    parser.add_argument("--flores-csv", type=Path, action="append",
-                        default=[ROOT / "reports" / "flores_dev.csv"])
+    parser.add_argument("--flores-csv", type=Path, action="append", default=[ROOT / "reports" / "flores_dev.csv"])
     parser.add_argument("--seed", type=int, default=43)
     args = parser.parse_args(argv)
     if args.cap_per_language < 1:
@@ -138,8 +135,7 @@ def main(argv: list[str] | None = None) -> int:
         "flores_guard_files": used_flores,
         "dropped": dict(dropped.most_common(20)),
     }
-    (args.out / "manifest.json").write_text(
-        json.dumps(updated, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    (args.out / "manifest.json").write_text(json.dumps(updated, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(json.dumps(updated["augmented"], indent=2), flush=True)
     return 0
 

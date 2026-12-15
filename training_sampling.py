@@ -30,9 +30,7 @@ def temperature_class_probabilities(counts: Sequence[int], alpha: float) -> torc
     return share / share.sum()
 
 
-def temperature_row_probabilities(
-    targets: torch.Tensor, counts: Sequence[int], alpha: float
-) -> torch.Tensor:
+def temperature_row_probabilities(targets: torch.Tensor, counts: Sequence[int], alpha: float) -> torch.Tensor:
     """Per-row draw probabilities giving language L a share proportional to ``n_L ** alpha``."""
     share = temperature_class_probabilities(counts, alpha)
     counts_tensor = torch.tensor([float(count) for count in counts], dtype=torch.float64)

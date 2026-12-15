@@ -222,8 +222,10 @@ class Stage5ApiTests(unittest.TestCase):
             data_dir = root / "commonlid"
             data_dir.mkdir()
             (data_dir / "sample-commonlid.jsonl").write_text(
-                json.dumps({"tag": "pol", "text": "Proszę o pomoc z dostępem do konta."}) + "\n"
-                + json.dumps({"tag": "eng", "text": "https://example.com INC12345"}) + "\n",
+                json.dumps({"tag": "pol", "text": "Proszę o pomoc z dostępem do konta."})
+                + "\n"
+                + json.dumps({"tag": "eng", "text": "https://example.com INC12345"})
+                + "\n",
                 encoding="utf-8",
             )
             out_path = root / "report.json"
@@ -246,7 +248,14 @@ class Stage5ApiTests(unittest.TestCase):
         ]
         for req in reqs:
             self.assertIn(f'"{req}"', pyproject_text)
-        for mod in ("language_detector", "numpy_runtime", "ticket_guard", "ticket_patterns", "ticket_text", "torch_models"):
+        for mod in (
+            "language_detector",
+            "numpy_runtime",
+            "ticket_guard",
+            "ticket_patterns",
+            "ticket_text",
+            "torch_models",
+        ):
             self.assertIn(f'"{mod}"', pyproject_text)
             self.assertTrue((ROOT / f"{mod}.py").exists())
 
@@ -257,7 +266,18 @@ class Stage5ApiTests(unittest.TestCase):
             work_cwd = Path(directory) / "outside"
             work_cwd.mkdir()
             install = subprocess.run(
-                [sys.executable, "-m", "pip", "install", "--quiet", "--no-deps", "--no-build-isolation", "--prefix", str(prefix), str(ROOT)],
+                [
+                    sys.executable,
+                    "-m",
+                    "pip",
+                    "install",
+                    "--quiet",
+                    "--no-deps",
+                    "--no-build-isolation",
+                    "--prefix",
+                    str(prefix),
+                    str(ROOT),
+                ],
                 capture_output=True,
                 text=True,
             )

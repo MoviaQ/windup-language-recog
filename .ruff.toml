@@ -2,6 +2,8 @@
 # broken f-strings, syntax-level problems). Style is left to the formatter
 # plugins and to review, so this stays non-controversial.
 line-length = 120
+# Research notes are historical records; keep their hand-aligned code blocks.
+extend-exclude = ["research"]
 
 [lint]
 select = ["F", "E9"]

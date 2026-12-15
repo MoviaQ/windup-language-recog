@@ -54,13 +54,15 @@ if str(ROOT) not in sys.path:
 
 # Keys LanguageDetector.predict_details reads, plus the human-readable rule
 # string that v21 also stores. Nothing else is written into ``calibration``.
-POLICY_KEYS = frozenset({
-    "temperature",
-    "min_confidence",
-    "min_confidence_by_language",
-    "min_confidence_by_language_and_length",
-    "min_margin_by_length",
-})
+POLICY_KEYS = frozenset(
+    {
+        "temperature",
+        "min_confidence",
+        "min_confidence_by_language",
+        "min_confidence_by_language_and_length",
+        "min_margin_by_length",
+    }
+)
 CALIBRATION_KEYS = POLICY_KEYS | {"rule"}
 LENGTH_GROUPS = ("short", "long")
 # A threshold no softmax value can reach: the cell rejects every input.
@@ -85,6 +87,7 @@ class SplitPolicyError(ValueError):
 
 # --- data ---------------------------------------------------------------------
 
+
 @dataclass
 class FitData:
     texts: list[str] = field(default_factory=list)
@@ -100,8 +103,12 @@ class FitData:
 
     def subset(self, keep: Iterable[int]) -> "FitData":
         keep = list(keep)
-        return FitData([self.texts[i] for i in keep], [self.gold[i] for i in keep],
-                       [self.group[i] for i in keep], [self.source[i] for i in keep])
+        return FitData(
+            [self.texts[i] for i in keep],
+            [self.gold[i] for i in keep],
+            [self.group[i] for i in keep],
+            [self.source[i] for i in keep],
+        )
 
 
 def assert_fitting_path(path: Path) -> None:
@@ -158,8 +165,11 @@ def load_negatives(path: Path, languages: set[str], share: float) -> tuple[list[
         raise ValueError(f"{path}: negatives carry model labels {sorted(labels & languages)}")
     keys = [text_key(row["text"]) for row in rows]
     kept = [i for i, key in enumerate(keys) if negative_partition(key) < share]
-    return ([rows[i]["text"] for i in kept], ["key:" + keys[i] for i in kept],
-            {"rows": len(rows), "fitting_rows": len(kept), "share": share})
+    return (
+        [rows[i]["text"] for i in kept],
+        ["key:" + keys[i] for i in kept],
+        {"rows": len(rows), "fitting_rows": len(kept), "share": share},
+    )
 
 
 def negative_partition(key: str) -> float:
@@ -207,8 +217,9 @@ def flores_negative_items(flores_dir: Path, split: str, flores_code: str):
     return texts, groups
 
 
-def reporting_keys(flores_dir: Path | None, codes: list[str], negative_codes: list[str],
-                   reporting_csvs: list[Path]) -> tuple[set[str], list[str]]:
+def reporting_keys(
+    flores_dir: Path | None, codes: list[str], negative_codes: list[str], reporting_csvs: list[Path]
+) -> tuple[set[str], list[str]]:
     from dataset_utils import text_key
 
     keys: set[str] = set()
@@ -272,7 +283,7 @@ def _logits_chunk(texts: list[str]) -> tuple[np.ndarray, list[str | None]]:
 
 
 def compute_logits(model_path: Path, texts: list[str], workers: int, chunk: int = 256):
-    chunks = [texts[i:i + chunk] for i in range(0, len(texts), chunk)]
+    chunks = [texts[i : i + chunk] for i in range(0, len(texts), chunk)]
     if workers <= 1:
         _init_worker(str(model_path))
         results = [_logits_chunk(c) for c in chunks]
@@ -287,8 +298,7 @@ def compute_logits(model_path: Path, texts: list[str], workers: int, chunk: int 
     return logits, errors
 
 
-def cached_logits(model_path: Path, model_sha: str, texts: list[str], workers: int,
-                  cache_dir: Path | None):
+def cached_logits(model_path: Path, model_sha: str, texts: list[str], workers: int, cache_dir: Path | None):
     digest = hashlib.sha256(model_sha.encode())
     digest.update(b"numpy-runtime-logits-v1")  # torch-era caches differ in the last bits
     for text in texts:
@@ -311,8 +321,10 @@ def evidence_profiles(texts: list[str]) -> tuple[np.ndarray, np.ndarray]:
     from language_detector import evidence_profile
 
     profiles = [evidence_profile(t) for t in texts]
-    return (np.array([LENGTH_GROUPS.index(p[0]) for p in profiles], dtype=np.int8),
-            np.array([p[1] is not None for p in profiles], dtype=bool))
+    return (
+        np.array([LENGTH_GROUPS.index(p[0]) for p in profiles], dtype=np.int8),
+        np.array([p[1] is not None for p in profiles], dtype=bool),
+    )
 
 
 def softmax_stats(logits: np.ndarray, temperature: float):
@@ -350,6 +362,7 @@ def fit_temperature(logits: np.ndarray, targets: np.ndarray) -> float:
 
 
 # --- policy fitting ---------------------------------------------------------------
+
 
 def best_threshold(scores: np.ndarray, gains: np.ndarray) -> float:
     """Threshold t maximising sum(gains[scores >= t]); REJECT_ALL if accepting nothing is best.
@@ -409,8 +422,9 @@ def simulate(policy: dict[str, Any], languages: list[str], arrays: Arrays) -> np
     return accepted
 
 
-def fit_policy(components: tuple[str, ...], languages: list[str], arrays: Arrays,
-               lam: float, min_samples: int, rounds: int = 3) -> dict[str, Any]:
+def fit_policy(
+    components: tuple[str, ...], languages: list[str], arrays: Arrays, lam: float, min_samples: int, rounds: int = 3
+) -> dict[str, Any]:
     """Fit thresholds for the named components; coordinate ascent between
     confidence thresholds and margin floors."""
     policy: dict[str, Any] = {}
@@ -429,8 +443,9 @@ def fit_policy(components: tuple[str, ...], languages: list[str], arrays: Arrays
                 if mask.sum() >= min_samples:
                     value = best_threshold(arrays.confidence[mask], gain[mask])
                     cells[group] = value
-            policy["min_confidence_by_language_and_length"] = {
-                language: dict(cells) for language in languages} if cells else {}
+            policy["min_confidence_by_language_and_length"] = (
+                {language: dict(cells) for language in languages} if cells else {}
+            )
         if "language" in components:
             by_language = {}
             for index, language in enumerate(languages):
@@ -444,8 +459,7 @@ def fit_policy(components: tuple[str, ...], languages: list[str], arrays: Arrays
                 for g, group in enumerate(LENGTH_GROUPS):
                     mask = rows & (arrays.best == index) & (arrays.length == g)
                     if mask.sum() >= min_samples:
-                        contextual.setdefault(language, {})[group] = best_threshold(
-                            arrays.confidence[mask], gain[mask])
+                        contextual.setdefault(language, {})[group] = best_threshold(arrays.confidence[mask], gain[mask])
             policy["min_confidence_by_language_and_length"] = contextual
         if "margin" in components:
             no_floor = {k: v for k, v in policy.items() if k != "min_margin_by_length"}
@@ -488,6 +502,7 @@ def metrics(accepted: np.ndarray, arrays: Arrays, positive: np.ndarray) -> dict[
 
 # --- driver -----------------------------------------------------------------
 
+
 def build_arrays(logits, temperature, data: FitData, languages, lengths, negative_weight) -> Arrays:
     best, confidence, margin = softmax_stats(logits, temperature)
     index = {language: i for i, language in enumerate(languages)}
@@ -503,8 +518,9 @@ def negative_weight_for(data: FitData, n_labels: int, scale: float) -> float:
     return scale * (positives / n_labels) / negatives if negatives else 0.0
 
 
-def per_language_coverage(accepted: np.ndarray, arrays: Arrays, gold: list[str | None],
-                          languages: list[str]) -> dict[str, float]:
+def per_language_coverage(
+    accepted: np.ndarray, arrays: Arrays, gold: list[str | None], languages: list[str]
+) -> dict[str, float]:
     """Share of each gold language's labelled texts that are accepted (correct or not)."""
     index = {language: i for i, language in enumerate(languages)}
     gold_index = np.array([index[g] if g is not None else -1 for g in gold])
@@ -525,22 +541,40 @@ def cross_fit(data: FitData, logits, lengths, languages, lam, min_samples, negat
         fit_rows, check_rows = np.where(fold_of != k)[0], np.where(fold_of == k)[0]
         fit_data, check_data = data.subset(fit_rows), data.subset(check_rows)
         positives = [i for i, g in enumerate(fit_data.gold) if g is not None]
-        temperature = fit_temperature(logits[fit_rows][positives],
-                                      np.array([index[fit_data.gold[i]] for i in positives]))
-        fit_arrays = build_arrays(logits[fit_rows], temperature, fit_data, languages, lengths[fit_rows],
-                                  negative_weight_for(fit_data, len(languages), negative_scale))
-        check_arrays = build_arrays(logits[check_rows], temperature, check_data, languages, lengths[check_rows],
-                                    negative_weight_for(check_data, len(languages), negative_scale))
+        temperature = fit_temperature(
+            logits[fit_rows][positives], np.array([index[fit_data.gold[i]] for i in positives])
+        )
+        fit_arrays = build_arrays(
+            logits[fit_rows],
+            temperature,
+            fit_data,
+            languages,
+            lengths[fit_rows],
+            negative_weight_for(fit_data, len(languages), negative_scale),
+        )
+        check_arrays = build_arrays(
+            logits[check_rows],
+            temperature,
+            check_data,
+            languages,
+            lengths[check_rows],
+            negative_weight_for(check_data, len(languages), negative_scale),
+        )
         check_positive = np.array([g is not None for g in check_data.gold])
         for name, components in CANDIDATES.items():
             policy = fit_policy(components, languages, fit_arrays, lam, min_samples)
             accepted = simulate(policy, languages, check_arrays)
             value = objective(accepted, check_arrays, lam)
             table[name]["objective"] += value
-            table[name]["folds"].append({"fold": k, "temperature": temperature, "held_out_objective": value,
-                                         **metrics(accepted, check_arrays, check_positive),
-                                         "per_language_coverage": per_language_coverage(
-                                             accepted, check_arrays, check_data.gold, languages)})
+            table[name]["folds"].append(
+                {
+                    "fold": k,
+                    "temperature": temperature,
+                    "held_out_objective": value,
+                    **metrics(accepted, check_arrays, check_positive),
+                    "per_language_coverage": per_language_coverage(accepted, check_arrays, check_data.gold, languages),
+                }
+            )
     return table
 
 
@@ -549,8 +583,9 @@ def select_candidate(table: dict[str, Any]) -> str:
     return max(CANDIDATES, key=lambda name: (table[name]["objective"], -len(CANDIDATES[name])))
 
 
-def describe_rule(selected: str, lam: float, min_samples: int, sources: list[dict], negative_weight: float,
-                  negative_scale: float) -> str:
+def describe_rule(
+    selected: str, lam: float, min_samples: int, sources: list[dict], negative_weight: float, negative_scale: float
+) -> str:
     names = ", ".join(f"{s['name']} ({s['used_rows']} rows)" for s in sources)
     return (
         f"Single-network acceptance policy '{selected}' ({' + '.join(CANDIDATES[selected]) or 'no gate'}); "
@@ -564,14 +599,23 @@ def describe_rule(selected: str, lam: float, min_samples: int, sources: list[dic
 
 def git_state() -> dict[str, Any]:
     try:
-        run = lambda *a: subprocess.run(["git", *a], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
+        run = lambda *a: subprocess.run(
+            ["git", *a], cwd=ROOT, capture_output=True, text=True, check=True
+        ).stdout.strip()
         return {"commit": run("rev-parse", "HEAD"), "dirty_files": run("status", "--porcelain").splitlines()}
     except (OSError, subprocess.CalledProcessError) as error:
         return {"error": str(error)}
 
 
-def verify_checkpoint(path: Path, policy: dict[str, Any], languages: list[str], texts: list[str],
-                      arrays: Arrays, sample: int, tolerance: float = 1e-5) -> dict[str, int]:
+def verify_checkpoint(
+    path: Path,
+    policy: dict[str, Any],
+    languages: list[str],
+    texts: list[str],
+    arrays: Arrays,
+    sample: int,
+    tolerance: float = 1e-5,
+) -> dict[str, int]:
     """Reload with LanguageDetector; predict_details must agree with the simulation."""
     from language_detector import LanguageDetector
 
@@ -592,7 +636,9 @@ def verify_checkpoint(path: Path, policy: dict[str, Any], languages: list[str], 
             raise ValueError(f"verification: best language differs for fitting item {i}")
         thresholds = [policy.get("min_confidence")]
         thresholds += [policy.get("min_confidence_by_language", {}).get(details["best_language"])]
-        thresholds += list(policy.get("min_confidence_by_language_and_length", {}).get(details["best_language"], {}).values())
+        thresholds += list(
+            policy.get("min_confidence_by_language_and_length", {}).get(details["best_language"], {}).values()
+        )
         near = any(t is not None and abs(details["confidence"] - t) < tolerance for t in thresholds)
         near |= any(abs(details["margin"] - f) < tolerance for f in floors.values())
         if near:
@@ -610,23 +656,58 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, required=True, help="calibrated checkpoint to write")
     parser.add_argument("--report", type=Path, required=True, help="JSON provenance and ablation report")
     parser.add_argument("--flores-dir", type=Path, help="flores200_dataset; dev is fitted, devtest is excluded")
-    parser.add_argument("--flores-negative", action="append", default=[],
-                        help="FLORES file code that is not a label (e.g. nno_Latn); its dev items are negatives")
-    parser.add_argument("--csv", action="append", default=[], metavar="NAME=PATH",
-                        help="labelled validation CSV (text,language); repeatable")
-    parser.add_argument("--negatives", action="append", default=[], metavar="NAME=PATH",
-                        help="CSV of non-label texts that must be rejected; repeatable")
-    parser.add_argument("--negatives-fit-share", type=float, default=0.5,
-                        help="share of each negatives CSV used for fitting (stable hash); the rest is reporting-only")
-    parser.add_argument("--reporting-csv", action="append", type=Path, default=[],
-                        help="reporting-only CSV whose texts must not be fitted (overlap check)")
-    parser.add_argument("--drop-reporting-overlap", action="store_true",
-                        help="remove (and count) fitting texts that also occur in reporting data instead of refusing")
-    parser.add_argument("--lambda", dest="lam", type=float, default=25.0,
-                        help="cost of one accepted error in correct answers (v21 used 25)")
+    parser.add_argument(
+        "--flores-negative",
+        action="append",
+        default=[],
+        help="FLORES file code that is not a label (e.g. nno_Latn); its dev items are negatives",
+    )
+    parser.add_argument(
+        "--csv",
+        action="append",
+        default=[],
+        metavar="NAME=PATH",
+        help="labelled validation CSV (text,language); repeatable",
+    )
+    parser.add_argument(
+        "--negatives",
+        action="append",
+        default=[],
+        metavar="NAME=PATH",
+        help="CSV of non-label texts that must be rejected; repeatable",
+    )
+    parser.add_argument(
+        "--negatives-fit-share",
+        type=float,
+        default=0.5,
+        help="share of each negatives CSV used for fitting (stable hash); the rest is reporting-only",
+    )
+    parser.add_argument(
+        "--reporting-csv",
+        action="append",
+        type=Path,
+        default=[],
+        help="reporting-only CSV whose texts must not be fitted (overlap check)",
+    )
+    parser.add_argument(
+        "--drop-reporting-overlap",
+        action="store_true",
+        help="remove (and count) fitting texts that also occur in reporting data instead of refusing",
+    )
+    parser.add_argument(
+        "--lambda",
+        dest="lam",
+        type=float,
+        default=25.0,
+        help="cost of one accepted error in correct answers (v21 used 25)",
+    )
     parser.add_argument("--min-samples", type=int, default=200)
-    parser.add_argument("--negative-scale", type=float, default=1.0,
-                        help="weight of the whole negative set in average labels (0: measure negatives only)")
+    parser.add_argument(
+        "--negative-scale",
+        type=float,
+        default=1.0,
+        help="weight of the whole negative set in average labels (0: measure negatives only)",
+    )
     parser.add_argument("--workers", type=int, default=2)
     parser.add_argument("--cache-dir", type=Path, help="optional logits cache (keyed by model and texts)")
     parser.add_argument("--verify-sample", type=int, default=3000)
@@ -635,8 +716,10 @@ def main(argv: list[str] | None = None) -> int:
     import torch
 
     if args.lam <= 0 or args.min_samples < 1 or not 0 < args.negatives_fit_share <= 1 or args.negative_scale < 0:
-        parser.error("--lambda and --min-samples must be positive, --negatives-fit-share in (0, 1], "
-                     "--negative-scale non-negative")
+        parser.error(
+            "--lambda and --min-samples must be positive, --negatives-fit-share in (0, 1], "
+            "--negative-scale non-negative"
+        )
     if args.out.resolve() == args.model.resolve():
         parser.error("--out must differ from --model")
     checkpoint = torch.load(args.model, map_location="cpu", weights_only=True)
@@ -655,36 +738,53 @@ def main(argv: list[str] | None = None) -> int:
         if args.flores_dir:
             texts, groups, gold = flores_fit_items(args.flores_dir, "dev", sorted(languages))
             data.extend(texts, gold, groups, "flores_dev")
-            sources.append({"name": "flores_dev", "kind": "labelled", "path": str(args.flores_dir / "dev"),
-                            "rows": len(texts)})
+            sources.append(
+                {"name": "flores_dev", "kind": "labelled", "path": str(args.flores_dir / "dev"), "rows": len(texts)}
+            )
             for code in args.flores_negative:
                 texts, groups = flores_negative_items(args.flores_dir, "dev", code)
                 data.extend(texts, [None] * len(texts), groups, f"flores_dev_{code}")
-                sources.append({"name": f"flores_dev_{code}", "kind": "negative",
-                                "path": str(args.flores_dir / "dev" / f"{code}.dev"), "rows": len(texts)})
+                sources.append(
+                    {
+                        "name": f"flores_dev_{code}",
+                        "kind": "negative",
+                        "path": str(args.flores_dir / "dev" / f"{code}.dev"),
+                        "rows": len(texts),
+                    }
+                )
         for spec in args.csv:
             name, _, path = spec.partition("=")
             path = Path(path)
             texts, groups, gold = load_csv_source(path, language_set)
             data.extend(texts, gold, groups, name)
-            sources.append({"name": name, "kind": "labelled", "path": str(path), "sha256": file_sha256(path),
-                            "rows": len(texts)})
+            sources.append(
+                {"name": name, "kind": "labelled", "path": str(path), "sha256": file_sha256(path), "rows": len(texts)}
+            )
         for spec in args.negatives:
             name, _, path = spec.partition("=")
             path = Path(path)
             texts, groups, info = load_negatives(path, language_set, args.negatives_fit_share)
             data.extend(texts, [None] * len(texts), groups, name)
-            sources.append({"name": name, "kind": "negative", "path": str(path), "sha256": file_sha256(path),
-                            "rows": info["fitting_rows"], "file_rows": info["rows"],
-                            "fit_share": info["share"],
-                            "partition": "stable_unit('negatives:' + text_key) < fit_share"})
+            sources.append(
+                {
+                    "name": name,
+                    "kind": "negative",
+                    "path": str(path),
+                    "sha256": file_sha256(path),
+                    "rows": info["fitting_rows"],
+                    "file_rows": info["rows"],
+                    "fit_share": info["share"],
+                    "partition": "stable_unit('negatives:' + text_key) < fit_share",
+                }
+            )
         for path in args.reporting_csv:
             if not path.is_file():
                 raise ValueError(f"reporting CSV {path} not found")
         if not data.texts:
             raise ValueError("no fitting data given")
         report_keys, report_names = reporting_keys(
-            args.flores_dir, sorted(languages), args.flores_negative, args.reporting_csv)
+            args.flores_dir, sorted(languages), args.flores_negative, args.reporting_csv
+        )
     except (OSError, ValueError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 2
@@ -696,8 +796,11 @@ def main(argv: list[str] | None = None) -> int:
     for i in overlap:
         overlap_by_source[data.source[i]] = overlap_by_source.get(data.source[i], 0) + 1
     if overlap and not args.drop_reporting_overlap:
-        print(f"Error: {len(overlap)} fitting texts also occur in reporting-only data {overlap_by_source}; "
-              "pass --drop-reporting-overlap to remove them", file=sys.stderr)
+        print(
+            f"Error: {len(overlap)} fitting texts also occur in reporting-only data {overlap_by_source}; "
+            "pass --drop-reporting-overlap to remove them",
+            file=sys.stderr,
+        )
         return 2
     if overlap:
         dropped = set(overlap)
@@ -712,8 +815,10 @@ def main(argv: list[str] | None = None) -> int:
         unencodable_by_source[data.source[i]] = unencodable_by_source.get(data.source[i], 0) + 1
     if unencodable:
         # predict_details raises on these texts, so no threshold can apply to them.
-        print(f"{len(unencodable)} fitting texts raise in encode (no letters) and are excluded: "
-              f"{unencodable_by_source}; first: {errors[unencodable[0]]}")
+        print(
+            f"{len(unencodable)} fitting texts raise in encode (no letters) and are excluded: "
+            f"{unencodable_by_source}; first: {errors[unencodable[0]]}"
+        )
         keep = [i for i in range(len(data.texts)) if not errors[i]]
         data, logits = data.subset(keep), logits[keep]
     lengths, single_word = evidence_profiles(data.texts)
@@ -730,8 +835,10 @@ def main(argv: list[str] | None = None) -> int:
         neg = sum(f["negatives_accepted"] for f in entry["folds"])
         negn = sum(f["negatives"] for f in entry["folds"])
         mark = " (selected)" if name == selected else ""
-        print(f"| {name}{mark} | {entry['objective']:.1f} | {100 * acc / lab:.2f} | "
-              f"{100 * cor / acc if acc else 0:.3f} | {acc - cor} | {neg}/{negn} |")
+        print(
+            f"| {name}{mark} | {entry['objective']:.1f} | {100 * acc / lab:.2f} | "
+            f"{100 * cor / acc if acc else 0:.3f} | {acc - cor} | {neg}/{negn} |"
+        )
 
     index = {language: i for i, language in enumerate(languages)}
     positives = [i for i, g in enumerate(data.gold) if g is not None]
@@ -740,8 +847,9 @@ def main(argv: list[str] | None = None) -> int:
     arrays = build_arrays(logits, temperature, data, languages, lengths, negative_weight)
     policy = fit_policy(CANDIDATES[selected], languages, arrays, args.lam, args.min_samples)
     calibration = {"temperature": temperature, **policy}
-    calibration["rule"] = describe_rule(selected, args.lam, args.min_samples, sources, negative_weight,
-                                        args.negative_scale)
+    calibration["rule"] = describe_rule(
+        selected, args.lam, args.min_samples, sources, negative_weight, args.negative_scale
+    )
     if set(calibration) - CALIBRATION_KEYS:
         raise AssertionError(f"unexpected calibration keys {set(calibration) - CALIBRATION_KEYS}")
     is_positive = np.array([g is not None for g in data.gold])
@@ -749,13 +857,20 @@ def main(argv: list[str] | None = None) -> int:
     fitted = {"all": metrics(accepted, arrays, is_positive)}
     for source in sources:
         rows = np.array([s == source["name"] for s in data.source])
-        sub = Arrays(*(getattr(arrays, f)[rows] for f in ("best", "confidence", "margin", "length", "correct", "weight")))
+        sub = Arrays(
+            *(getattr(arrays, f)[rows] for f in ("best", "confidence", "margin", "length", "correct", "weight"))
+        )
         fitted[source["name"]] = metrics(accepted[rows], sub, is_positive[rows])
 
     # Lexical single-word tables (ambiguous_single_words, single_word_language)
     # are not fitted: report how much fitting evidence exists for them.
-    single_word_evidence = metrics(accepted[single_word], Arrays(*(getattr(arrays, f)[single_word] for f in (
-        "best", "confidence", "margin", "length", "correct", "weight"))), is_positive[single_word])
+    single_word_evidence = metrics(
+        accepted[single_word],
+        Arrays(
+            *(getattr(arrays, f)[single_word] for f in ("best", "confidence", "margin", "length", "correct", "weight"))
+        ),
+        is_positive[single_word],
+    )
     provenance = {
         "tool": "tools/fit_acceptance.py",
         "git": git_state(),
@@ -784,16 +899,21 @@ def main(argv: list[str] | None = None) -> int:
     temporary = args.out.with_suffix(args.out.suffix + ".tmp")
     torch.save(output, temporary)
     try:
-        verification = verify_checkpoint(temporary, policy | {"temperature": temperature}, languages,
-                                         data.texts, arrays, args.verify_sample)
+        verification = verify_checkpoint(
+            temporary, policy | {"temperature": temperature}, languages, data.texts, arrays, args.verify_sample
+        )
     except Exception:
         temporary.unlink(missing_ok=True)
         raise
     output["acceptance_fit"]["verification"] = verification
     torch.save(output, temporary)
     os.replace(temporary, args.out)
-    report = {"calibration": calibration, **output["acceptance_fit"], "output": str(args.out),
-              "output_sha256": file_sha256(args.out)}
+    report = {
+        "calibration": calibration,
+        **output["acceptance_fit"],
+        "output": str(args.out),
+        "output_sha256": file_sha256(args.out),
+    }
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps(report, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"temperature {temperature:.4f}; selected {selected}; verification {verification}")
