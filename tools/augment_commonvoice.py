@@ -42,6 +42,8 @@ except ImportError:  # imported as a package (tests)
     from tools.build_extra_corpus import flores_keys, is_leak  # noqa: E402
 
 DEFAULT_REPO = "fsicoli/common_voice_17_0"
+# Sentinel for a text key that the base corpus already stores under two labels.
+MULTI_LABEL = "\0multi"
 # Our 100 codes that CommonVoice publishes under a different directory name.
 # Our codes whose CommonVoice directory has a different name. `ku` is absent on
 # purpose: CommonVoice publishes Kurmanji (`kmr`) and Sorani (`ckb`) separately,
@@ -191,13 +193,24 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit("No FLORES source for the leak guard (--flores-csv or --flores-dir)")
     print(f"FLORES leak keys: {len(flores):,} from {len(used_flores)} source(s)", flush=True)
 
-    existing: dict[str, set[str]] = {code: set() for code in args.languages}
+    # The base builder keeps one label per text key (``cross_label_keys``). Match
+    # that here: a candidate is a duplicate when its key already occurs under ANY
+    # label, otherwise the same text would train as two different languages.
+    # Measured on the 2026-12-14 build: 268 of 817,329 appended rows collided with
+    # a base row under another label, and 12 collided across the added languages.
+    base_labels: dict[str, str] = {}
     with (args.base_dir / "train.csv").open(encoding="utf-8", newline="") as stream:
         for row in csv.DictReader(stream):
-            code = row.get("language")
-            if code in existing:
-                existing[code].add(text_key(row.get("text") or ""))
-    print("base keys:", {code: len(keys) for code, keys in existing.items()}, flush=True)
+            key = text_key(row.get("text") or "")
+            if not key:
+                continue
+            label = row.get("language") or ""
+            known = base_labels.get(key)
+            if known is None:
+                base_labels[key] = label
+            elif known != label:
+                base_labels[key] = MULTI_LABEL
+    print(f"base keys: {len(base_labels):,}", flush=True)
 
     added: dict[str, list[str]] = {code: [] for code in args.languages}
     dropped: Counter = Counter()
@@ -227,10 +240,10 @@ def main(argv: list[str] | None = None) -> int:
             if not key or is_leak(key, flores):
                 dropped["leak_or_empty"] += 1
                 continue
-            if key in existing[code]:
+            if key in base_labels:
                 dropped["duplicate"] += 1
                 continue
-            existing[code].add(key)
+            base_labels[key] = code
             added[code].append(cleaned)
         print(f"{code}: added {len(added[code]):,}", flush=True)
 
