@@ -5,10 +5,10 @@ import csv
 import hashlib
 import json
 import math
-import random
 import time
 from collections import Counter, deque
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 import torch
@@ -17,7 +17,7 @@ from torch import nn
 from dataset_utils import add_word_rows, read_csv
 from language_detector import build_model, encode
 from scl_loss import supcon_loss, update_bank
-from text_augmentation import SHORT_SPAN_MODES, AugmentationConfig, augment_text
+from text_augmentation import SHORT_SPAN_MODES, AugmentationConfig, prepare_training_texts
 from training_schedule import (
     DEFAULT_MIN_LR_RATIO,
     LR_SCHEDULES,
@@ -56,29 +56,35 @@ def encoding_config(config: dict) -> dict:
     }
 
 
-def _encode_batch(
-    job: tuple[list[str], dict, int, AugmentationConfig | None, list[bool] | None, int],
-) -> tuple[np.ndarray, np.ndarray]:
-    texts, config, cap, augmentation, eligible, batch_seed = job
-    if augmentation is not None and augmentation.enabled:
-        rng = random.Random(batch_seed)
-        flags = eligible if eligible is not None else [True] * len(texts)
-        if config.get("preprocessing") == "ticket_v2":
-            from ticket_text import normalize_ticket_text
+class _BatchJob(NamedTuple):
+    texts: list[str]
+    config: dict
+    cap: int
+    augmentation: AugmentationConfig | None
+    eligible: list[bool] | None
+    batch_seed: int
 
-            encode_cfg = {**config, "preprocessing": "none"}
-            base_texts = [normalize_ticket_text(text) for text in texts]
-        else:
-            encode_cfg = config
-            base_texts = texts
-        prepared = [
-            augment_text(text, rng, augmentation) if allow else text
-            for text, allow in zip(base_texts, flags)
-        ]
+
+def _encode_batch(job: _BatchJob) -> tuple[np.ndarray, np.ndarray]:
+    if job.augmentation is not None and job.augmentation.enabled:
+        if job.eligible is None:
+            raise ValueError("eligible mask is required when streaming augmentation is enabled")
+        prepared, remaining_preprocessing = prepare_training_texts(
+            job.texts,
+            preprocessing=job.config.get("preprocessing", "none"),
+            eligible=job.eligible,
+            augmentation=job.augmentation,
+            seed=job.batch_seed,
+        )
+        encode_cfg = (
+            {**job.config, "preprocessing": remaining_preprocessing}
+            if remaining_preprocessing != job.config.get("preprocessing", "none")
+            else job.config
+        )
     else:
-        encode_cfg = config
-        prepared = texts
-    pieces = [np.frombuffer(_encode_ids((text, encode_cfg, cap)), dtype=np.int32) for text in prepared]
+        encode_cfg = job.config
+        prepared = job.texts
+    pieces = [np.frombuffer(_encode_ids((text, encode_cfg, job.cap)), dtype=np.int32) for text in prepared]
     lengths = np.fromiter((len(piece) for piece in pieces), dtype=np.int64, count=len(pieces))
     offsets = np.concatenate(([0], np.cumsum(lengths)[:-1]))
     return np.concatenate(pieces), offsets
@@ -105,6 +111,7 @@ class StreamingDataset:
         word_row_min_dominance: float = 0.0,
         word_row_max_freq: int = 0,
         augmentation: AugmentationConfig | None = None,
+        augmentation_seed: int | None = None,
     ):
         lookup = {language: index for index, language in enumerate(languages)}
         self.texts: list[str] = []
@@ -139,11 +146,23 @@ class StreamingDataset:
         self.targets = torch.tensor(targets, dtype=torch.long)
         self.counts = Counter({languages[i]: c for i, c in Counter(targets).items()})
         self.config, self.cap, self.workers = config, cap, workers
-        self.seed = word_row_seed
         self.augmentation = augmentation
+        self.augmentation_seed = word_row_seed if augmentation_seed is None else augmentation_seed
 
     def __len__(self) -> int:
         return len(self.targets)
+
+    def _make_batch_job(self, indices: torch.Tensor, epoch: int, batch_index: int) -> _BatchJob:
+        raw_indices = indices.tolist()
+        batch_texts = [self.texts[i] for i in raw_indices]
+        if self.augmentation is not None and self.augmentation.enabled:
+            eligible = [i < self.base_count for i in raw_indices]
+            batch_seed = int.from_bytes(
+                hashlib.blake2b(f"{self.augmentation_seed}:{epoch}:{batch_index}".encode(), digest_size=8).digest(),
+                "little",
+            )
+            return _BatchJob(batch_texts, self.config, self.cap, self.augmentation, eligible, batch_seed)
+        return _BatchJob(batch_texts, self.config, self.cap, None, None, 0)
 
     def iter_batches(self, index_batches, prefetch: int | None = None, epoch: int = 0):
         """Yield batches in order, encoding at most `prefetch` ahead.
@@ -160,7 +179,6 @@ class StreamingDataset:
         batches = iter(index_batches)
         pending: deque = deque()
         self.max_in_flight = 0
-        aug_enabled = self.augmentation is not None and self.augmentation.enabled
         batch_index = 0
         with multiprocessing.get_context("spawn").Pool(self.workers) as pool:
 
@@ -168,19 +186,8 @@ class StreamingDataset:
                 nonlocal batch_index
                 indices = next(batches, None)
                 if indices is not None:
-                    raw_indices = indices.tolist()
-                    batch_texts = [self.texts[i] for i in raw_indices]
-                    eligible = [i < self.base_count for i in raw_indices] if aug_enabled else None
-                    batch_seed = (
-                        int.from_bytes(
-                            hashlib.blake2b(f"{self.seed}:{epoch}:{batch_index}".encode(), digest_size=8).digest(),
-                            "little",
-                        )
-                        if aug_enabled
-                        else 0
-                    )
+                    job = self._make_batch_job(indices, epoch, batch_index)
                     batch_index += 1
-                    job = (batch_texts, self.config, self.cap, self.augmentation, eligible, batch_seed)
                     pending.append((indices, pool.apply_async(_encode_batch, (job,))))
                     self.max_in_flight = max(self.max_in_flight, len(pending))
 
@@ -213,6 +220,8 @@ class EncodedDataset:
             "share": word_row_share,
             "min_chars": word_row_min_chars,
         }
+        if word_row_share > 0.0:
+            word_row_sig["seed"] = word_row_seed
         if word_row_min_dominance > 0.0:
             word_row_sig["min_dominance"] = word_row_min_dominance
         if word_row_max_freq > 0:
@@ -292,6 +301,7 @@ class EncodedDataset:
         return len(self.targets)
 
     def iter_batches(self, index_batches, epoch: int = 0):
+        # Cached features are static; `epoch` matches StreamingDataset's interface.
         for indices in index_batches:
             yield indices, self.batch(indices)
 
@@ -654,6 +664,7 @@ def main(argv: list[str] | None = None) -> None:
             word_row_min_dominance=args.word_row_min_dominance,
             word_row_max_freq=args.word_row_max_freq,
             augmentation=augmentation,
+            augmentation_seed=args.seed,
         )
     else:
         training = EncodedDataset(

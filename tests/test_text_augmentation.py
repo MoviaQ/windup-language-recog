@@ -8,12 +8,14 @@ import io
 import json
 import random
 import tempfile
+import unicodedata
 import unittest
 from pathlib import Path
 
 from text_augmentation import (
     AugmentationConfig,
     augment_text,
+    prepare_training_texts,
     short_span,
     strip_punctuation_and_digits,
 )
@@ -25,7 +27,7 @@ except ImportError:
 else:
     import train_model
     from language_detector import LanguageDetector
-    from train_model import StreamingDataset
+    from train_model import EncodedDataset, StreamingDataset
 
 
 class TextAugmentationUnitTests(unittest.TestCase):
@@ -46,53 +48,86 @@ class TextAugmentationUnitTests(unittest.TestCase):
             with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
                 AugmentationConfig(**kwargs)
 
-    def test_short_span_prefix_and_random_respect_word_boundaries(self):
-        sentence = "Good morning everyone, please check your account settings today."
-        rng = random.Random(7)
-        prefix = short_span(sentence, rng, min_chars=10, max_chars=25, mode="prefix")
-        self.assertTrue(sentence.startswith(prefix))
-        self.assertLessEqual(len(prefix), 25)
-        self.assertGreaterEqual(len(prefix), 4)
+    def test_short_span_prefix_and_random_respect_bounds_and_word_boundaries(self):
+        sentence = "I am a very long sentence, please check your account settings today."
+        for seed in range(20):
+            prefix = short_span(sentence, random.Random(seed), min_chars=10, max_chars=25, mode="prefix")
+            self.assertTrue(sentence.startswith(prefix))
+            self.assertGreaterEqual(len(prefix), 10)
+            self.assertLessEqual(len(prefix), 25)
 
         spans = {
-            short_span(sentence, random.Random(seed), min_chars=8, max_chars=25, mode="random")
-            for seed in range(20)
+            short_span(sentence, random.Random(seed), min_chars=10, max_chars=25, mode="random")
+            for seed in range(30)
         }
         self.assertGreater(len(spans), 3)
         for span in spans:
             self.assertIn(span, sentence)
+            self.assertGreaterEqual(len(span), 10)
             self.assertLessEqual(len(span), 25)
             self.assertTrue(any(c.isalpha() for c in span))
 
-    def test_short_span_handles_unspaced_scripts_and_letter_fallback(self):
+    def test_short_span_handles_long_punctuation_unspaced_and_combining_marks(self):
+        punct_heavy = "!" * 80 + " hello world this is a long sentence"
+        for mode in ("prefix", "random"):
+            for seed in range(15):
+                out = short_span(punct_heavy, random.Random(seed), min_chars=5, max_chars=10, mode=mode)
+                self.assertGreaterEqual(len(out), 5)
+                self.assertLessEqual(len(out), 10)
+                self.assertTrue(any(c.isalpha() for c in out))
+
         cjk = "今日はとても良い天気ですね明日も晴れるといいなと思います"
         span = short_span(cjk, random.Random(3), min_chars=5, max_chars=12, mode="random")
         self.assertIn(span, cjk)
         self.assertGreaterEqual(len(span), 5)
         self.assertLessEqual(len(span), 12)
 
-        numeric_heavy = "12345 67890 !!! ??? hello 99999"
-        for seed in range(20):
-            out = short_span(numeric_heavy, random.Random(seed), min_chars=5, max_chars=10, mode="random")
+        thai = "สวัสดีครับวันนี้อากาศดีมากเลยครับอยากไปเที่ยวทะเล"
+        for seed in range(25):
+            out = short_span(thai, random.Random(seed), min_chars=6, max_chars=14, mode="random")
+            self.assertLessEqual(len(out), 14)
             self.assertTrue(any(c.isalpha() for c in out))
+            self.assertNotEqual(unicodedata.category(out[0])[0], "M")
 
         self.assertEqual(short_span("hi", random.Random(0), min_chars=5, max_chars=20), "hi")
 
-    def test_strip_punctuation_and_digits(self):
+    def test_strip_punctuation_and_digits_preserves_marks_and_inner_apostrophes(self):
         self.assertEqual(
-            strip_punctuation_and_digits("Error #404: can't sign-in, help!"),
-            "Error can t sign in help",
+            strip_punctuation_and_digits("Error #404: can't sign-in, 'quoted' l'homme!"),
+            "Error can't sign in quoted l'homme",
         )
+        # Combining marks (Devanagari matras/virama, Thai vowel/tone marks, Arabic harakat) survive.
+        self.assertEqual(strip_punctuation_and_digits("नमस्ते, दुनिया! 123"), "नमस्ते दुनिया")
+        self.assertEqual(strip_punctuation_and_digits("สวัสดีครับ! 2026"), "สวัสดีครับ")
+        self.assertEqual(strip_punctuation_and_digits("مَرْحَبًا بِكُمْ! 99"), "مَرْحَبًا بِكُمْ")
         self.assertEqual(strip_punctuation_and_digits("12345!!!"), "12345!!!")
 
-    def test_augment_text_noop_and_determinism(self):
+    def test_augment_text_and_prepare_training_texts(self):
         text = "Hello, world! 2026 is here."
         self.assertEqual(augment_text(text, random.Random(0), AugmentationConfig()), text)
-        cfg = AugmentationConfig(short_span_prob=1.0, short_span_min_chars=6, short_span_max_chars=18, noise_norm_prob=1.0)
+        cfg = AugmentationConfig(
+            short_span_prob=1.0,
+            short_span_min_chars=6,
+            short_span_max_chars=18,
+            noise_norm_prob=1.0,
+        )
         first = augment_text(text, random.Random(42), cfg)
         second = augment_text(text, random.Random(42), cfg)
         self.assertEqual(first, second)
-        self.assertTrue(all(c.isalpha() or c == " " for c in first))
+        self.assertTrue(all(unicodedata.category(c)[0] in ("L", "M") or c in " '’" for c in first))
+
+        prepared, remaining = prepare_training_texts(
+            ["https://example.com Hello, world!", "hello"],
+            preprocessing="ticket_v2",
+            eligible=[True, False],
+            augmentation=cfg,
+            seed=7,
+        )
+        self.assertEqual(remaining, "none")
+        self.assertEqual(prepared[1], "hello")
+        self.assertNotIn("https", prepared[0])
+        with self.assertRaises(ValueError):
+            prepare_training_texts(["a"], preprocessing="none", eligible=[], augmentation=cfg, seed=0)
 
 
 @unittest.skipIf(torch is None, "streaming augmentation tests require PyTorch")
@@ -150,6 +185,7 @@ class StreamingAugmentationTests(unittest.TestCase):
                 word_row_min_chars=4,
                 word_row_seed=7,
                 augmentation=aug,
+                augmentation_seed=7,
             )
             self.assertEqual(dataset.base_count, 12)
             self.assertGreater(dataset.word_rows_added, 0)
@@ -157,13 +193,29 @@ class StreamingAugmentationTests(unittest.TestCase):
             epoch1_a = list(dataset.iter_batches(order, epoch=1))
             epoch1_b = list(dataset.iter_batches(order, epoch=1))
             epoch2 = list(dataset.iter_batches(order, epoch=2))
-            # Same epoch and seed -> bit-identical batches.
             for (_, a), (_, b) in zip(epoch1_a, epoch1_b):
                 self.assertTrue(torch.equal(a[0], b[0]) and torch.equal(a[1], b[1]))
-            # Different epochs -> sentence batches (first 12 rows) resample differently.
             self.assertFalse(torch.equal(epoch1_a[0][1][0], epoch2[0][1][0]))
-            # Appended isolated-word rows (indices >= base_count) are NOT mangled by short_span.
             self.assertTrue(torch.equal(epoch1_a[-1][1][0], epoch2[-1][1][0]))
+
+    def test_encoded_dataset_cache_changes_for_word_row_filters_and_seed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            train_csv = self._write_corpus(Path(directory))
+            langs = ["de", "en", "pl"]
+            ds_seed1 = EncodedDataset(
+                [train_csv], langs, self.CONFIG, 384, word_row_share=1.0, word_row_seed=1
+            )
+            ds_seed2 = EncodedDataset(
+                [train_csv], langs, self.CONFIG, 384, word_row_share=1.0, word_row_seed=2
+            )
+            ds_dom = EncodedDataset(
+                [train_csv], langs, self.CONFIG, 384, word_row_share=1.0, word_row_seed=1, word_row_min_dominance=0.9
+            )
+            ds_cap = EncodedDataset(
+                [train_csv], langs, self.CONFIG, 384, word_row_share=1.0, word_row_seed=1, word_row_max_freq=1
+            )
+            paths = {ds.ids.filename for ds in (ds_seed1, ds_seed2, ds_dom, ds_cap)}
+            self.assertEqual(len(paths), 4)
 
     def test_train_model_stage2_cli_end_to_end_and_validation(self):
         with tempfile.TemporaryDirectory() as directory:

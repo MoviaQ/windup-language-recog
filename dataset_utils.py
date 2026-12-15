@@ -53,51 +53,29 @@ def _filter_word_rows(
 ) -> tuple[list[str], list[int]]:
     """Drop cross-label colliding words and downsample ultra-frequent ones.
 
-    Dominance is evaluated before frequency subsampling so capping a large
-    language's stopwords never distorts their cross-label share.
+    Dominance is evaluated before frequency subsampling (both read the same
+    pre-cap `(word, label)` counts so capping a large language's stopwords
+    never distorts their cross-label share).
     """
     if min_dominance == 0.0 and max_freq == 0:
         return words, targets
     keys = [_word_norm_key(word) for word in words]
+    pair_counts = Counter(zip(keys, targets))
+    totals: Counter[str] = Counter()
     if min_dominance > 0.0:
-        totals: dict[str, int] = {}
-        # Single-label words store an int label directly; only colliding words allocate a dict.
-        owners: dict[str, int | dict[int, int]] = {}
-        for key, target in zip(keys, targets):
-            totals[key] = totals.get(key, 0) + 1
-            owner = owners.get(key)
-            if owner is None:
-                owners[key] = target
-            elif isinstance(owner, int):
-                if owner != target:
-                    owners[key] = {owner: totals[key] - 1, target: 1}
-            else:
-                owner[target] = owner.get(target, 0) + 1
-        kept_words: list[str] = []
-        kept_targets: list[int] = []
-        kept_keys: list[str] = []
-        for word, target, key in zip(words, targets, keys):
-            owner = owners[key]
-            if isinstance(owner, int):
-                dominance = 1.0
-            else:
-                dominance = owner[target] / totals[key]
-            if dominance >= min_dominance:
-                kept_words.append(word)
-                kept_targets.append(target)
-                kept_keys.append(key)
-        words, targets, keys = kept_words, kept_targets, kept_keys
-    if max_freq > 0:
-        pair_counts = Counter(zip(keys, targets))
-        capped_words: list[str] = []
-        capped_targets: list[int] = []
-        for word, target, key in zip(words, targets, keys):
-            count = pair_counts[(key, target)]
-            if count <= max_freq or rng.random() < max_freq / count:
-                capped_words.append(word)
-                capped_targets.append(target)
-        words, targets = capped_words, capped_targets
-    return words, targets
+        for (key, _), count in pair_counts.items():
+            totals[key] += count
+    kept_words: list[str] = []
+    kept_targets: list[int] = []
+    for word, target, key in zip(words, targets, keys):
+        count = pair_counts[(key, target)]
+        if min_dominance > 0.0 and count / totals[key] < min_dominance:
+            continue
+        if max_freq > 0 and count > max_freq and rng.random() >= max_freq / count:
+            continue
+        kept_words.append(word)
+        kept_targets.append(target)
+    return kept_words, kept_targets
 
 
 def add_word_rows(
@@ -118,11 +96,12 @@ def add_word_rows(
     row keeps its source label and contains one word, so the bag is a strict
     subset of the sentence's features.
 
-    When `min_dominance > 0`, sampled words whose share for their row's label is
-    below `min_dominance` across the corpus are dropped (prevents English
-    loanwords inside other labels from training as standalone non-English rows).
-    When `max_freq > 0`, `(word, label)` pairs appearing more than `max_freq`
-    times are subsampled down to an expected count of `max_freq`.
+    When `min_dominance > 0`, sampled isolated-word rows whose share for their
+    row's label is below `min_dominance` across the sampled word rows are
+    dropped (prevents English loanwords inside other labels from training as
+    standalone non-English rows). When `max_freq > 0`, surviving `(word, label)`
+    pairs appearing more than `max_freq` times are subsampled down to an
+    expected count of `max_freq`.
 
     Deterministic for a given row order and seed. `share=0` returns the inputs
     unchanged. Call it for the training split only: validation must stay as
