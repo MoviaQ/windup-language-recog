@@ -82,10 +82,10 @@ member0/embedding.pq.norm_centroids (K_norm,)   float32
 Najprostszy wariant materializuje wiersze tylko dla użytych id:
 
 ```python
-def rows(self, ids):  # ids: (n,) int64
-    w = self.norm_centroids[self.norm_codes[ids]]  # (n,)
+def rows(self, ids):                       # ids: (n,) int64
+    w = self.norm_centroids[self.norm_codes[ids]]        # (n,)
     parts = [self.centroids[m][self.codes[ids, m]] for m in range(M)]
-    return np.concatenate(parts, axis=1) * w[:, None]  # (n, 64) float32
+    return np.concatenate(parts, axis=1) * w[:, None]     # (n, 64) float32
 ```
 
 Dla mean poolingu można uniknąć `(n, 64)` i sumować per podprzestrzeń:
@@ -94,10 +94,10 @@ Dla mean poolingu można uniknąć `(n, 64)` i sumować per podprzestrzeń:
 def mean(self, ids, offsets):
     lengths = np.diff(np.append(offsets, ids.size)).astype(np.float32)
     out = np.empty((offsets.size, 64), dtype=np.float32)
-    w = self.norm_centroids[self.norm_codes[ids]]  # (n,)
+    w = self.norm_centroids[self.norm_codes[ids]]         # (n,)
     for m in range(M):
-        sub = self.centroids[m][self.codes[ids, m]] * w[:, None]  # (n, s)
-        out[:, m * s : (m + 1) * s] = np.add.reduceat(sub, offsets, axis=0)
+        sub = self.centroids[m][self.codes[ids, m]] * w[:, None]   # (n, s)
+        out[:, m*s:(m+1)*s] = np.add.reduceat(sub, offsets, axis=0)
     return out / lengths[:, None]
 ```
 

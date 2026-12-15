@@ -188,41 +188,36 @@ Trzy mechanizmy, które często się myli:
 ```python
 # 1. Policz raz i zapisz: logity, phi, metadane (język gold, długość, grupa/dokument)
 for text in fit + report_id + report_ood:
-    z[text] = model.logits(text)  # 100
-    phi[text] = mean_embedding(text)  # przed MLP
+    z[text]  = model.logits(text)          # 100
+    phi[text]= mean_embedding(text)        # przed MLP
     meta[text] = (gold, n_chars, cluster_id, tier)
 
 # 2. Score'y: wyższy = pewniejszy
-s["msp"] = softmax(z / T)[top1]
-s["margin"] = p[top1] - p[top2]
-s["rlog"] = z[top1] - z[top2]
-s["neg_ent"] = -sum(p * log(p))
-s["energy"] = logsumexp(z)
-s["mds"] = max_k(-mahalanobis(phi, mu[k], Sigma))
-s["knn"] = -mean(log(dist_to_k_nearest(phi, train_phi, k)))
-s["delta_knn"] = knn_score(phi, A_correct) - knn_score(phi, A_wrong)
+s["msp"]      = softmax(z / T)[top1]
+s["margin"]   = p[top1] - p[top2]
+s["rlog"]     = z[top1] - z[top2]
+s["neg_ent"]  = -sum(p * log(p))
+s["energy"]   = logsumexp(z)
+s["mds"]      = max_k(-mahalanobis(phi, mu[k], Sigma))
+s["knn"]      = -mean(log(dist_to_k_nearest(phi, train_phi, k)))
+s["delta_knn"]= knn_score(phi, A_correct) - knn_score(phi, A_wrong)
 # parametry powyżej: tylko z fit-half
 
 # 3. Krzywe i metryki (tie-aware)
 for dataset, tier in groups:
     for score in s:
         order = stable_sort_desc(s[score])
-        blocks = merge_equal_scores(order)  # (b, e) na blok
-        R = selective_risk(blocks)
-        G = generalized_risk(blocks)
+        blocks = merge_equal_scores(order)          # (b, e) na blok
+        R = selective_risk(blocks); G = generalized_risk(blocks)
         out[dataset, tier, score] = {
-            "AURC": integrate(R),
-            "AUGRC": integrate(G),
+            "AURC": integrate(R), "AUGRC": integrate(G),
             "NAURC": (AURC - AURC_star) / (R_full - AURC_star),
-            "R@90": R_at(0.90),
-            "C@1%": coverage_at(0.01),
+            "R@90": R_at(0.90), "C@1%": coverage_at(0.01),
             "AUROC_ood": auroc(s[score][id], s[score][ood]),
-            "FPR95": fpr_at_tpr95(...),
-            "TPR@1FPR": tpr_at_fpr01(...),
-        }
+            "FPR95": fpr_at_tpr95(...), "TPR@1FPR": tpr_at_fpr01(...)}
 
 # 4. Sparowany bootstrap po klastrach (dokument/linia FLORES)
-for b in range(B):  # B = 2000, finalnie 1e4 (p-value: 1e4–1e6)
+for b in range(B):                                  # B = 2000, finalnie 1e4 (p-value: 1e4–1e6)
     clusters_b = resample_with_replacement(clusters)
     for score in s:
         M[b, score] = metric_on(clusters_b, score)  # te same indeksy dla wszystkich score'ów
