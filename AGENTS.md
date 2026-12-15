@@ -19,7 +19,7 @@ A CPU language classifier for 100 language codes. It hashes character n-grams an
 ```bash
 # Runtime dependencies and syntax checks
 .venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python -m compileall -q language_detector.py numpy_runtime.py torch_models.py ticket_text.py ticket_guard.py train_model.py prepare_public_data.py prepare_multidomain_data.py dataset_utils.py evaluate_public.py tools
+.venv/bin/python -m compileall -q language_detector.py numpy_runtime.py torch_models.py training_schedule.py ticket_text.py ticket_guard.py train_model.py prepare_public_data.py prepare_multidomain_data.py dataset_utils.py evaluate_public.py tools
 # Training needs PyTorch; downloads data, then performs a substantial CPU job
 .venv/bin/python -m pip install -r requirements-training.txt
 .venv/bin/python prepare_public_data.py

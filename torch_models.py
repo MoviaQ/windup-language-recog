@@ -205,6 +205,19 @@ def decompress_state_dict(state_dict: dict, storage: str) -> dict:
     raise ValueError(f"Unknown weight storage: {storage!r}")
 
 
+def require_single_fp32_checkpoint(checkpoint: dict, label: str = "Checkpoint") -> None:
+    """Validate that `checkpoint` is an uncompressed single-model fp32 checkpoint."""
+    if not isinstance(checkpoint, dict):
+        raise ValueError(f"{label} must be a checkpoint dict")
+    if "languages" not in checkpoint or "state_dict" not in checkpoint:
+        raise ValueError(f"{label} is missing required keys ('languages', 'state_dict')")
+    if checkpoint.get("ensemble"):
+        raise ValueError(f"Ensemble checkpoints are not supported ({label}); single-model checkpoints only")
+    storage = checkpoint.get("config", {}).get("weight_storage", "fp32")
+    if storage != "fp32":
+        raise ValueError(f"{label} is already stored as {storage!r}; expected 'fp32'")
+
+
 def model_from_checkpoint(checkpoint):
     config = checkpoint.get("config", {})
     model = build_model(len(checkpoint["languages"]), config.get("buckets", BUCKETS), config.get("embedding_dim", 32), config.get("hidden_dim", 128), config.get("arch", "linear"))
