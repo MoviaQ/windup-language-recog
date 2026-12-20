@@ -35,14 +35,17 @@ Wysiłek: **S** ≤1 h · **M** kilka godzin · **L** 1–3 dni · **XL** tydzie
 - [x] **V24.2 (kod)** Etap 2 — Krótkie teksty i web `en`/`es`: domknięcie dziury 2–3 słów + czyste `add_word_rows` (L, łączy M1/M3/M4) — **2026-12-15, PR #17 (`decebc2`)**
   - Kod wdrożony: `text_augmentation.py` (dynamiczne spany 5–40 znaków z bezpiecznym cięciem znaków łączących + `strip_punctuation_and_digits` zachowujący `L*`/`M*` i wewnętrzne apostrofy), `dataset_utils.py` (`--word-row-min-dominance`, `--word-row-max-freq`), `train_model.py` (`_BatchJob`, `augmentation_seed`, `word_row_seed` w kluczu cache’u).
   - Odrzuć, jeśli po treningu na `prepared_v3` da <+0,5 pp na FLORES ≤20 / krótkim CommonLID `en`/`es` albo >0,2 pp straty na >100.
-- [ ] **V24.3** Etap 3 — Zbalansowane próbkowanie epokowe dla wzbogaconych danych `en`/`es` (L)
-  - Zakres: dwuetapowy `TemperatureSampler` w `train_model.py` (działa powyżej limitu `2^24` kategorii w `torch.multinomial`), `--sampling-alpha 0.0` oraz `--epoch-rows`; w osobnym PR, do odhaczenia po merge'u i 2-seedowym treningu na `data/prepared_v3_enes`.
+- [x] **V24.3 (kod)** Etap 3 — Zbalansowane próbkowanie epokowe dla wzbogaconych danych `en`/`es` (L) — **2026-12-15, PR #19 (`7e92b98`)**
+  - Kod wdrożony: `training_sampling.py` (dwuetapowy `TemperatureSampler`, działa powyżej limitu `2^24` kategorii w `torch.multinomial`), flagi `--sampling-alpha 0.0` i `--epoch-rows` w `train_model.py`.
+  - Do wykonania: 2-seedowy trening na `data/prepared_v3_enes` (dane nie są w repo; trzeba je zbudować lub skopiować).
   - Odrzuć, jeśli `en`/`es` na CommonLID nie rośnie ≥+1,0 pp bez spadku >0,1 pp na FLORES.
-- [ ] **V24.4** Etap 4 — Audyt score’ów niepewności `und` (AUGRC) i OOD warstwami T1–T4 (M, łączy U2/U9)
-  - Zakres: `tools/audit_uncertainty.py` (AUGRC, AURC, NAURC, AUROC_f, OOD) + raport dla v23; w osobnym PR, do odhaczenia po merge'u i powtórzeniu na FLORES dev, CommonLID oraz OOD T1–T4.
-- [x] **V24.5 (API + pakowanie + checklist)** Etap 5 — API v24, CLI, pakowanie i checklist wydania (M, łączy U6/A1–A6/A8/P6) — **2026-12-15**
+  - **Wynik 2026-12-16 (Exp S w [experiments.md](experiments.md)):** kryterium niespełnione, `en` −2,5 pp, `es` −3,9 pp na CommonLID, ale etap nie został zbadany osobno (zmieniły się też etapy 1–2 i korpus `enes`). Trwa ablacja bez `--sampling-alpha` (`reports/v24b/night_ablate.sh`).
+- [x] **V24.4 (kod)** Etap 4 — Audyt score’ów niepewności `und` (AUGRC) i OOD warstwami T1–T4 (M, łączy U2/U9) — **2026-12-15, PR #20 (`2d71535`)**
+  - Kod wdrożony: `tools/audit_uncertainty.py` (AUGRC, AURC, NAURC, AUROC_f, OOD) z testami `tests/test_audit_uncertainty.py`; raport dla v23: [uncertainty-audit-v23.md](uncertainty-audit-v23.md).
+  - Do wykonania: powtórzyć audyt na wagach v24 (FLORES dev, CommonLID, OOD T1–T4).
+- [x] **V24.5 (API + pakowanie + checklist)** Etap 5 — API v24, CLI, pakowanie i checklist wydania (M, łączy U6/A1–A6/A8/P6) — **2026-12-15, PR #18 (`eaa6004`)**
   - Kod wdrożony: `und_reason` i `reasons` w `predict_details`, `predict_many` N-in=N-out (`und` dla bezliterowych, leniwe batchowanie, spójny `tools/evaluate_commonlid.py`), `top_k` i `allowed_languages` (bez omijania skalibrowanych progów polityki, z `language_not_allowed`), hashowany klucz cache, `resolve_default_model`, CLI `--json`/`--jsonl`/`--input`/`-`/`--top-k`/`--allowed-languages`, `pyproject.toml` (`share/windup-language-recog`) oraz [release-checklist.md](release-checklist.md).
-  - Finalne wydanie `model.npz` v24 po merge'u V24.3/V24.4 i uruchomieniu treningu z [release-checklist.md](release-checklist.md).
+  - Finalne wydanie `model.npz` v24: kod V24.1–V24.5 jest na `main`; zostaje trening (2 seedy) i kroki z [release-checklist.md](release-checklist.md). **Wagi v24 są wytrenowane (seed 42/43, dev macro F1 97,55/97,52), ale niewydane: wyniki mieszane vs v23 (patrz Exp S). Kroki release-checklist wykonane do eksportu i ewaluacji jednorazowych; `model.npz` nadal v23.**
 
 ---
 
