@@ -11,7 +11,7 @@ license = { file = "LICENSE" }
 requires-python = ">=3.10"
 dependencies = [
     "numpy>=1.26,<3",
-    "ftfy>=6.3,<7",
+    "ftfy>=6.3.1,<7",
 ]
 
 [project.optional-dependencies]
