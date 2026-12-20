@@ -1118,7 +1118,7 @@ the CommonVoice builds of Exp R.
 | 6 | **97.55 (selected)** | **97.52 (selected)** |
 
 SWA (epochs 4–6) did not beat the final epoch for either seed (seed 42: 97.52). Seed gap 0.03 pp,
-below the 0.3 pp rule. Exp O's v23 control reached 97.48 on the same dev split.
+below the 0.3 pp rule. v23 reached 97.48 on the same dev split (Exp K control).
 
 **Selection.** Model soup of the two seeds: 83.65% accuracy on FLORES dev against 99.30% (seed 42)
 and 99.28% (seed 43). Independently initialised seeds are not in one basin; soup rejected. Seed 42
