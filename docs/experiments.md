@@ -1096,3 +1096,72 @@ not just the data.
 **Not checked.** Seed variance for both builds; a training schedule that compensates for the
 added rows; whether larger caps (CommonVoice has 200k–400k sentences for en, fr, de, tr) change
 the picture.
+
+## Exp S: v24 release candidate (stages 1–3, two seeds), mixed, not released
+
+**Setup.** Release-checklist step 1 recipe on `data/prepared_v3_enes` (14.92M rows incl. header;
+built with `prepare_multidomain_data.py --cap 150000`, en/es enriched): cosine LR with warmup 0.5,
+AdamW (weight decay 0.01), SWA over the last 3 epochs, `--uniform-loss --sampling-alpha 0.0
+--epoch-rows 15000000`, word rows 1.0, short-span 0.15 (5–40 chars), noise-norm 0.15, six epochs,
+seeds 42 and 43. Selection on FLORES **dev** only. v24 here is the stage 1–3 release candidate, not
+the CommonVoice builds of Exp R.
+
+**Dev macro F1 (training validation, 367,729 items), per epoch.**
+
+| Epoch | seed 42 | seed 43 |
+|---:|---:|---:|
+| 1 | 96.90 | 96.96 |
+| 2 | 97.24 | 97.26 |
+| 3 | 97.37 | 97.44 |
+| 4 | 97.43 | 97.43 |
+| 5 | 97.52 | 97.48 |
+| 6 | **97.55 (selected)** | **97.52 (selected)** |
+
+SWA (epochs 4–6) did not beat the final epoch for either seed (seed 42: 97.52). Seed gap 0.03 pp,
+below the 0.3 pp rule. v23 reached 97.48 on the same dev split (Exp K control).
+
+**Selection.** Model soup of the two seeds: 83.65% accuracy on FLORES dev against 99.30% (seed 42)
+and 99.28% (seed 43). Independently initialised seeds are not in one basin; soup rejected. Seed 42
+selected, compressed to row-wise int8 (dev accuracy unchanged, 99.30%), acceptance fitted with the
+`length` policy (temperature 0.9326). Exported to `reports/v24/model-v24.npz`
+(SHA-256 `3f05ae4af9c7dd179597ede5d05944eebf3b51dbc0360899f7d15c58d4cdd14f`, not bundled;
+`model.npz` is still v23).
+
+**Reporting results, one shot each, v23 → v24.**
+
+| Source | v23 | v24 |
+|---|---:|---:|
+| FLORES devtest, full, accuracy | 99.33 | 99.28 (−0.05 pp, 95% CI −0.09..−0.01, p=0.015) |
+| FLORES devtest, ≤20 chars | 93.30 | 93.57 (+0.27 pp, CI +0.16..+0.39, p=6e-6) |
+| FLORES devtest, >100 chars | — | −0.06 pp (p=0.016) |
+| Public test (`test_short.csv`), raw accuracy | 98.24 | 98.21 |
+| Public test, coverage | 94.91% | 93.39% |
+| Public test, accepted precision | 99.51% | 99.77% |
+| Public test, accepted errors | 876 | 405 |
+| CommonLID, macro F1 (57 labels, 350,463 rows) | 85.01 | 84.52 |
+| CommonLID, accuracy | 95.65 | 95.49 |
+| CommonLID, accepted precision / coverage | 99.46% / 89.5% | 99.66% / 86.2% |
+| CommonLID, accepted errors | 1,701 | 1,015 |
+| CommonLID, `en` accuracy (27,230 lines) | 84.34 | 81.88 |
+| CommonLID, `es` accuracy (4,218 lines) | 90.37 | 86.49 |
+| CommonLID, `pt` accuracy (2,430 lines) | 94.20 | 91.48 |
+
+**Reading.** v24 is more cautious, not better: fewer accepted errors and better very short texts,
+slightly worse full-sentence accuracy, lower coverage and worse raw web English/Spanish. The
+kanban V24.3 rejection rule (en/es on CommonLID must rise by at least 1.0 pp without a FLORES loss
+over 0.1 pp) is not met: en/es fell by 2.5 and 3.9 pp. The cause is not established. Stage 3
+(`--sampling-alpha 0.0`) is the main suspect, but stages 1, 2 and the `enes` corpus changed at the
+same time.
+
+**Verdict.** Not released; v23 stays. No stage was run in isolation, so no stage is accepted or
+rejected on its own evidence.
+
+**Not checked.** Per-stage ablation; grouped `hbs` metric; `.pt` against `.npz` prediction
+equality; accepted-FPR on the FLORES negatives; why `en` fell. `pt` in the public test was not
+broken down.
+
+**Follow-up (running, `reports/v24b/night_ablate.sh`, 2026-12-19).** Same recipe without
+`--sampling-alpha/--epoch-rows`: `nosamp-s43` (running, dev macro F1 97.41 after epoch 3 of 6),
+then `nosamp-noaug-s42` (also without the stage 2 augmentation). `nosamp-s42` was killed
+(`Killed: 9`, probably memory pressure from another job) and has to be re-run. A first overnight
+run on 2026-12-16 disappeared without a trace, cause unknown. Results go to this section.
