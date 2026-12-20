@@ -1,4 +1,5 @@
 """Compressed weight storage: round trip, old checkpoints unchanged, refusals."""
+
 import io
 import tempfile
 import unittest
@@ -22,8 +23,13 @@ from tools import compress_checkpoint
 
 ROOT = Path(__file__).resolve().parents[1]
 
-TEXTS = ["Hello, I need help signing in.", "Dzień dobry, nie mogę się zalogować.",
-         "Bonjour à tous", "Привет, как дела?", "Hola amigo, ¿cómo estás?"]
+TEXTS = [
+    "Hello, I need help signing in.",
+    "Dzień dobry, nie mogę się zalogować.",
+    "Bonjour à tous",
+    "Привет, как дела?",
+    "Hola amigo, ¿cómo estás?",
+]
 
 
 def tiny_checkpoint(arch="mlp"):
@@ -57,15 +63,18 @@ class CompressTests(unittest.TestCase):
         reference = LanguageDetector(source)
         for storage, tolerance in (("fp16", 1e-3), ("int8_rowwise", 2e-2)):
             output = self.dir / f"{storage}.pt"
-            self.assertEqual(compress_checkpoint.main(
-                ["--input", str(source), "--output", str(output), "--storage", storage]), 0)
+            self.assertEqual(
+                compress_checkpoint.main(["--input", str(source), "--output", str(output), "--storage", storage]), 0
+            )
             stored = torch.load(output, map_location="cpu", weights_only=True)
             self.assertEqual(stored["config"]["weight_storage"], storage)
             expected_dtype = torch.float16 if storage == "fp16" else torch.int8
             self.assertEqual(stored["state_dict"]["embedding.weight"].dtype, expected_dtype)
             detector = LanguageDetector(output)
             # The numpy runtime keeps the stored dtype in memory (no float32 copy).
-            self.assertEqual(detector.model.embedding.weight.dtype, {"fp16": np.float16, "int8_rowwise": np.int8}[storage])
+            self.assertEqual(
+                detector.model.embedding.weight.dtype, {"fp16": np.float16, "int8_rowwise": np.int8}[storage]
+            )
             difference = abs(np_logits(detector) - np_logits(reference)).max()
             self.assertLess(difference, tolerance, storage)
             self.assertEqual([detector.predict(t) for t in TEXTS], [reference.predict(t) for t in TEXTS])

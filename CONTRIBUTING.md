@@ -10,6 +10,8 @@ Thank you for helping make language detection understandable and useful.
 .venv/bin/python -m unittest discover -s tests
 ```
 
+Before a pull request, run `.venv/bin/python -m pip install -r requirements-dev.txt`, then `.venv/bin/python -m ruff check .` and `.venv/bin/python -m ruff format .`; CI runs both with the same pinned version.
+
 Inference changes need only runtime dependencies; install training dependencies when working on datasets, training, or evaluation. See [training](docs/training.md) for a public corpus reproduction.
 
 ## Changes and pull requests

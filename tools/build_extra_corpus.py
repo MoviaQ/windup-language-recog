@@ -87,16 +87,16 @@ def is_leak(text_key_value: str, flores: set[str], shingle: int = 5) -> bool:
 
 # ISO 639-3 codes that mean one of our labels but are not the GlotLID stems.
 SOURCE_ALIASES = {
-    "ara": "ar",   # macrolanguage; GlotLID labels the standard as arb
-    "fil": "tl",   # Filipino and Tagalog share the shipped label
-    "uzn": "uz",   # Northern Uzbek
-    "ckb": "ku",   # Sorani is the shipped Kurdish label
+    "ara": "ar",  # macrolanguage; GlotLID labels the standard as arb
+    "fil": "tl",  # Filipino and Tagalog share the shipped label
+    "uzn": "uz",  # Northern Uzbek
+    "ckb": "ku",  # Sorani is the shipped Kurdish label
     "nob": "nb",
     "zsm": "ms",
     "swh": "sw",
     "plt": "mg",
     "gaz": "om",
-    "hbs": None,   # BCMS macrolanguage: deliberately not mapped
+    "hbs": None,  # BCMS macrolanguage: deliberately not mapped
 }
 
 # Codes that exist upstream but must not be folded into a broader label:
@@ -108,7 +108,7 @@ SOURCE_DROPPED_CODES = {
     "ajp": "South Levantine Arabic",
     "apc": "North Levantine Arabic",
     "ary": "Moroccan Arabic",
-    "arb": "",     # handled by the label map, kept here only for clarity
+    "arb": "",  # handled by the label map, kept here only for clarity
 }
 
 
@@ -135,15 +135,13 @@ def load_language_list(path: Path) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__,
-                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--openlid-dir", type=Path, default=Path("data/raw_openlid"))
     parser.add_argument("--smol-dir", type=Path, default=Path("data/raw_smol"))
     parser.add_argument("--out", type=Path, default=Path("data/prepared_extra"))
     parser.add_argument("--languages", type=Path, default=ROOT / "data" / "languages.json")
     parser.add_argument("--label-map", type=Path, default=ROOT / "data" / "glotlid_labels.json")
-    parser.add_argument("--flores-csv", type=Path, nargs="*",
-                        default=[ROOT / "reports" / "flores_dev.csv"])
+    parser.add_argument("--flores-csv", type=Path, nargs="*", default=[ROOT / "reports" / "flores_dev.csv"])
     parser.add_argument("--cap", type=int, default=50_000)
     parser.add_argument("--valid-per-language", type=int, default=300)
     parser.add_argument("--min-chars", type=int, default=8)
@@ -303,17 +301,18 @@ def main(argv: list[str] | None = None) -> int:
         "openlid_sources_mode": args.openlid_sources,
         "flores_guard_files": used_flores,
         "smol_files": len(list((args.smol_dir / "smolsent").glob("*.jsonl")))
-        if (args.smol_dir / "smolsent").is_dir() else 0,
+        if (args.smol_dir / "smolsent").is_dir()
+        else 0,
         "openlid_files": len(parquet_files),
         "sources": dict(sources.most_common()),
         "dropped": dict(dropped.most_common()),
         "per_language": dict(sorted(counts.items(), key=lambda item: -item[1])),
         "smallest": sorted(counts.items(), key=lambda item: item[1])[:15],
     }
-    (args.out / "manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n",
-                                            encoding="utf-8")
-    print(json.dumps({k: manifest[k] for k in ("train_rows", "valid_rows", "sources", "dropped")},
-                     indent=2), flush=True)
+    (args.out / "manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    print(
+        json.dumps({k: manifest[k] for k in ("train_rows", "valid_rows", "sources", "dropped")}, indent=2), flush=True
+    )
     print("smallest:", manifest["smallest"], flush=True)
     return 0
 

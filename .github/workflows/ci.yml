@@ -15,11 +15,12 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
-      - run: python -m pip install ruff
+      - run: python -m pip install -r requirements-dev.txt
       - run: python -m ruff check .
+      - run: python -m ruff format --check .
   runtime:
     # The release must run with requirements.txt alone (numpy + ftfy, no PyTorch).
     runs-on: ubuntu-latest
@@ -30,7 +31,7 @@ jobs:
         python-version: ['3.10', '3.12']
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
@@ -41,7 +42,7 @@ jobs:
           tests.test_release tests.test_ticket_guard tests.test_guarded_ticket_api
           tests.test_evaluate_flores tests.test_prepare_multidomain tests.test_ticket_benchmark
           tests.test_evidence_profile tests.test_label_sets tests.test_acceptance_mirror
-          tests.test_release_predictions
+          tests.test_release_predictions tests.test_v24_api
       - run: python language_detector.py predict "Nie mogę zalogować się do konta."
   test:
     # Whole suite. Training, export and legacy .pt code paths need PyTorch (CPU wheels).
@@ -54,7 +55,7 @@ jobs:
         python-version: ['3.10', '3.12']
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip

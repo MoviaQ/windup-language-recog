@@ -57,9 +57,7 @@ class DecisionReasonsTest(unittest.TestCase):
         floors = {"short": 1.0, "long": 1.0}
         detector = self.detector({"temperature": 1.0, "min_confidence": 0.0, "min_margin_by_length": floors})
         self.assertEqual(detector.decide("hello").reasons, ("low_margin",))
-        detector = self.detector(
-            {"temperature": 1.0, "min_confidence": 1.000001, "min_margin_by_length": floors}
-        )
+        detector = self.detector({"temperature": 1.0, "min_confidence": 1.000001, "min_margin_by_length": floors})
         self.assertEqual(detector.decide("hello").reasons, ("low_confidence", "low_margin"))
         self.assert_matches_details(detector)
 
@@ -85,8 +83,14 @@ class DecisionReasonsTest(unittest.TestCase):
 
 
 def row(gold, best, confidence, reasons, length_group="short"):
-    decision = Decision(best_language=best, confidence=confidence, margin=0.0,
-                        reasons=tuple(reasons), length_group=length_group, calibrated=True)
+    decision = Decision(
+        best_language=best,
+        confidence=confidence,
+        margin=0.0,
+        reasons=tuple(reasons),
+        length_group=length_group,
+        calibrated=True,
+    )
     return diagnose_und.Row(gold, decision)
 
 
@@ -106,19 +110,19 @@ class SummaryTest(unittest.TestCase):
         self.assertEqual(summary["letterless"], 2)
         self.assertEqual(summary["refused"], 4)
         self.assertEqual(summary["accepted"], 1)
-        self.assertEqual(summary["refused_by_reasons"],
-                         {"low_margin": 2, "low_confidence": 1, "low_confidence+low_margin": 1})
+        self.assertEqual(
+            summary["refused_by_reasons"], {"low_margin": 2, "low_confidence": 1, "low_confidence+low_margin": 1}
+        )
         self.assertEqual(summary["refused_with_confidence_at_least"], {"0.80": 4, "0.90": 3, "0.95": 1})
         # Refusals whose raw top-1 was right: the coverage the gate gives up.
         self.assertEqual(summary["refused_raw_correct"], 3)
-        self.assertEqual(summary["by_gold_language"]["en"],
-                         {"texts": 4, "refused": 3, "refused_raw_correct": 2})
-        self.assertEqual(summary["by_length_group"]["long"],
-                         {"texts": 1, "refused": 1, "refused_raw_correct": 1})
+        self.assertEqual(summary["by_gold_language"]["en"], {"texts": 4, "refused": 3, "refused_raw_correct": 2})
+        self.assertEqual(summary["by_length_group"]["long"], {"texts": 1, "refused": 1, "refused_raw_correct": 1})
 
     def test_policy_lists_absent_gates_as_null(self):
-        policy = diagnose_und.policy_summary({"temperature": 0.9, "min_confidence": 0.93,
-                                              "min_margin_by_length": {"short": 0.91, "long": 0.92}})
+        policy = diagnose_und.policy_summary(
+            {"temperature": 0.9, "min_confidence": 0.93, "min_margin_by_length": {"short": 0.91, "long": 0.92}}
+        )
         self.assertEqual(policy["min_confidence"], 0.93)
         self.assertEqual(policy["min_margin_by_length"], {"short": 0.91, "long": 0.92})
         self.assertIn("min_confidence_by_language", policy)
@@ -135,8 +139,7 @@ class DiagnoseTest(unittest.TestCase):
             build_tiny_model(path, {"temperature": 1.0, "min_confidence": 1.000001})
             texts = ["hello there", "123 !!!", "Bonjour tout le monde ici", "secret sentence"]
             golds = ["aa", "bb", "cc", "aa"]
-            report = diagnose_und.diagnose(path, texts, golds, workers=1,
-                                           slices={"first": [0, 1], "rest": [2, 3]})
+            report = diagnose_und.diagnose(path, texts, golds, workers=1, slices={"first": [0, 1], "rest": [2, 3]})
         self.assertEqual((report["texts"], report["letterless"], report["refused"]), (3, 1, 3))
         self.assertEqual(report["refused_by_reasons"], {"low_confidence": 3})
         self.assertEqual(report["by_gold_language"]["aa"]["texts"], 2)

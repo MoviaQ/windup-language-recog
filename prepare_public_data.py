@@ -48,11 +48,7 @@ def main():
     import io
 
     with zipfile.ZipFile(wili) as archive:
-        table = list(
-            csv.DictReader(
-                io.StringIO(archive.read("labels.csv").decode()), delimiter=";"
-            )
-        )
+        table = list(csv.DictReader(io.StringIO(archive.read("labels.csv").decode()), delimiter=";"))
         mapping = {r["Label"]: r["ISO 369-3"].strip() for r in table}
         import pycountry
 
@@ -125,11 +121,7 @@ def main():
             for _ in range(variants):
                 short = text
                 if len(text) > 160:
-                    sentences = [
-                        s
-                        for s in re.split(r"(?<=[.!?。！？])\s+", text)
-                        if 20 <= len(s) <= 240
-                    ]
+                    sentences = [s for s in re.split(r"(?<=[.!?。！？])\s+", text) if 20 <= len(s) <= 240]
                     if sentences:
                         short = rng.choice(sentences)
                     elif " " not in text:
@@ -164,14 +156,9 @@ def main():
             "WiLI": "ODbL-1.0, underlying Wikipedia content has its own attribution/share-alike terms",
             "MASSIVE": "CC-BY-4.0",
         },
-        "sha256_raw": {
-            name: hashlib.sha256((RAW / name).read_bytes()).hexdigest()
-            for name in SOURCES
-        },
+        "sha256_raw": {name: hashlib.sha256((RAW / name).read_bytes()).hexdigest() for name in SOURCES},
         "counts": counts,
-        "synthetic_test_sha256": hashlib.sha256(
-            (ROOT / "data/synthetic.csv").read_bytes()
-        ).hexdigest(),
+        "synthetic_test_sha256": hashlib.sha256((ROOT / "data/synthetic.csv").read_bytes()).hexdigest(),
         "note": "Source partitions retained; exact normalized conflicts/duplicates removed; held-out synthetic test reserved.",
     }
     (OUT / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")

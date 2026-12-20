@@ -48,10 +48,7 @@ class LabelSetTest(unittest.TestCase):
     def test_every_code_has_a_teacher_label_or_is_declared_unreachable(self):
         labels = self.glotlid["labels"]
         unreachable = set(self.glotlid.get("unreachable_labels", {}))
-        missing = sorted(
-            code for code in self.base
-            if code not in labels and code not in unreachable
-        )
+        missing = sorted(code for code in self.base if code not in labels and code not in unreachable)
         self.assertEqual(missing, [], "codes without GlotLID labels")
 
     def test_glotlid_labels_are_nonempty_lists(self):

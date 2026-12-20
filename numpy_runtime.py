@@ -146,8 +146,9 @@ class Ensemble:
 
     def logits_with_agreement(self, ids, offsets):
         outputs = [member.logits(ids, offsets) for member in self.members]
-        logits = sum(np.float32(w) * value / np.float32(t)
-                     for w, value, t in zip(self.weights, outputs, self.temperatures))
+        logits = sum(
+            np.float32(w) * value / np.float32(t) for w, value, t in zip(self.weights, outputs, self.temperatures)
+        )
         predictions = np.stack([value.argmax(1) for value in outputs])
         agree = (predictions == predictions[0]).all(0)
         if not self.require_agreement:
@@ -223,8 +224,9 @@ def build(meta: dict, member_arrays: list[dict[str, np.ndarray]]):
     networks = [_network(c, a, len(languages)) for c, a in zip(configs, member_arrays)]
     ensemble = meta.get("ensemble")
     if ensemble:
-        return Ensemble(networks, ensemble["weights"], ensemble["temperatures"],
-                        ensemble.get("require_agreement", False))
+        return Ensemble(
+            networks, ensemble["weights"], ensemble["temperatures"], ensemble.get("require_agreement", False)
+        )
     if len(networks) != 1:
         raise ValueError("Several members need ensemble weights")
     return networks[0]
@@ -249,8 +251,11 @@ def split_checkpoint(checkpoint: dict) -> tuple[dict, list[dict[str, np.ndarray]
             raise ValueError("Ensemble members must use the same language order")
         members.append({"config": dict(member.get("config", {}))})
         arrays.append(_arrays(member["state_dict"]))
-    meta = {"languages": list(checkpoint["languages"]), "members": members,
-            "calibration": checkpoint.get("calibration", {})}
+    meta = {
+        "languages": list(checkpoint["languages"]),
+        "members": members,
+        "calibration": checkpoint.get("calibration", {}),
+    }
     ensemble = checkpoint.get("ensemble")
     if ensemble:
         meta["ensemble"] = {key: ensemble[key] for key in ("weights", "temperatures")}
@@ -285,8 +290,9 @@ def load_npz_parts(path: str | Path):
             raise ValueError(f"{path} is not a {FORMAT} file (no {META_KEY})")
         meta = json.loads(bytes(data[META_KEY]).decode("utf-8"))
         if meta.get("format") != FORMAT or meta.get("format_version") != FORMAT_VERSION:
-            raise ValueError(f"{path}: unsupported format {meta.get('format')!r} "
-                             f"version {meta.get('format_version')!r}")
+            raise ValueError(
+                f"{path}: unsupported format {meta.get('format')!r} version {meta.get('format_version')!r}"
+            )
         member_arrays: list[dict[str, np.ndarray]] = [{} for _ in meta["members"]]
         for key in data.files:
             if key == META_KEY:

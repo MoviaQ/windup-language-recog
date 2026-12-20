@@ -57,8 +57,7 @@ class TextAugmentationUnitTests(unittest.TestCase):
             self.assertLessEqual(len(prefix), 25)
 
         spans = {
-            short_span(sentence, random.Random(seed), min_chars=10, max_chars=25, mode="random")
-            for seed in range(30)
+            short_span(sentence, random.Random(seed), min_chars=10, max_chars=25, mode="random") for seed in range(30)
         }
         self.assertGreater(len(spans), 3)
         for span in spans:
@@ -202,12 +201,8 @@ class StreamingAugmentationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             train_csv = self._write_corpus(Path(directory))
             langs = ["de", "en", "pl"]
-            ds_seed1 = EncodedDataset(
-                [train_csv], langs, self.CONFIG, 384, word_row_share=1.0, word_row_seed=1
-            )
-            ds_seed2 = EncodedDataset(
-                [train_csv], langs, self.CONFIG, 384, word_row_share=1.0, word_row_seed=2
-            )
+            ds_seed1 = EncodedDataset([train_csv], langs, self.CONFIG, 384, word_row_share=1.0, word_row_seed=1)
+            ds_seed2 = EncodedDataset([train_csv], langs, self.CONFIG, 384, word_row_share=1.0, word_row_seed=2)
             ds_dom = EncodedDataset(
                 [train_csv], langs, self.CONFIG, 384, word_row_share=1.0, word_row_seed=1, word_row_min_dominance=0.9
             )

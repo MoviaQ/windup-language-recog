@@ -61,20 +61,26 @@ from language_detector import LanguageDetector
 
 detector = LanguageDetector("model.npz")
 print(detector.predict("Nie mogę zalogować się do konta."))
-print(detector.predict_many([
-    "I cannot sign in to my account.",
-    "Ich kann mich nicht anmelden.",
-]))
-print(detector.predict_ticket(
-    title="Login problem",
-    description="Nie mogę się zalogować po zmianie hasła.",
-))
+print(
+    detector.predict_many(
+        [
+            "I cannot sign in to my account.",
+            "Ich kann mich nicht anmelden.",
+        ]
+    )
+)
+print(
+    detector.predict_ticket(
+        title="Login problem",
+        description="Nie mogę się zalogować po zmianie hasła.",
+    )
+)
 print(detector.predict_details("Non riesco ad accedere al mio account."))
 ```
 
 The model returns short language codes, such as `pl`, `en`, `de`, `it`, and `ja` for Japanese. All 100 supported codes are listed in [data/languages.json](data/languages.json); the list is a coverage choice, not a ranking of the world's most popular languages.
 
-`predict` and `predict_many` always choose one supported language. `predict_ticket` cleans a title and description, preferring substantive description text. `predict_details` adds a model confidence score and calibration status. `predict_guarded_ticket(title, description)` is an opt-in variant for support tickets: it can return `und` when one sentence confidently disagrees with the whole-ticket vote. See [ticket guard](docs/ticket-guard.md) for behavior, limits, and the small directional evaluation. The v23 policy applies a fitted temperature, a global confidence cutoff and a per-length top-2 margin floor, plus per-language cutoffs and margin floors for 50 languages, added on 2026-12-14 so that obvious text is answered instead of refused. An explicitly calibrated model can return `und` when its stored acceptance policy rejects an input; `predict_ticket(..., allow_uncertain=True)` requires such a checkpoint. Confidence is not a guarantee of correctness, and uncertainty mode is not an out-of-distribution detector.
+`predict` chooses one supported language (raising `NoLettersError` on letterless text). `predict_many` preserves input length (`len(output) == len(input)`) and returns `"und"` for letterless items instead of aborting the batch. `predict_ticket` cleans a title and description, preferring substantive description text. `predict_details` adds confidence, margin, calibration status, `und_reason`, `reasons`, and optional `top_k` / `allowed_languages` filtering. `predict_guarded_ticket(title, description)` is an opt-in variant for support tickets: it can return `und` when one sentence confidently disagrees with the whole-ticket vote. See [ticket guard](docs/ticket-guard.md) for behavior, limits, and the small directional evaluation. The v23 policy applies a fitted temperature, a global confidence cutoff and a per-length top-2 margin floor, plus per-language cutoffs and margin floors for 50 languages, added on 2026-12-14 so that obvious text is answered instead of refused. An explicitly calibrated model can return `und` when its stored acceptance policy rejects an input; `predict_ticket(..., allow_uncertain=True)` requires such a checkpoint. Confidence is not a guarantee of correctness, and uncertainty mode is not an out-of-distribution detector.
 
 ## How it works
 

@@ -138,8 +138,7 @@ def wikipedia_inventory(codes: list[str]) -> dict[str, str | None]:
         if entry.get("type") == "directory" and entry["path"].startswith("20231101.")
     }
     return {
-        code: next((candidate for candidate in source_codes(code) if candidate in available), None)
-        for code in codes
+        code: next((candidate for candidate in source_codes(code) if candidate in available), None) for code in codes
     }
 
 

@@ -55,14 +55,10 @@ class MappingTests(unittest.TestCase):
 
     def test_no_teacher_label_is_shared_between_codes(self):
         inverse = invert_mapping(self.mapping)
-        self.assertEqual(
-            len(inverse), sum(len(labels) for labels in self.mapping.values())
-        )
+        self.assertEqual(len(inverse), sum(len(labels) for labels in self.mapping.values()))
 
     def test_chinese_maps_to_mandarin_and_bopomofo(self):
-        self.assertEqual(
-            set(self.mapping["zh"]), {"cmn_Hani", "zho_Bopo"}
-        )
+        self.assertEqual(set(self.mapping["zh"]), {"cmn_Hani", "zho_Bopo"})
 
     def test_one_code_can_hold_several_labels(self):
         self.assertIn("bos_Latn", self.mapping["bs"])
@@ -78,9 +74,7 @@ class MappingTests(unittest.TestCase):
 class MarginaliseTests(unittest.TestCase):
     def test_variants_are_summed_into_one_code(self):
         inverse = {"zho_Hans": "zh", "zho_Hant": "zh", "eng_Latn": "en"}
-        scores = marginalise(
-            ["zho_Hans", "zho_Hant", "eng_Latn"], [0.5, 0.45, 0.05], inverse
-        )
+        scores = marginalise(["zho_Hans", "zho_Hant", "eng_Latn"], [0.5, 0.45, 0.05], inverse)
         self.assertAlmostEqual(scores["zh"], 0.95)
         self.assertAlmostEqual(scores["en"], 0.05)
 
@@ -91,8 +85,7 @@ class MarginaliseTests(unittest.TestCase):
 
 
 class ClassifyTests(unittest.TestCase):
-    inverse = {"deu_Latn": "de", "eng_Latn": "en", "sun_Latn": "su",
-               "nob_Latn": "nb"}
+    inverse = {"deu_Latn": "de", "eng_Latn": "en", "sun_Latn": "su", "nob_Latn": "nb"}
 
     def test_confident_agreement(self):
         verdict = classify("de", ["deu_Latn", "eng_Latn"], [0.95, 0.04], self.inverse)
@@ -126,7 +119,10 @@ class ClassifyTests(unittest.TestCase):
     def test_declared_ambiguous_pair_is_not_label_noise(self):
         inverse = {"msa_Latn": "ms", "ind_Latn": "id"}
         verdict = classify(
-            "ms", ["ind_Latn", "msa_Latn"], [0.97, 0.02], inverse,
+            "ms",
+            ["ind_Latn", "msa_Latn"],
+            [0.97, 0.02],
+            inverse,
             ambiguous={frozenset({"ms", "id"})},
         )
         self.assertEqual(verdict.bucket, DISAGREE_AMBIGUOUS)
@@ -134,7 +130,10 @@ class ClassifyTests(unittest.TestCase):
     def test_ambiguous_pair_matches_either_direction(self):
         inverse = {"msa_Latn": "ms", "ind_Latn": "id"}
         verdict = classify(
-            "id", ["msa_Latn", "ind_Latn"], [0.96, 0.03], inverse,
+            "id",
+            ["msa_Latn", "ind_Latn"],
+            [0.96, 0.03],
+            inverse,
             ambiguous={frozenset({"ms", "id"})},
         )
         self.assertEqual(verdict.bucket, DISAGREE_AMBIGUOUS)
@@ -175,9 +174,7 @@ class ReservoirTests(unittest.TestCase):
             first.add("en", text)
             second.add("en", text)
         self.assertEqual([s.text for s in first.samples()], expected)
-        self.assertEqual(
-            [s.text for s in first.samples()], [s.text for s in second.samples()]
-        )
+        self.assertEqual([s.text for s in first.samples()], [s.text for s in second.samples()])
 
     def test_separates_languages(self):
         reservoir = StratifiedReservoir(2)
@@ -214,8 +211,9 @@ class AuditTests(unittest.TestCase):
 
     def test_counts_every_bucket(self):
         result = audit(
-            self.samples(), self.score, {"deu_Latn": "de", "eng_Latn": "en",
-                                         "sun_Latn": "su", "nob_Latn": "nb"},
+            self.samples(),
+            self.score,
+            {"deu_Latn": "de", "eng_Latn": "en", "sun_Latn": "su", "nob_Latn": "nb"},
             threshold=0.9,
         )
         totals = summarise(result.per_language)
@@ -225,16 +223,16 @@ class AuditTests(unittest.TestCase):
         self.assertEqual(totals["nb"]["uncertain"], 1)
         self.assertEqual(len(result.disagreements), 2)
         self.assertEqual(result.confusions[("su", "en", DISAGREE_SUPPORTED)], 1)
-        self.assertEqual(
-            result.confusions[("nb", "nno_Latn", DISAGREE_UNSUPPORTED)], 1
-        )
+        self.assertEqual(result.confusions[("nb", "nno_Latn", DISAGREE_UNSUPPORTED)], 1)
         self.assertEqual(result.by_length["<=20"]["rows"], 4)
 
     def test_our_model_flags_agreement_with_the_teacher(self):
         result = audit(
-            self.samples(), self.score, {"deu_Latn": "de", "eng_Latn": "en",
-                                         "sun_Latn": "su", "nob_Latn": "nb"},
-            threshold=0.9, our_model=lambda text: ("en", 0.9),
+            self.samples(),
+            self.score,
+            {"deu_Latn": "de", "eng_Latn": "en", "sun_Latn": "su", "nob_Latn": "nb"},
+            threshold=0.9,
+            our_model=lambda text: ("en", 0.9),
         )
         totals = summarise(result.per_language)
         self.assertEqual(totals["su"]["our_disagrees_with_label"], 1)
@@ -249,9 +247,7 @@ class TeacherLabelTests(unittest.TestCase):
             check_teacher_labels(self.mapping, ["deu_Latn"], allow_unknown=False)
 
     def test_unknown_labels_can_be_allowed(self):
-        unknown = check_teacher_labels(
-            self.mapping, ["deu_Latn"], allow_unknown=True
-        )
+        unknown = check_teacher_labels(self.mapping, ["deu_Latn"], allow_unknown=True)
         self.assertEqual(unknown, ["cmn_Hani", "zho_Bopo"])
 
 
@@ -280,15 +276,39 @@ class CorpusTests(unittest.TestCase):
 class DisagreementWriteTests(unittest.TestCase):
     def test_caps_and_orders_by_confidence(self):
         rows = [
-            {"language": "su", "bucket": DISAGREE_SUPPORTED, "teacher_label": "eng_Latn",
-             "teacher_probability": 0.91, "teacher_code": "en", "teacher_mass": 0.91,
-             "our_label": "", "our_confidence": "", "text": "a"},
-            {"language": "su", "bucket": DISAGREE_SUPPORTED, "teacher_label": "eng_Latn",
-             "teacher_probability": 0.99, "teacher_code": "en", "teacher_mass": 0.99,
-             "our_label": "", "our_confidence": "", "text": "b"},
-            {"language": "nb", "bucket": DISAGREE_UNSUPPORTED, "teacher_label": "nno_Latn",
-             "teacher_probability": 0.95, "teacher_code": "", "teacher_mass": 0.0,
-             "our_label": "", "our_confidence": "", "text": "c"},
+            {
+                "language": "su",
+                "bucket": DISAGREE_SUPPORTED,
+                "teacher_label": "eng_Latn",
+                "teacher_probability": 0.91,
+                "teacher_code": "en",
+                "teacher_mass": 0.91,
+                "our_label": "",
+                "our_confidence": "",
+                "text": "a",
+            },
+            {
+                "language": "su",
+                "bucket": DISAGREE_SUPPORTED,
+                "teacher_label": "eng_Latn",
+                "teacher_probability": 0.99,
+                "teacher_code": "en",
+                "teacher_mass": 0.99,
+                "our_label": "",
+                "our_confidence": "",
+                "text": "b",
+            },
+            {
+                "language": "nb",
+                "bucket": DISAGREE_UNSUPPORTED,
+                "teacher_label": "nno_Latn",
+                "teacher_probability": 0.95,
+                "teacher_code": "",
+                "teacher_mass": 0.0,
+                "our_label": "",
+                "our_confidence": "",
+                "text": "c",
+            },
         ]
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "disagreements.csv"
@@ -303,9 +323,7 @@ class DisagreementWriteTests(unittest.TestCase):
 
 class ReportShapeTests(unittest.TestCase):
     def test_summary_rates_are_populated(self):
-        report = summarise({"de": __import__("collections").Counter(
-            {"rows": 4, AGREE: 3, DISAGREE_SUPPORTED: 1}
-        )})
+        report = summarise({"de": __import__("collections").Counter({"rows": 4, AGREE: 3, DISAGREE_SUPPORTED: 1})})
         self.assertEqual(report["de"]["rows"], 4)
         self.assertAlmostEqual(report["de"]["agree_rate"], 0.75)
         self.assertAlmostEqual(report["de"]["suspicious_rate"], 0.25)
@@ -335,12 +353,18 @@ class MainTests(unittest.TestCase):
             )
             out = Path(directory) / "report"
             with patch("tools.audit_label_noise.load_teacher", return_value=(fake_teacher, teacher_labels)):
-                status = main([
-                    "--csv", str(corpus),
-                    "--teacher", str(Path(directory) / "fake.bin"),
-                    "--out", str(out),
-                    "--per-language", "5",
-                ])
+                status = main(
+                    [
+                        "--csv",
+                        str(corpus),
+                        "--teacher",
+                        str(Path(directory) / "fake.bin"),
+                        "--out",
+                        str(out),
+                        "--per-language",
+                        "5",
+                    ]
+                )
             self.assertEqual(status, 0)
             report = json.loads((out / "report.json").read_text(encoding="utf-8"))
             self.assertEqual(report["totals"]["rows"], 2)

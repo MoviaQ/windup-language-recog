@@ -37,8 +37,7 @@ def load_group(spec: str) -> tuple[str, list[str] | None]:
     return name, labels
 
 
-def subset_macro_f1(report: dict, system: str, slice_name: str,
-                    labels: Iterable[str] | None) -> dict:
+def subset_macro_f1(report: dict, system: str, slice_name: str, labels: Iterable[str] | None) -> dict:
     """Macro F1 over one label group; ``labels=None`` means all gold labels."""
     entry = report["systems"][system].get(slice_name)
     if entry is None:
@@ -62,16 +61,15 @@ def subset_macro_f1(report: dict, system: str, slice_name: str,
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__,
-                                     formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--report", type=Path, required=True,
-                        help="JSON written by tools/evaluate_flores.py")
-    parser.add_argument("--group", action="append", default=[],
-                        help="all, or NAME=PATH to a JSON label list; repeatable")
-    parser.add_argument("--slice", action="append", default=[],
-                        help="slice name; repeatable; default: every slice in the report")
-    parser.add_argument("--system", action="append", default=[],
-                        help="system name; repeatable; default: every system")
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--report", type=Path, required=True, help="JSON written by tools/evaluate_flores.py")
+    parser.add_argument(
+        "--group", action="append", default=[], help="all, or NAME=PATH to a JSON label list; repeatable"
+    )
+    parser.add_argument(
+        "--slice", action="append", default=[], help="slice name; repeatable; default: every slice in the report"
+    )
+    parser.add_argument("--system", action="append", default=[], help="system name; repeatable; default: every system")
     args = parser.parse_args(argv)
 
     report = json.loads(args.report.read_text(encoding="utf-8"))
@@ -85,9 +83,11 @@ def main(argv: list[str] | None = None) -> int:
             for slice_name in slices:
                 result = subset_macro_f1(report, system, slice_name, labels)
                 missing = f" (missing {len(result['missing'])})" if result["missing"] else ""
-                print(f"| {system} | {name}{missing} | {result['labels']} | {result['texts']} | "
-                      f"{100 * result['macro_f1']:.2f} | {100 * result['min_f1']:.1f} | "
-                      f"{100 * result['max_f1']:.1f} |")
+                print(
+                    f"| {system} | {name}{missing} | {result['labels']} | {result['texts']} | "
+                    f"{100 * result['macro_f1']:.2f} | {100 * result['min_f1']:.1f} | "
+                    f"{100 * result['max_f1']:.1f} |"
+                )
     return 0
 
 

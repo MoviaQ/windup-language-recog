@@ -56,16 +56,12 @@ class SimulateMirrorTest(unittest.TestCase):
         logits = detector.model.logits(ids, offsets)
         best, confidence, margin = fit_acceptance.softmax_stats(logits, 1.7)
         groups = {"short": 0, "long": 1}
-        length = np.asarray(
-            [groups[evidence_profile(text)[0]] for text in texts], dtype=np.int64
-        )
+        length = np.asarray([groups[evidence_profile(text)[0]] for text in texts], dtype=np.int64)
         short = length == 0
         return {
             "temperature": 1.7,
             "min_confidence": float(np.quantile(confidence, 0.4)),
-            "min_confidence_by_language": {
-                str(detector.languages[int(best[0])]): float(np.quantile(confidence, 0.2))
-            },
+            "min_confidence_by_language": {str(detector.languages[int(best[0])]): float(np.quantile(confidence, 0.2))},
             "min_confidence_by_language_and_length": {
                 str(detector.languages[int(best[short][0] if short.any() else best[0])]): {
                     "short": float(np.quantile(confidence[short] if short.any() else confidence, 0.9)),
@@ -79,17 +75,11 @@ class SimulateMirrorTest(unittest.TestCase):
     def test_simulate_matches_predict_details(self):
         rng = np.random.default_rng(3)
         alphabet = "abcdefghij"
-        short = [
-            "".join(rng.choice(list(alphabet), size=int(rng.integers(1, 6))))
-            for _ in range(100)
-        ]
+        short = ["".join(rng.choice(list(alphabet), size=int(rng.integers(1, 6)))) for _ in range(100)]
         # Long texts (> three words) exercise the per-length margin floor,
         # which a single-word fixture never reaches.
         long_texts = [
-            " ".join(
-                "".join(rng.choice(list(alphabet), size=int(rng.integers(2, 9))))
-                for _ in range(6)
-            )
+            " ".join("".join(rng.choice(list(alphabet), size=int(rng.integers(2, 9)))) for _ in range(6))
             for _ in range(100)
         ]
         texts = short + long_texts
@@ -104,13 +94,9 @@ class SimulateMirrorTest(unittest.TestCase):
             detector = LanguageDetector(path)
             ids, offsets = encode_batch(texts, **detector.encoding_options)
             logits = detector.model.logits(ids, offsets)
-            best, confidence, margin = fit_acceptance.softmax_stats(
-                logits, detector.calibration["temperature"]
-            )
+            best, confidence, margin = fit_acceptance.softmax_stats(logits, detector.calibration["temperature"])
             groups = {"short": 0, "long": 1}
-            length = np.asarray(
-                [groups[evidence_profile(text)[0]] for text in texts], dtype=np.int64
-            )
+            length = np.asarray([groups[evidence_profile(text)[0]] for text in texts], dtype=np.int64)
             arrays = fit_acceptance.Arrays(
                 best=best,
                 confidence=confidence,
@@ -119,9 +105,7 @@ class SimulateMirrorTest(unittest.TestCase):
                 correct=np.ones(len(texts), dtype=bool),
                 weight=np.ones(len(texts), dtype=np.float64),
             )
-            accepted = fit_acceptance.simulate(
-                detector.calibration, detector.languages, arrays
-            )
+            accepted = fit_acceptance.simulate(detector.calibration, detector.languages, arrays)
             # A mirror test where everything is accepted proves nothing.
             self.assertTrue(0 < int(accepted.sum()) < len(accepted), "policy decides nothing")
             mismatches = []

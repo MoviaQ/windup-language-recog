@@ -48,8 +48,7 @@ MULTI_LABEL = "\0multi"
 # Our codes whose CommonVoice directory has a different name. `ku` is absent on
 # purpose: CommonVoice publishes Kurmanji (`kmr`) and Sorani (`ckb`) separately,
 # and our `ku` label mixes both, so it is not a supported source here.
-CV_DIR = {"nb": None, "zh": "zh-CN", "hy": "hy-AM", "ne": "ne-NP", "sv": "sv-SE",
-          "pa": "pa-IN", "ku": None}
+CV_DIR = {"nb": None, "zh": "zh-CN", "hy": "hy-AM", "ne": "ne-NP", "sv": "sv-SE", "pa": "pa-IN", "ku": None}
 # A few codes have only the per-clip files; these carry a ``sentence`` column too.
 FALLBACK_FILES = ("validated_sentences.tsv", "train.tsv", "other.tsv", "validated.tsv")
 
@@ -141,27 +140,29 @@ def flores_keys_from_dir(flores_dir: Path, shingle: int = 5) -> tuple[set[str], 
                 keys.add(text_key(line))
                 words = text_key(line).split()
                 for i in range(max(0, len(words) - shingle + 1)):
-                    keys.add("sh:" + " ".join(words[i:i + shingle]))
+                    keys.add("sh:" + " ".join(words[i : i + shingle]))
     return keys, used
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__,
-                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--base-dir", type=Path, default=Path("data/prepared_v3_enes"))
     parser.add_argument("--out", type=Path, default=Path("data/prepared_v24"))
     parser.add_argument("--repo", default=DEFAULT_REPO)
-    parser.add_argument("--local-dir", type=Path,
-                        help="Read {code}/validated_sentences.tsv from disk instead of Hugging Face")
+    parser.add_argument(
+        "--local-dir", type=Path, help="Read {code}/validated_sentences.tsv from disk instead of Hugging Face"
+    )
     parser.add_argument("--languages", nargs="+", default=["en", "es", "fr", "de", "pl"])
     parser.add_argument("--cap-per-language", type=int, default=60_000)
     parser.add_argument("--min-chars", type=int, default=8)
     parser.add_argument("--max-chars", type=int, default=240)
     parser.add_argument("--flores-csv", type=Path, action="append", default=[])
-    parser.add_argument("--flores-dir", type=Path,
-                        help="FLORES dev and devtest files; both splits guard against leaks")
-    parser.add_argument("--allow-missing", action="store_true",
-                        help="Build even when a requested language has no transcript; default is to stop")
+    parser.add_argument("--flores-dir", type=Path, help="FLORES dev and devtest files; both splits guard against leaks")
+    parser.add_argument(
+        "--allow-missing",
+        action="store_true",
+        help="Build even when a requested language has no transcript; default is to stop",
+    )
     args = parser.parse_args(argv)
     if args.cap_per_language < 1:
         parser.error("--cap-per-language must be positive")
@@ -248,8 +249,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{code}: added {len(added[code]):,}", flush=True)
 
     if missing and not args.allow_missing:
-        raise SystemExit("No CommonVoice transcripts for: " + ", ".join(missing)
-                         + "; fix the language list or pass --allow-missing")
+        raise SystemExit(
+            "No CommonVoice transcripts for: " + ", ".join(missing) + "; fix the language list or pass --allow-missing"
+        )
     if not any(added.values()) and not args.allow_missing:
         raise SystemExit("Nothing was added for any requested language; refusing to write a copy of the base corpus")
 
@@ -288,7 +290,8 @@ def main(argv: list[str] | None = None) -> int:
     }
     updated["per_language_note"] = (
         "per_language and counts describe the base corpus; rows appended by this tool "
-        "are recorded in augmented.languages only")
+        "are recorded in augmented.languages only"
+    )
     tmp_manifest.write_text(json.dumps(updated, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
     os.replace(tmp_valid, args.out / "valid.csv")

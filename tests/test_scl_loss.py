@@ -28,8 +28,10 @@ class SupconTests(unittest.TestCase):
         labels = torch.tensor([0, 1])
         bank = torch.randn(1, 4)
         loss = supcon_loss(
-            batch, labels,
-            bank_embeddings=bank, bank_labels=torch.tensor([0]),
+            batch,
+            labels,
+            bank_embeddings=bank,
+            bank_labels=torch.tensor([0]),
             temperature=0.1,
         )
         self.assertTrue(torch.isfinite(loss))

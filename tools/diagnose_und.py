@@ -83,8 +83,7 @@ def summarize(rows: list[Row]) -> dict[str, Any]:
         "letterless": len(rows) - len(decided),
         "accepted": len(decided) - len(refused),
         "refused": len(refused),
-        "refused_raw_correct": sum(row.decision.best_language == row.gold
-                                   for row in decided if row.decision.uncertain),
+        "refused_raw_correct": sum(row.decision.best_language == row.gold for row in decided if row.decision.uncertain),
         "refused_by_reasons": dict(Counter("+".join(d.reasons) for d in refused).most_common()),
         "refused_with_confidence_at_least": {
             f"{level:.2f}": sum(d.confidence >= level for d in refused) for level in CONFIDENCE_LEVELS
@@ -99,8 +98,9 @@ def policy_summary(calibration: dict[str, Any]) -> dict[str, Any]:
     return {gate: calibration.get(gate) for gate in POLICY_GATES}
 
 
-def diagnose(model: Path, texts: list[str], golds: list[str], workers: int,
-             slices: dict[str, list[int]] | None = None) -> dict[str, Any]:
+def diagnose(
+    model: Path, texts: list[str], golds: list[str], workers: int, slices: dict[str, list[int]] | None = None
+) -> dict[str, Any]:
     from tools.detector_pool import decide_many
 
     rows = [Row(gold, decision) for gold, decision in zip(golds, decide_many(model, texts, workers), strict=True)]
@@ -125,9 +125,11 @@ def commonlid_source(data_dir: Path, languages: list[str], label_map: Path):
 
     labels = json.loads(label_map.read_text(encoding="utf-8"))["labels"]
     loaded = load_rows(data_dir, build_label_inverse(languages, labels))
-    extra = {"letterless_before_model": loaded.letterless,
-             "malformed_lines": loaded.malformed,
-             "skipped_out_of_label_set": sum(loaded.skipped_tags.values())}
+    extra = {
+        "letterless_before_model": loaded.letterless,
+        "malformed_lines": loaded.malformed,
+        "skipped_out_of_label_set": sum(loaded.skipped_tags.values()),
+    }
     return [text for text, _ in loaded.rows], [code for _, code in loaded.rows], extra
 
 
@@ -170,10 +172,12 @@ def main(argv: list[str] | None = None) -> int:
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     for name, source in report["sources"].items():
-        print(f"{name}: texts={source['texts']} refused={source['refused']} "
-              f"raw-correct among refused={source['refused_raw_correct']} "
-              f"reasons={source['refused_by_reasons']} "
-              f"conf>=.80/.90/.95={list(source['refused_with_confidence_at_least'].values())}")
+        print(
+            f"{name}: texts={source['texts']} refused={source['refused']} "
+            f"raw-correct among refused={source['refused_raw_correct']} "
+            f"reasons={source['refused_by_reasons']} "
+            f"conf>=.80/.90/.95={list(source['refused_with_confidence_at_least'].values())}"
+        )
     return 0
 
 

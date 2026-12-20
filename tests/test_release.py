@@ -28,16 +28,28 @@ class ReleaseModelTests(unittest.TestCase):
         # Single network: the policy keys predict_details reads, nothing copied blindly.
         # v23 uses a global cutoff plus a per-length margin floor; the en override
         # (2026-12-14) adds a per-language cutoff and margin floor.
-        self.assertEqual(sorted(self.detector.calibration), [
-            "min_confidence", "min_confidence_by_language", "min_margin_by_language",
-            "min_margin_by_length", "per_language_rule", "rule", "temperature"])
+        self.assertEqual(
+            sorted(self.detector.calibration),
+            [
+                "min_confidence",
+                "min_confidence_by_language",
+                "min_margin_by_language",
+                "min_margin_by_length",
+                "per_language_rule",
+                "rule",
+                "temperature",
+            ],
+        )
 
     def test_per_language_override_accepts_obvious_english(self):
         """Obvious English must not be refused, including typographic apostrophes."""
         d = self.detector
-        for text in ("I won't to know if this works", "I won\u2019t to know if this works",
-                     "The quick brown fox jumps over the lazy dog.",
-                     "I can't log in to my account."):
+        for text in (
+            "I won't to know if this works",
+            "I won\u2019t to know if this works",
+            "The quick brown fox jumps over the lazy dog.",
+            "I can't log in to my account.",
+        ):
             self.assertEqual(d.predict_details(text)["language"], "en", text)
 
     def test_obvious_text_in_tuned_languages_is_accepted(self):
@@ -64,8 +76,9 @@ class ReleaseModelTests(unittest.TestCase):
         d = self.detector
         self.assertEqual(d.predict_details("Proszę o pomoc z dostępem do konta.")["language"], "pl")
         self.assertEqual(d.predict_details("Ich kann mich nicht mehr anmelden.")["language"], "de")
-        self.assertEqual(d.predict_ticket("My VPN stopped working today. Please reinstall it.",
-                                          allow_uncertain=True), "en")
+        self.assertEqual(
+            d.predict_ticket("My VPN stopped working today. Please reinstall it.", allow_uncertain=True), "en"
+        )
         self.assertEqual(d.predict_ticket("123", "!!!", allow_uncertain=True), "und")
 
     def test_guarded_ticket_clear_cases(self):
@@ -76,8 +89,10 @@ class ReleaseModelTests(unittest.TestCase):
 
     def test_bokmal_is_answered(self):
         # Owner decision for v22: Bokmål is answered; Nynorsk (not a label) may be answered as nb.
-        self.assertEqual(self.detector.predict_details(
-            "Jeg trenger hjelp med kontoen min, jeg får ikke logget inn.")["language"], "nb")
+        self.assertEqual(
+            self.detector.predict_details("Jeg trenger hjelp med kontoen min, jeg får ikke logget inn.")["language"],
+            "nb",
+        )
 
     def test_runs_without_pytorch(self):
         script = (

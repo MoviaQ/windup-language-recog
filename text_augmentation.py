@@ -160,7 +160,12 @@ def strip_punctuation_and_digits(text: str) -> str:
     for index, char in enumerate(normalized):
         if _is_letter_or_mark(char):
             chars.append(char)
-        elif char in "'’" and 0 < index < last and _is_letter_or_mark(normalized[index - 1]) and _is_letter_or_mark(normalized[index + 1]):
+        elif (
+            char in "'’"
+            and 0 < index < last
+            and _is_letter_or_mark(normalized[index - 1])
+            and _is_letter_or_mark(normalized[index + 1])
+        ):
             chars.append(char)
         else:
             chars.append(" ")
@@ -208,8 +213,5 @@ def prepare_training_texts(
         base_texts = texts
         remaining_preprocessing = preprocessing
     rng = random.Random(seed)
-    prepared = [
-        augment_text(text, rng, augmentation) if allow else text
-        for text, allow in zip(base_texts, eligible)
-    ]
+    prepared = [augment_text(text, rng, augmentation) if allow else text for text, allow in zip(base_texts, eligible)]
     return prepared, remaining_preprocessing

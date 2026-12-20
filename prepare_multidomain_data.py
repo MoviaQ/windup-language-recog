@@ -85,8 +85,7 @@ HF_REVISIONS = {
     "wikipedia": ("wikimedia/wikipedia", "b04c8d1ceb2f5cd4588862100d08de323dccfbaa"),
     "openlid": ("HPLT/OpenLID-v3", "f1d299cf94df009e25bea88664753fb4dbcad1bc"),
     "fineweb2": ("HuggingFaceFW/fineweb-2", "af9c13333eb981300149d5ca60a8e9d659b276b9"),
-    "mt560jula": ("michsethowusu/english-jula_sentence-pairs_mt560",
-                  "53afee9757b57d9e4f8778c30410503c61b7f673"),
+    "mt560jula": ("michsethowusu/english-jula_sentence-pairs_mt560", "53afee9757b57d9e4f8778c30410503c61b7f673"),
 }
 WIKI_DUMP = "20231101"
 FLORES_URL = "https://dl.fbaipublicfiles.com/nllb/flores200_dataset.tar.gz"
@@ -121,7 +120,7 @@ LICENCES = {
     "openlid": "Per source tag, see OPENLID_ALLOWED_TAGS; OpenLID-v3 compilation",
     "flores": "CC BY-SA 4.0 (FLORES-200; used only to filter, never as training data)",
     "mt560jula": "CC BY 4.0 English-Jula pairs derived from OPUS MT560 (Apache-2.0 compilation; "
-                 "owner-accepted JW300 risk)",
+    "owner-accepted JW300 risk)",
 }
 
 # OpenLID-v3 source tags. Licences from the dataset's LICENSE.md table.
@@ -178,13 +177,32 @@ OPENLID_EXCLUDED_TAGS = {
 NEGATIVE_LABELS = ("nn",)
 # Raw source codes that map onto a different label. Applied by resolve_label.
 LABEL_ALIASES = {
-    "ckb": "ku", "ckb_Arab": "ku", "kmr": "ku", "kmr_Latn": "ku", "kur": "ku",
-    "fil": "tl", "fil_Latn": "tl", "tgl": "tl", "tgl_Latn": "tl",
-    "nno": "nn", "nno_Latn": "nn", "nn": "nn",
-    "no": "nb", "nob": "nb", "nob_Latn": "nb",
-    "uzn_Cyrl": "uz", "uzn_Latn": "uz", "uzb": "uz",
-    "srp_Latn": "sr", "srp_Cyrl": "sr", "srp": "sr",
-    "cmn": "zh", "cmn_Hans": "zh", "cmn_Hant": "zh", "zh-CN": "zh", "zh-TW": "zh",
+    "ckb": "ku",
+    "ckb_Arab": "ku",
+    "kmr": "ku",
+    "kmr_Latn": "ku",
+    "kur": "ku",
+    "fil": "tl",
+    "fil_Latn": "tl",
+    "tgl": "tl",
+    "tgl_Latn": "tl",
+    "nno": "nn",
+    "nno_Latn": "nn",
+    "nn": "nn",
+    "no": "nb",
+    "nob": "nb",
+    "nob_Latn": "nb",
+    "uzn_Cyrl": "uz",
+    "uzn_Latn": "uz",
+    "uzb": "uz",
+    "srp_Latn": "sr",
+    "srp_Cyrl": "sr",
+    "srp": "sr",
+    "cmn": "zh",
+    "cmn_Hans": "zh",
+    "cmn_Hant": "zh",
+    "zh-CN": "zh",
+    "zh-TW": "zh",
 }
 # Raw codes that are dropped outright, with the reason recorded.
 DROPPED_CODES = {
@@ -221,55 +239,209 @@ FINEWEB2_SLICES = {"uz": ["uzn_Cyrl"], "sr": ["srp_Latn"], "ku": ["ckb_Arab", "k
 # the corpus has only the first, so the model learns the wrong spelling.
 ORTHOGRAPHIC_VARIANTS = {"dyu": (("ɛ", "è"), ("ɔ", "ô"), ("ɲ", "ny"))}
 OPENLID_FILES = {
-    "af": ["afr_Latn"], "am": ["amh_Ethi"], "ar": ["ara_Arab"], "as": ["asm_Beng"],
-    "az": ["azj_Latn"], "be": ["bel_Cyrl"], "bg": ["bul_Cyrl"], "bn": ["ben_Beng"],
-    "bo": ["bod_Tibt"], "bs": ["bos_Latn"], "ca": ["cat_Latn"], "cs": ["ces_Latn"],
-    "cy": ["cym_Latn"], "da": ["dan_Latn"], "de": ["deu_Latn"], "el": ["ell_Grek"],
-    "en": ["eng_Latn"], "es": ["spa_Latn"], "et": ["ekk_Latn"], "eu": ["eus_Latn"],
-    "fa": ["fas_Arab"], "fi": ["fin_Latn"], "fr": ["fra_Latn"], "ga": ["gle_Latn"],
-    "gl": ["glg_Latn"], "gn": ["gug_Latn"], "gu": ["guj_Gujr"], "ha": ["hau_Latn"],
-    "he": ["heb_Hebr"], "hi": ["hin_Deva"], "hr": ["hrv_Latn"], "ht": ["hat_Latn"],
-    "hu": ["hun_Latn"], "hy": ["hye_Armn"], "id": ["ind_Latn"], "ig": ["ibo_Latn"],
-    "is": ["isl_Latn"], "it": ["ita_Latn"], "ja": ["jpn_Jpan"], "jv": ["jav_Latn"],
-    "ka": ["kat_Geor"], "kk": ["kaz_Cyrl"], "km": ["khm_Khmr"], "kn": ["kan_Knda"],
-    "ko": ["kor_Hang"], "ku": ["kmr_Latn", "ckb_Arab"], "ky": ["kir_Cyrl"],
-    "lb": ["ltz_Latn"], "lo": ["lao_Laoo"], "lt": ["lit_Latn"], "lv": ["lvs_Latn"],
-    "mg": ["plt_Latn"], "mk": ["mkd_Cyrl"], "ml": ["mal_Mlym"], "mn": ["khk_Cyrl"],
-    "mr": ["mar_Deva"], "ms": ["zsm_Latn"], "mt": ["mlt_Latn"], "my": ["mya_Mymr"],
-    "nb": ["nob_Latn"], "ne": ["npi_Deva"], "nl": ["nld_Latn"], "om": ["gaz_Latn"],
-    "or": ["ory_Orya"], "pa": ["pan_Guru"], "pl": ["pol_Latn"], "ps": ["pbt_Arab"],
-    "pt": ["por_Latn"], "qu": ["quy_Latn"], "ro": ["ron_Latn"], "ru": ["rus_Cyrl"],
-    "rw": ["kin_Latn"], "sd": ["snd_Arab"], "si": ["sin_Sinh"], "sk": ["slk_Latn"],
-    "sl": ["slv_Latn"], "sn": ["sna_Latn"], "so": ["som_Latn"], "sq": ["als_Latn"],
-    "sr": ["srp_Cyrl", "srp_Latn"], "su": ["sun_Latn"], "sv": ["swe_Latn"],
-    "sw": ["swh_Latn"], "ta": ["tam_Taml"], "te": ["tel_Telu"], "tg": ["tgk_Cyrl"],
-    "th": ["tha_Thai"], "tk": ["tuk_Latn"], "tl": ["fil_Latn"], "tn": ["tsn_Latn"],
-    "tr": ["tur_Latn"], "tt": ["tat_Cyrl"], "ug": ["uig_Arab"], "uk": ["ukr_Cyrl"],
-    "ur": ["urd_Arab"], "uz": ["uzn_Latn"], "vi": ["vie_Latn"], "yi": ["ydd_Hebr"],
-    "yo": ["yor_Latn"], "zh": ["cmn_Hans", "cmn_Hant"],
+    "af": ["afr_Latn"],
+    "am": ["amh_Ethi"],
+    "ar": ["ara_Arab"],
+    "as": ["asm_Beng"],
+    "az": ["azj_Latn"],
+    "be": ["bel_Cyrl"],
+    "bg": ["bul_Cyrl"],
+    "bn": ["ben_Beng"],
+    "bo": ["bod_Tibt"],
+    "bs": ["bos_Latn"],
+    "ca": ["cat_Latn"],
+    "cs": ["ces_Latn"],
+    "cy": ["cym_Latn"],
+    "da": ["dan_Latn"],
+    "de": ["deu_Latn"],
+    "el": ["ell_Grek"],
+    "en": ["eng_Latn"],
+    "es": ["spa_Latn"],
+    "et": ["ekk_Latn"],
+    "eu": ["eus_Latn"],
+    "fa": ["fas_Arab"],
+    "fi": ["fin_Latn"],
+    "fr": ["fra_Latn"],
+    "ga": ["gle_Latn"],
+    "gl": ["glg_Latn"],
+    "gn": ["gug_Latn"],
+    "gu": ["guj_Gujr"],
+    "ha": ["hau_Latn"],
+    "he": ["heb_Hebr"],
+    "hi": ["hin_Deva"],
+    "hr": ["hrv_Latn"],
+    "ht": ["hat_Latn"],
+    "hu": ["hun_Latn"],
+    "hy": ["hye_Armn"],
+    "id": ["ind_Latn"],
+    "ig": ["ibo_Latn"],
+    "is": ["isl_Latn"],
+    "it": ["ita_Latn"],
+    "ja": ["jpn_Jpan"],
+    "jv": ["jav_Latn"],
+    "ka": ["kat_Geor"],
+    "kk": ["kaz_Cyrl"],
+    "km": ["khm_Khmr"],
+    "kn": ["kan_Knda"],
+    "ko": ["kor_Hang"],
+    "ku": ["kmr_Latn", "ckb_Arab"],
+    "ky": ["kir_Cyrl"],
+    "lb": ["ltz_Latn"],
+    "lo": ["lao_Laoo"],
+    "lt": ["lit_Latn"],
+    "lv": ["lvs_Latn"],
+    "mg": ["plt_Latn"],
+    "mk": ["mkd_Cyrl"],
+    "ml": ["mal_Mlym"],
+    "mn": ["khk_Cyrl"],
+    "mr": ["mar_Deva"],
+    "ms": ["zsm_Latn"],
+    "mt": ["mlt_Latn"],
+    "my": ["mya_Mymr"],
+    "nb": ["nob_Latn"],
+    "ne": ["npi_Deva"],
+    "nl": ["nld_Latn"],
+    "om": ["gaz_Latn"],
+    "or": ["ory_Orya"],
+    "pa": ["pan_Guru"],
+    "pl": ["pol_Latn"],
+    "ps": ["pbt_Arab"],
+    "pt": ["por_Latn"],
+    "qu": ["quy_Latn"],
+    "ro": ["ron_Latn"],
+    "ru": ["rus_Cyrl"],
+    "rw": ["kin_Latn"],
+    "sd": ["snd_Arab"],
+    "si": ["sin_Sinh"],
+    "sk": ["slk_Latn"],
+    "sl": ["slv_Latn"],
+    "sn": ["sna_Latn"],
+    "so": ["som_Latn"],
+    "sq": ["als_Latn"],
+    "sr": ["srp_Cyrl", "srp_Latn"],
+    "su": ["sun_Latn"],
+    "sv": ["swe_Latn"],
+    "sw": ["swh_Latn"],
+    "ta": ["tam_Taml"],
+    "te": ["tel_Telu"],
+    "tg": ["tgk_Cyrl"],
+    "th": ["tha_Thai"],
+    "tk": ["tuk_Latn"],
+    "tl": ["fil_Latn"],
+    "tn": ["tsn_Latn"],
+    "tr": ["tur_Latn"],
+    "tt": ["tat_Cyrl"],
+    "ug": ["uig_Arab"],
+    "uk": ["ukr_Cyrl"],
+    "ur": ["urd_Arab"],
+    "uz": ["uzn_Latn"],
+    "vi": ["vie_Latn"],
+    "yi": ["ydd_Hebr"],
+    "yo": ["yor_Latn"],
+    "zh": ["cmn_Hans", "cmn_Hant"],
 }
 TATOEBA_CODES = {
-    "af": ["afr"], "am": ["amh"], "ar": ["ara"], "as": ["asm"], "az": ["aze"],
-    "be": ["bel"], "bg": ["bul"], "bn": ["ben"], "bo": ["bod"], "bs": ["bos"],
-    "ca": ["cat"], "cs": ["ces"], "cy": ["cym"], "da": ["dan"], "de": ["deu"],
-    "el": ["ell"], "en": ["eng"], "es": ["spa"], "et": ["est"], "eu": ["eus"],
-    "fa": ["pes"], "fi": ["fin"], "fr": ["fra"], "ga": ["gle"], "gl": ["glg"],
-    "gn": ["grn"], "gu": ["guj"], "ha": ["hau"], "he": ["heb"], "hi": ["hin"],
-    "hr": ["hrv"], "ht": ["hat"], "hu": ["hun"], "hy": ["hye"], "id": ["ind"],
-    "ig": ["ibo"], "is": ["isl"], "it": ["ita"], "ja": ["jpn"], "jv": ["jav"],
-    "ka": ["kat"], "kk": ["kaz"], "km": ["khm"], "kn": ["kan"], "ko": ["kor"],
-    "ku": ["kmr", "ckb"], "ky": ["kir"], "lb": ["ltz"], "lo": ["lao"], "lt": ["lit"],
-    "lv": ["lvs"], "mg": ["mlg"], "mk": ["mkd"], "ml": ["mal"], "mn": ["mon"],
-    "mr": ["mar"], "ms": ["zsm"], "mt": ["mlt"], "my": ["mya"], "nb": ["nob"],
-    "ne": ["nep", "npi"], "nl": ["nld"], "om": ["gaz"], "or": ["ori", "ory"],
-    "pa": ["pan"], "pl": ["pol"], "ps": ["pus"], "pt": ["por"], "qu": ["que"],
-    "ro": ["ron"], "ru": ["rus"], "rw": ["kin"], "sd": ["snd"], "si": ["sin"],
-    "sk": ["slk"], "sl": ["slv"], "sn": ["sna"], "so": ["som"], "sq": ["sqi"],
-    "sr": ["srp"], "su": ["sun"], "sv": ["swe"], "sw": ["swh"], "ta": ["tam"],
-    "te": ["tel"], "tg": ["tgk"], "th": ["tha"], "tk": ["tuk"], "tl": ["tgl"],
-    "tn": ["tsn"], "tr": ["tur"], "tt": ["tat"], "ug": ["uig"], "uk": ["ukr"],
-    "ur": ["urd"], "uz": ["uzb"], "vi": ["vie"], "yi": ["yid"], "yo": ["yor"],
-    "zh": ["cmn"], "nn": ["nno"],
+    "af": ["afr"],
+    "am": ["amh"],
+    "ar": ["ara"],
+    "as": ["asm"],
+    "az": ["aze"],
+    "be": ["bel"],
+    "bg": ["bul"],
+    "bn": ["ben"],
+    "bo": ["bod"],
+    "bs": ["bos"],
+    "ca": ["cat"],
+    "cs": ["ces"],
+    "cy": ["cym"],
+    "da": ["dan"],
+    "de": ["deu"],
+    "el": ["ell"],
+    "en": ["eng"],
+    "es": ["spa"],
+    "et": ["est"],
+    "eu": ["eus"],
+    "fa": ["pes"],
+    "fi": ["fin"],
+    "fr": ["fra"],
+    "ga": ["gle"],
+    "gl": ["glg"],
+    "gn": ["grn"],
+    "gu": ["guj"],
+    "ha": ["hau"],
+    "he": ["heb"],
+    "hi": ["hin"],
+    "hr": ["hrv"],
+    "ht": ["hat"],
+    "hu": ["hun"],
+    "hy": ["hye"],
+    "id": ["ind"],
+    "ig": ["ibo"],
+    "is": ["isl"],
+    "it": ["ita"],
+    "ja": ["jpn"],
+    "jv": ["jav"],
+    "ka": ["kat"],
+    "kk": ["kaz"],
+    "km": ["khm"],
+    "kn": ["kan"],
+    "ko": ["kor"],
+    "ku": ["kmr", "ckb"],
+    "ky": ["kir"],
+    "lb": ["ltz"],
+    "lo": ["lao"],
+    "lt": ["lit"],
+    "lv": ["lvs"],
+    "mg": ["mlg"],
+    "mk": ["mkd"],
+    "ml": ["mal"],
+    "mn": ["mon"],
+    "mr": ["mar"],
+    "ms": ["zsm"],
+    "mt": ["mlt"],
+    "my": ["mya"],
+    "nb": ["nob"],
+    "ne": ["nep", "npi"],
+    "nl": ["nld"],
+    "om": ["gaz"],
+    "or": ["ori", "ory"],
+    "pa": ["pan"],
+    "pl": ["pol"],
+    "ps": ["pus"],
+    "pt": ["por"],
+    "qu": ["que"],
+    "ro": ["ron"],
+    "ru": ["rus"],
+    "rw": ["kin"],
+    "sd": ["snd"],
+    "si": ["sin"],
+    "sk": ["slk"],
+    "sl": ["slv"],
+    "sn": ["sna"],
+    "so": ["som"],
+    "sq": ["sqi"],
+    "sr": ["srp"],
+    "su": ["sun"],
+    "sv": ["swe"],
+    "sw": ["swh"],
+    "ta": ["tam"],
+    "te": ["tel"],
+    "tg": ["tgk"],
+    "th": ["tha"],
+    "tk": ["tuk"],
+    "tl": ["tgl"],
+    "tn": ["tsn"],
+    "tr": ["tur"],
+    "tt": ["tat"],
+    "ug": ["uig"],
+    "uk": ["ukr"],
+    "ur": ["urd"],
+    "uz": ["uzb"],
+    "vi": ["vie"],
+    "yi": ["yid"],
+    "yo": ["yor"],
+    "zh": ["cmn"],
+    "nn": ["nno"],
 }
 OPUS_SETIMES_LABELS = ("bs", "hr", "sr")
 # MaCoCu paragraphs carry their own script-level language id.
@@ -306,8 +478,8 @@ SCRIPT_RANGES = {
     "Khmer": "ក-៿᧠-᧿",
     "Han": "⺀-⿟々〇〡-〩〸-〻㐀-䶿一-鿿豈-﫿\U00020000-\U0003134f",
     "Kana": "぀-ヿㇰ-ㇿｦ-ﾟ",
-    "Ol Chiki": "\U00001C50-\U00001C7F",
-    "Tifinagh": "\u2D30-\u2D7F",
+    "Ol Chiki": "\U00001c50-\U00001c7f",
+    "Tifinagh": "\u2d30-\u2d7f",
 }
 SCRIPT_RE = {name: re.compile(f"[{ranges}]") for name, ranges in SCRIPT_RANGES.items()}
 _LATIN = ("Latin",)
@@ -315,34 +487,89 @@ _CYRL = ("Cyrillic",)
 _ARAB = ("Arabic",)
 # Allowed scripts per label: at least half of a text's letters must be in them.
 EXPECTED_SCRIPTS: dict[str, tuple[str, ...]] = {
-    "am": ("Ethiopic",), "ar": _ARAB, "as": ("Bengali",), "be": _CYRL, "bg": _CYRL,
-    "bn": ("Bengali",), "bo": ("Tibetan",), "el": ("Greek",), "fa": _ARAB,
-    "gu": ("Gujarati",), "he": ("Hebrew",), "hi": ("Devanagari",), "hy": ("Armenian",),
-    "ja": ("Han", "Kana"), "ka": ("Georgian",), "kk": _CYRL, "km": ("Khmer",),
-    "kn": ("Kannada",), "ko": ("Hangul", "Han"), "ku": ("Latin", "Arabic"), "ky": _CYRL,
-    "lo": ("Lao",), "mk": _CYRL, "ml": ("Malayalam",), "mn": _CYRL, "mr": ("Devanagari",),
-    "my": ("Myanmar",), "ne": ("Devanagari",), "or": ("Oriya",), "pa": ("Gurmukhi",),
-    "ps": _ARAB, "ru": _CYRL, "sd": _ARAB, "si": ("Sinhala",),
-    "sr": ("Cyrillic", "Latin"), "ta": ("Tamil",), "te": ("Telugu",), "tg": _CYRL,
-    "th": ("Thai",), "tt": _CYRL, "ug": _ARAB, "uk": _CYRL, "ur": _ARAB,
-    "uz": ("Latin", "Cyrillic"), "yi": ("Hebrew",), "zh": ("Han",),
+    "am": ("Ethiopic",),
+    "ar": _ARAB,
+    "as": ("Bengali",),
+    "be": _CYRL,
+    "bg": _CYRL,
+    "bn": ("Bengali",),
+    "bo": ("Tibetan",),
+    "el": ("Greek",),
+    "fa": _ARAB,
+    "gu": ("Gujarati",),
+    "he": ("Hebrew",),
+    "hi": ("Devanagari",),
+    "hy": ("Armenian",),
+    "ja": ("Han", "Kana"),
+    "ka": ("Georgian",),
+    "kk": _CYRL,
+    "km": ("Khmer",),
+    "kn": ("Kannada",),
+    "ko": ("Hangul", "Han"),
+    "ku": ("Latin", "Arabic"),
+    "ky": _CYRL,
+    "lo": ("Lao",),
+    "mk": _CYRL,
+    "ml": ("Malayalam",),
+    "mn": _CYRL,
+    "mr": ("Devanagari",),
+    "my": ("Myanmar",),
+    "ne": ("Devanagari",),
+    "or": ("Oriya",),
+    "pa": ("Gurmukhi",),
+    "ps": _ARAB,
+    "ru": _CYRL,
+    "sd": _ARAB,
+    "si": ("Sinhala",),
+    "sr": ("Cyrillic", "Latin"),
+    "ta": ("Tamil",),
+    "te": ("Telugu",),
+    "tg": _CYRL,
+    "th": ("Thai",),
+    "tt": _CYRL,
+    "ug": _ARAB,
+    "uk": _CYRL,
+    "ur": _ARAB,
+    "uz": ("Latin", "Cyrillic"),
+    "yi": ("Hebrew",),
+    "zh": ("Han",),
 }
 # Labels written without spaces between words: crops are character windows.
 UNSPACED_LABELS = frozenset({"bo", "dz", "ja", "km", "lo", "my", "shn", "th", "zh"})
 
 # ISO 15924 script code (the suffix of a FLORES file) -> ranges in SCRIPT_RANGES.
 FLORES_SCRIPT_NAMES: dict[str, tuple[str, ...]] = {
-    "Latn": ("Latin",), "Cyrl": ("Cyrillic",), "Grek": ("Greek",),
-    "Armn": ("Armenian",), "Hebr": ("Hebrew",), "Arab": ("Arabic",),
-    "Deva": ("Devanagari",), "Beng": ("Bengali",), "Guru": ("Gurmukhi",),
-    "Gujr": ("Gujarati",), "Orya": ("Oriya",), "Taml": ("Tamil",),
-    "Telu": ("Telugu",), "Knda": ("Kannada",), "Mlym": ("Malayalam",),
-    "Sinh": ("Sinhala",), "Thai": ("Thai",), "Laoo": ("Lao",),
-    "Tibt": ("Tibetan",), "Mymr": ("Myanmar",), "Geor": ("Georgian",),
-    "Hang": ("Hangul",), "Ethi": ("Ethiopic",), "Khmr": ("Khmer",),
-    "Hani": ("Han",), "Hans": ("Han",), "Hant": ("Han",),
-    "Jpan": ("Han", "Kana"), "Kore": ("Hangul", "Han"),
-    "Olck": ("Ol Chiki",), "Tfng": ("Tifinagh",),
+    "Latn": ("Latin",),
+    "Cyrl": ("Cyrillic",),
+    "Grek": ("Greek",),
+    "Armn": ("Armenian",),
+    "Hebr": ("Hebrew",),
+    "Arab": ("Arabic",),
+    "Deva": ("Devanagari",),
+    "Beng": ("Bengali",),
+    "Guru": ("Gurmukhi",),
+    "Gujr": ("Gujarati",),
+    "Orya": ("Oriya",),
+    "Taml": ("Tamil",),
+    "Telu": ("Telugu",),
+    "Knda": ("Kannada",),
+    "Mlym": ("Malayalam",),
+    "Sinh": ("Sinhala",),
+    "Thai": ("Thai",),
+    "Laoo": ("Lao",),
+    "Tibt": ("Tibetan",),
+    "Mymr": ("Myanmar",),
+    "Geor": ("Georgian",),
+    "Hang": ("Hangul",),
+    "Ethi": ("Ethiopic",),
+    "Khmr": ("Khmer",),
+    "Hani": ("Han",),
+    "Hans": ("Han",),
+    "Hant": ("Han",),
+    "Jpan": ("Han", "Kana"),
+    "Kore": ("Hangul", "Han"),
+    "Olck": ("Ol Chiki",),
+    "Tfng": ("Tifinagh",),
 }
 
 
@@ -568,9 +795,7 @@ def flores_lines(flores_dir: Path, expected_per_split: int = FLORES_FILES_PER_SP
     for split in ("dev", "devtest"):
         files = sorted((flores_dir / split).glob(f"*.{split}"))
         if len(files) != expected_per_split:
-            raise ValueError(
-                f"{flores_dir / split}: expected {expected_per_split} FLORES files, found {len(files)}"
-            )
+            raise ValueError(f"{flores_dir / split}: expected {expected_per_split} FLORES files, found {len(files)}")
         for path in files:
             yield from path.read_text(encoding="utf-8").splitlines()
 
@@ -771,9 +996,7 @@ class RangeFile(io.RawIOBase):
             except OSError as error:
                 # A stalled range read must not kill the whole corpus build.
                 if attempt == 2:
-                    raise RuntimeError(
-                        f"range read failed {self.url} at {self.position}: {error!r}"
-                    ) from error
+                    raise RuntimeError(f"range read failed {self.url} at {self.position}: {error!r}") from error
                 time.sleep(2 * (attempt + 1))
         if len(data) != count:
             raise RuntimeError(f"short range read {self.url}: {len(data)} != {count}")
@@ -834,9 +1057,7 @@ def openlid_catalog() -> dict[str, dict]:
         entries = hf_tree("openlid", "data")
         files = {entry["path"]: entry for entry in entries if entry.get("type") == "file"}
         if not files:
-            raise RuntimeError(
-                "OpenLID-v3 data listing is empty; refusing to treat every language as missing"
-            )
+            raise RuntimeError("OpenLID-v3 data listing is empty; refusing to treat every language as missing")
         _OPENLID_CATALOG = files
     return _OPENLID_CATALOG
 
@@ -930,8 +1151,9 @@ def madlad_docs(code: str, lock: Lock, stats: Counter) -> Iterator[list[str]]:
             stream.close()
 
 
-def parquet_docs(source: str, files: list[dict], column: str, lock: Lock, rng: random.Random,
-                 stats: Counter) -> Iterator[list[str]]:
+def parquet_docs(
+    source: str, files: list[dict], column: str, lock: Lock, rng: random.Random, stats: Counter
+) -> Iterator[list[str]]:
     """Documents from row groups visited in a seeded random order across files."""
     import pyarrow.parquet as pq
 
@@ -1018,8 +1240,9 @@ def document_source(name: str, document) -> str:
     return f"{name}:{tag}" if tag else name
 
 
-def openlid_rows(name: str, quota: dict[str, int], raw_dir: Path, lock: Lock, seed: int,
-                 stats: Counter) -> dict[str, list[tuple[str, str]]]:
+def openlid_rows(
+    name: str, quota: dict[str, int], raw_dir: Path, lock: Lock, seed: int, stats: Counter
+) -> dict[str, list[tuple[str, str]]]:
     """Uniform sample (bottom-k on seeded random keys) of permitted rows by domain.
 
     The ``source`` column is probed with range reads first; the file is
@@ -1045,9 +1268,15 @@ def openlid_rows(name: str, quota: dict[str, int], raw_dir: Path, lock: Lock, se
                 raise RuntimeError(f"OpenLID-v3 tag {tag!r} in {name} has no licence decision")
             stats[f"openlid_excluded_tag:{tag}"] += count
     allowed = [tag for tag in tags if tag in OPENLID_ALLOWED_TAGS]
-    record = dict(source=f"openlid:{path}", url=url, size=size, upstream_sha256=sha,
-                  source_column_bytes=probe.bytes_read(), source_column_ranges_sha256=probe.ranges_digest(),
-                  tags=dict(tags))
+    record = dict(
+        source=f"openlid:{path}",
+        url=url,
+        size=size,
+        upstream_sha256=sha,
+        source_column_bytes=probe.bytes_read(),
+        source_column_ranges_sha256=probe.ranges_digest(),
+        tags=dict(tags),
+    )
     if not allowed:
         lock.add(**record, bytes_read=probe.bytes_read(), complete=False, note="no permitted tags; text not read")
         return {}
@@ -1214,8 +1443,16 @@ def load_public(raw_dir: Path, labels: list[str]) -> tuple[dict, dict, list[str]
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
         if digest != expected:
             raise ValueError(f"checksum mismatch for {path}")
-        lock.append({"source": path.name, "url": public.SOURCES[path.name], "sha256": digest,
-                     "size": path.stat().st_size, "complete": True, "verified": True})
+        lock.append(
+            {
+                "source": path.name,
+                "url": public.SOURCES[path.name],
+                "sha256": digest,
+                "size": path.stat().st_size,
+                "complete": True,
+                "verified": True,
+            }
+        )
     wiki_train: dict[str, list[str]] = defaultdict(list)
     short_train: dict[str, list[str]] = defaultdict(list)
     heldout: list[str] = []
@@ -1280,8 +1517,7 @@ DOMAINS = ("web", "wiki", "short", "other")
 COLLECT_ORDER = ("short", "other", "wiki", "web")  # scarcest first; web absorbs deficits
 
 COUNTER_LEGEND = {
-    "too_short/too_long/url_or_email/markup/too_few_letters/script/no_letters/no_letters_after_cleanup/too_few_words/empty_key":
-        "segment dropped by the per-segment filter",
+    "too_short/too_long/url_or_email/markup/too_few_letters/script/no_letters/no_letters_after_cleanup/too_few_words/empty_key": "segment dropped by the per-segment filter",
     "duplicate_exact": "same text_key already kept for this label",
     "duplicate_near": "same first or last 40 key characters already kept for this label",
     "flores_exact/flores_shingle": "dropped: matches FLORES-200 dev/devtest",
@@ -1322,15 +1558,23 @@ def source_plan(label: str, ctx: dict) -> dict[str, list[tuple[str, Callable]]]:
     for code in codes("madlad", MADLAD_CODES.get(label, [label] if label not in NEGATIVE_LABELS else [])):
         plan["web"].append((f"madlad:{code}", lambda code=code: madlad_docs(code, lock, stats)))
     for name in FINEWEB2_SLICES.get(label, []):
-        plan["web"].append((f"fineweb2:{name}", lambda name=name: fineweb2_docs(
-            name, lock, random.Random(f"{seed}:fw2:{name}"), stats)))
+        plan["web"].append(
+            (
+                f"fineweb2:{name}",
+                lambda name=name: fineweb2_docs(name, lock, random.Random(f"{seed}:fw2:{name}"), stats),
+            )
+        )
     if label in MACOCU_URLS:
         plan["web"].append((f"macocu:{label}", lambda: macocu_docs(label, lock, stats)))
     if label in WAC_URLS:
         plan["web"].append((f"wac:{label}", lambda: wac_docs(label, lock, stats)))
     for code in codes("wikipedia", WIKI_CODES.get(label, [label])):
-        plan["wiki"].append((f"wikipedia:{code}", lambda code=code: wikipedia_docs(
-            code, lock, random.Random(f"{seed}:wiki:{code}"), stats)))
+        plan["wiki"].append(
+            (
+                f"wikipedia:{code}",
+                lambda code=code: wikipedia_docs(code, lock, random.Random(f"{seed}:wiki:{code}"), stats),
+            )
+        )
     if ctx["public_wiki"].get(label):
         plan["wiki"].append(("wili2018", lambda: iter([[p] for p in ctx["public_wiki"][label]])))
     for iso in codes("tatoeba", TATOEBA_CODES.get(label, [])):
@@ -1338,8 +1582,12 @@ def source_plan(label: str, ctx: dict) -> dict[str, list[tuple[str, Callable]]]:
     if ctx["public_short"].get(label):
         plan["short"].append(("massive", lambda: iter([[u] for u in ctx["public_short"][label]])))
     if label in OPUS_SETIMES_LABELS:
-        plan["other"].append((f"opus_setimes:{label}", lambda: gzip_line_docs(
-            f"opus_setimes:{label}", OPUS_SETIMES_URL.format(lang=label), lock, stats)))
+        plan["other"].append(
+            (
+                f"opus_setimes:{label}",
+                lambda: gzip_line_docs(f"opus_setimes:{label}", OPUS_SETIMES_URL.format(lang=label), lock, stats),
+            )
+        )
     if label == "dyu":
         plan["other"].append(("mt560_jula", lambda: mt560_jula_docs(lock, stats)))
     return plan
@@ -1372,8 +1620,14 @@ def collect_language(label: str) -> dict:
     openlid_files = extra.get("openlid", []) if extra is not None else OPENLID_FILES.get(label, [])
     for name in openlid_files:
         try:
-            sampled = openlid_rows(name, {d: targets[d] * 2 for d in ("short", "other")},
-                                   ctx["raw_dir"], lock, int(key_hash(f"{seed}:{name}") % 2**32), stats)
+            sampled = openlid_rows(
+                name,
+                {d: targets[d] * 2 for d in ("short", "other")},
+                ctx["raw_dir"],
+                lock,
+                int(key_hash(f"{seed}:{name}") % 2**32),
+                stats,
+            )
         except RuntimeError as error:  # blocked/failed download: recorded, reported, not substituted
             errors.append(f"openlid:{name}: {error}")
             stats[f"source_error:openlid:{name}"] += 1
@@ -1469,9 +1723,15 @@ def collect_language(label: str) -> dict:
     hashes = np.array([key_hash(text_key(text)) for _, _, text in rows], dtype=np.int64)
     np.save(work / f"{label}.npy", hashes)
     print(f"[collect] {label}: {len(rows)} candidates {dict(got)} in {time.time() - started:.0f}s", flush=True)
-    result = {"label": label, "candidates": dict(got), "by_source": dict(by_source),
-              "drops": dict(stats), "lock": lock.records, "errors": errors,
-              "seconds": round(time.time() - started, 1)}
+    result = {
+        "label": label,
+        "candidates": dict(got),
+        "by_source": dict(by_source),
+        "drops": dict(stats),
+        "lock": lock.records,
+        "errors": errors,
+        "seconds": round(time.time() - started, 1),
+    }
     # Written last and renamed into place: its presence marks the label complete for --resume.
     partial = work / f"{label}.json.partial"
     partial.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
@@ -1594,9 +1854,14 @@ def select_language(label: str) -> dict:
     # every label in one process (OOM-killed at --cap 150000, 13 GB RSS).
     write_selection(ctx["work"] / "sel" / f"{label}.tsv", out)
     crop_hashes = np.array([r[4] for rows in out.values() for r in rows if r[0] == "crop"], dtype=np.int64)
-    return {"label": label, "crop_hashes": crop_hashes, "drops": dict(stats),
-            "alloc": alloc, "available": available,
-            "targets": {"sentences": sentence_need, "crops": crop_need}}
+    return {
+        "label": label,
+        "crop_hashes": crop_hashes,
+        "drops": dict(stats),
+        "alloc": alloc,
+        "available": available,
+        "targets": {"sentences": sentence_need, "crops": crop_need},
+    }
 
 
 SELECTION_FIELDS = 6  # split, kind, domain, source, hash, text (text last: it has no tabs)
@@ -1631,14 +1896,12 @@ class ShuffledWriter:
         self.directory = directory
         directory.mkdir(parents=True, exist_ok=True)
         self.rng = random.Random(seed)
-        self.handles = [(directory / f"{i:02d}.tsv").open("w", encoding="utf-8")
-                        for i in range(1 << self.BUCKET_BITS)]
+        self.handles = [(directory / f"{i:02d}.tsv").open("w", encoding="utf-8") for i in range(1 << self.BUCKET_BITS)]
         self.count = 0
 
     def add(self, language: str, kind: str, domain: str, source: str, text: str) -> None:
         key = self.rng.getrandbits(64)
-        self.handles[key >> (64 - self.BUCKET_BITS)].write(
-            f"{key}\t{language}\t{kind}\t{domain}\t{source}\t{text}\n")
+        self.handles[key >> (64 - self.BUCKET_BITS)].write(f"{key}\t{language}\t{kind}\t{domain}\t{source}\t{text}\n")
         self.count += 1
 
     def discard(self) -> None:
@@ -1651,8 +1914,10 @@ class ShuffledWriter:
             handle.close()
         written = 0
         csv_path.parent.mkdir(parents=True, exist_ok=True)
-        with csv_path.open("w", encoding="utf-8", newline="") as data, \
-                sidecar_path.open("w", encoding="utf-8", newline="") as side:
+        with (
+            csv_path.open("w", encoding="utf-8", newline="") as data,
+            sidecar_path.open("w", encoding="utf-8", newline="") as side,
+        ):
             rows = csv.DictWriter(data, fieldnames=["text", "language"])
             meta = csv.DictWriter(side, fieldnames=["language", "kind", "domain", "source"], delimiter="\t")
             rows.writeheader()
@@ -1696,42 +1961,72 @@ def ensure_flores(raw_dir: Path, flores_dir: Path | None, lock: list) -> Path:
     digest = hashlib.sha256()
     for path in sorted(flores_dir.glob("dev*/*")):
         digest.update(path.name.encode() + b"\0" + path.read_bytes())
-    lock.append({"source": "flores200 (filter only)", "url": FLORES_URL, "archive_sha256": FLORES_SHA256,
-                 "dir": str(flores_dir), "sha256_of_dev_devtest_files": digest.hexdigest()})
+    lock.append(
+        {
+            "source": "flores200 (filter only)",
+            "url": FLORES_URL,
+            "archive_sha256": FLORES_SHA256,
+            "dir": str(flores_dir),
+            "sha256_of_dev_devtest_files": digest.hexdigest(),
+        }
+    )
     return flores_dir
 
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--out", type=Path, default=ROOT / "data/prepared_v2")
-    parser.add_argument("--raw-dir", type=Path, default=ROOT / "data/raw_multidomain",
-                        help="Scratch for temporary downloads and FLORES (gitignored).")
-    parser.add_argument("--public-raw-dir", type=Path, default=ROOT / "data/raw",
-                        help="Where prepare_public_data.py keeps the WiLI/MASSIVE archives.")
+    parser.add_argument(
+        "--raw-dir",
+        type=Path,
+        default=ROOT / "data/raw_multidomain",
+        help="Scratch for temporary downloads and FLORES (gitignored).",
+    )
+    parser.add_argument(
+        "--public-raw-dir",
+        type=Path,
+        default=ROOT / "data/raw",
+        help="Where prepare_public_data.py keeps the WiLI/MASSIVE archives.",
+    )
     parser.add_argument("--flores-dir", type=Path, help="Extracted flores200_dataset (else downloaded).")
     parser.add_argument("--cap", type=int, default=50000, help="Training rows per language.")
     parser.add_argument("--valid", type=int, default=1000, help="In-corpus validation rows per language.")
     parser.add_argument("--negatives-cap", type=int, default=20000, help="Rows in negatives/nn.csv.")
     parser.add_argument("--crop-share", type=float, default=0.3)
     parser.add_argument("--mix", default="web=0.40,wiki=0.30,short=0.15,other=0.15")
-    parser.add_argument("--oversample", type=float, default=1.5,
-                        help="Candidates collected per domain relative to its share of cap+valid.")
+    parser.add_argument(
+        "--oversample",
+        type=float,
+        default=1.5,
+        help="Candidates collected per domain relative to its share of cap+valid.",
+    )
     parser.add_argument("--per-doc", type=int, default=5, help="Max segments per web/wiki document.")
     parser.add_argument("--min-chars", type=int, default=10)
     parser.add_argument("--max-chars", type=int, default=300)
     parser.add_argument("--min-words", type=int, default=3, help="Web/wiki segments, spaced scripts.")
     parser.add_argument("--languages", help="Comma-separated subset (smoke runs; manifest marks partial).")
-    parser.add_argument("--languages-file", type=Path, default=ROOT / "data/languages.json",
-                        help="Label file; the default is the 100-code model.")
-    parser.add_argument("--flores-map", type=Path,
-                        help="Label -> FLORES map with per-source codes (data/flores188_map.json).")
-    parser.add_argument("--skip-public", action="store_true",
-                        help="Do not use WiLI/MASSIVE (their test splits are then NOT filtered out).")
+    parser.add_argument(
+        "--languages-file",
+        type=Path,
+        default=ROOT / "data/languages.json",
+        help="Label file; the default is the 100-code model.",
+    )
+    parser.add_argument(
+        "--flores-map", type=Path, help="Label -> FLORES map with per-source codes (data/flores188_map.json)."
+    )
+    parser.add_argument(
+        "--skip-public",
+        action="store_true",
+        help="Do not use WiLI/MASSIVE (their test splits are then NOT filtered out).",
+    )
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--seed", type=int, default=945)
-    parser.add_argument("--resume", action="store_true",
-                        help="Reuse labels already collected in <raw-dir>/work by a run with identical "
-                             "collection options; refuses if the options differ.")
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="Reuse labels already collected in <raw-dir>/work by a run with identical "
+        "collection options; refuses if the options differ.",
+    )
     args = parser.parse_args(argv)
     mix = {k: float(v) for k, v in (item.split("=") for item in args.mix.split(","))}
     if set(mix) != set(DOMAINS) or abs(sum(mix.values()) - 1) > 1e-6:
@@ -1797,7 +2092,10 @@ def main(argv: list[str] | None = None) -> None:
     control = (flores_dir / "dev" / "eng_Latn.dev").read_text(encoding="utf-8").splitlines()[0]
     if flores.check(text_key(control)) != "exact":
         raise RuntimeError("FLORES positive control failed: a dev line is not detected")
-    print(f"[index] FLORES lines {flores.size}, word shingles {flores.word.size}, char shingles {flores.char.size}", flush=True)
+    print(
+        f"[index] FLORES lines {flores.size}, word shingles {flores.word.size}, char shingles {flores.char.size}",
+        flush=True,
+    )
     print(f"[index] OpenLID files {len(openlid_catalog())}", flush=True)
     public_wiki, public_short, heldout_texts = {}, {}, project_heldout_texts()
     heldout_sets = ["data/synthetic.csv", "tests/fixtures/authored_tickets.jsonl"]
@@ -1805,17 +2103,34 @@ def main(argv: list[str] | None = None) -> None:
         public_wiki, public_short, public_heldout, public_lock = load_public(args.public_raw_dir, languages)
         heldout_texts += public_heldout
         global_lock += public_lock
-        heldout_sets += ["WiLI-2018 test", "WiLI-2018 prepare_public_data validation (50/lang)",
-                         "MASSIVE dev", "MASSIVE test"]
+        heldout_sets += [
+            "WiLI-2018 test",
+            "WiLI-2018 prepare_public_data validation (50/lang)",
+            "MASSIVE dev",
+            "MASSIVE test",
+        ]
     heldout = ShingleIndex(heldout_texts)
     print(f"[index] held-out texts {heldout.size}", flush=True)
     CONTEXT.update(
-        cap=args.cap, valid=args.valid, negatives_cap=args.negatives_cap, mix=mix,
-        oversample=args.oversample, per_doc=args.per_doc, min_chars=args.min_chars,
-        max_chars=args.max_chars, min_words=args.min_words, seed=args.seed,
-        raw_dir=args.raw_dir, work=work, flores=flores, heldout=heldout,
-        public_wiki=public_wiki, public_short=public_short, crop_share=args.crop_share,
-        extra_sources=extra_sources, scripts=scripts,
+        cap=args.cap,
+        valid=args.valid,
+        negatives_cap=args.negatives_cap,
+        mix=mix,
+        oversample=args.oversample,
+        per_doc=args.per_doc,
+        min_chars=args.min_chars,
+        max_chars=args.max_chars,
+        min_words=args.min_words,
+        seed=args.seed,
+        raw_dir=args.raw_dir,
+        work=work,
+        flores=flores,
+        heldout=heldout,
+        public_wiki=public_wiki,
+        public_short=public_short,
+        crop_share=args.crop_share,
+        extra_sources=extra_sources,
+        scripts=scripts,
     )
     context = multiprocessing.get_context("fork")  # indexes are shared copy-on-write
     with context.Pool(args.workers) as pool:
@@ -1845,8 +2160,9 @@ def main(argv: list[str] | None = None) -> None:
     final_conflicts = cross_label_conflicts(np.concatenate(pair_h), np.concatenate(pair_l))
     blocked = set(final_conflicts.tolist())
     del pair_h, pair_l, hashes, owners
-    writers = {name: ShuffledWriter(work / "shuffle" / name, f"{args.seed}:{name}")
-               for name in ("train", "valid", "negatives")}
+    writers = {
+        name: ShuffledWriter(work / "shuffle" / name, f"{args.seed}:{name}") for name in ("train", "valid", "negatives")
+    }
     report: dict[str, dict] = {}
     for label in labels:
         result = selected[label]
@@ -1875,7 +2191,8 @@ def main(argv: list[str] | None = None) -> None:
             for kind, domain, name, text, _ in final:
                 writers[destination].add(label, kind, domain, name, text)
             counts[split] = {
-                "rows": len(final), "target": target,
+                "rows": len(final),
+                "target": target,
                 "crops": sum(1 for r in final if r[0] == "crop"),
                 "by_domain": dict(Counter(r[1] for r in final)),
                 "by_source": dict(Counter(r[2] for r in final)),
@@ -1884,7 +2201,8 @@ def main(argv: list[str] | None = None) -> None:
             "counts": counts,
             "candidates": collected[label]["candidates"],
             "candidates_by_source": collected[label]["by_source"],
-            "domain_alloc": result["alloc"], "domain_available": result["available"],
+            "domain_alloc": result["alloc"],
+            "domain_available": result["available"],
             "drops": dict(sorted(drops.items())),
             "source_errors": collected[label]["errors"],
             "collect_seconds": collected[label]["seconds"],
@@ -1896,7 +2214,8 @@ def main(argv: list[str] | None = None) -> None:
     written["negatives"] = 0
     if writers["negatives"].count:
         written["negatives"] = writers["negatives"].finish(
-            args.out / "negatives" / "nn.csv", args.out / "negatives" / "nn_sources.tsv")
+            args.out / "negatives" / "nn.csv", args.out / "negatives" / "nn_sources.tsv"
+        )
     else:
         writers["negatives"].discard()
     lock_records = global_lock + [r for label in labels for r in collected[label]["lock"]]
@@ -1912,14 +2231,16 @@ def main(argv: list[str] | None = None) -> None:
         "used_by": "See docs/experiments.md for the models trained on this build.",
         "config": {k: (str(v) if isinstance(v, Path) else v) for k, v in vars(args).items()},
         "domain_mix": mix,
-        "orthographic_variants": {k: [list(pair) for pair in v]
-                                  for k, v in ORTHOGRAPHIC_VARIANTS.items()},
-        "label_decisions": {"aliases": LABEL_ALIASES, "dropped_codes": DROPPED_CODES,
-                            "expected_scripts": {l: list(expected_scripts(l)) for l in labels},
-                            "unspaced_labels": sorted(UNSPACED_LABELS)},
+        "orthographic_variants": {k: [list(pair) for pair in v] for k, v in ORTHOGRAPHIC_VARIANTS.items()},
+        "label_decisions": {
+            "aliases": LABEL_ALIASES,
+            "dropped_codes": DROPPED_CODES,
+            "expected_scripts": {l: list(expected_scripts(l)) for l in labels},
+            "unspaced_labels": sorted(UNSPACED_LABELS),
+        },
         "filters": {
             "flores": "all 204 dev + 204 devtest files; exact text_key match, or >=50% of the "
-                      "segment's 8-word (>=8 words) / 30-char shingles found in FLORES",
+            "segment's 8-word (>=8 words) / 30-char shingles found in FLORES",
             "heldout_sets": heldout_sets,
             "near_dedup": "first/last 40 characters of text_key, per label",
             "cross_label": "keys (dataset_utils.text_key) seen under >1 label are dropped everywhere",
@@ -1935,14 +2256,20 @@ def main(argv: list[str] | None = None) -> None:
         "openlid_excluded_tags": OPENLID_EXCLUDED_TAGS,
         "hf_revisions": {k: {"repo": r, "revision": v} for k, (r, v) in HF_REVISIONS.items()},
         "sources_lock": lock_records,
-        "files": {name: hashlib.sha256((args.out / name).read_bytes()).hexdigest()
-                  for name in ("train.csv", "valid.csv", "negatives/nn.csv") if (args.out / name).exists()},
+        "files": {
+            name: hashlib.sha256((args.out / name).read_bytes()).hexdigest()
+            for name in ("train.csv", "valid.csv", "negatives/nn.csv")
+            if (args.out / name).exists()
+        },
         "seconds": round(time.time() - started, 1),
     }
     (args.out / "manifest.json").write_text(json.dumps(manifest, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     shutil.rmtree(work)
-    print(f"[done] train {written['train']} valid {written['valid']} "
-          f"negatives {written['negatives']} in {time.time() - started:.0f}s", flush=True)
+    print(
+        f"[done] train {written['train']} valid {written['valid']} "
+        f"negatives {written['negatives']} in {time.time() - started:.0f}s",
+        flush=True,
+    )
 
 
 if __name__ == "__main__":

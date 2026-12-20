@@ -104,8 +104,7 @@ def load_rows(data_dir: Path, inverse: dict[str, str], limit_per_language: int =
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__,
-                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--model", type=Path, default=ROOT / "model.npz")
     parser.add_argument("--data-dir", type=Path, default=ROOT / "reports" / "commonlid")
     parser.add_argument("--languages", type=Path, default=ROOT / "data" / "languages.json")
@@ -155,15 +154,11 @@ def main(argv: list[str] | None = None) -> int:
     else:
         for start in range(0, len(texts), 256):
             chunk = texts[start : start + 256]
-            try:
-                predictions.extend(detector.predict_many(chunk, batch_size=256))
-            except ValueError:
-                # One row can become letterless after ticket cleanup; isolate it.
-                for text in chunk:
-                    try:
-                        predictions.append(detector.predict(text))
-                    except ValueError:
-                        predictions.append(None)
+            # predict_many returns "und" for rows that become letterless after
+            # ticket cleanup; exclude those from scoring as bad_lines_after_cleanup.
+            predictions.extend(
+                None if predicted == "und" else predicted for predicted in detector.predict_many(chunk, batch_size=256)
+            )
         unscoreable = sum(1 for value in predictions if value is None)
         scored = [(row, predicted) for row, predicted in zip(rows, predictions) if predicted is not None]
         rows = [row for row, _ in scored]
@@ -205,14 +200,13 @@ def main(argv: list[str] | None = None) -> int:
         "per_language": per_language,
     }
     if args.acceptance:
-        accepted_by_language = Counter(
-            gold for (_, gold), accepted in zip(rows, accepted_flags) if accepted
-        )
+        accepted_by_language = Counter(gold for (_, gold), accepted in zip(rows, accepted_flags) if accepted)
         for code, stats in per_language.items():
             stats["accepted_coverage"] = accepted_by_language[code] / stats["lines"]
         accepted_total = sum(accepted_flags)
         accepted_correct = sum(
-            1 for (_, gold), predicted, accepted in zip(rows, predictions, accepted_flags)
+            1
+            for (_, gold), predicted, accepted in zip(rows, predictions, accepted_flags)
             if accepted and predicted == gold
         )
         report["acceptance"] = {
@@ -220,21 +214,24 @@ def main(argv: list[str] | None = None) -> int:
             "accepted_precision": accepted_correct / accepted_total if accepted_total else 0.0,
             "accepted_errors": accepted_total - accepted_correct,
         }
-    print(f"rows: {len(rows)} over {len(per_language)} labels; "
-          f"accuracy {overall:.4f}, macro accuracy {macro:.4f}, macro F1 {macro_f1:.4f}; "
-          f"skipped {sum(skipped_tags.values())} lines outside the label set")
+    print(
+        f"rows: {len(rows)} over {len(per_language)} labels; "
+        f"accuracy {overall:.4f}, macro accuracy {macro:.4f}, macro F1 {macro_f1:.4f}; "
+        f"skipped {sum(skipped_tags.values())} lines outside the label set"
+    )
     if args.acceptance:
         acc = report["acceptance"]
-        print(f"acceptance: coverage {acc['coverage']:.4f}, "
-              f"accepted precision {acc['accepted_precision']:.4f}, "
-              f"errors {acc['accepted_errors']}")
+        print(
+            f"acceptance: coverage {acc['coverage']:.4f}, "
+            f"accepted precision {acc['accepted_precision']:.4f}, "
+            f"errors {acc['accepted_errors']}"
+        )
     worst = sorted(per_language.items(), key=lambda item: item[1]["accuracy"])[:10]
     for code, stats in worst:
         print(f"  {code}: {stats['accuracy']:.3f} on {stats['lines']} lines")
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n",
-                               encoding="utf-8")
+        args.output.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         print(f"wrote {args.output}")
     return 0
 

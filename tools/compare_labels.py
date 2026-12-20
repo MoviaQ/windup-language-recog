@@ -28,20 +28,21 @@ def label_differences(report: dict, ours: str, other: str, slice_name: str) -> l
     rows = []
     for code in shared:
         ours_f1, other_f1 = left[code]["f1"], right[code]["f1"]
-        rows.append({
-            "label": code,
-            "support": left[code]["support"],
-            "ours_f1": ours_f1,
-            "other_f1": other_f1,
-            "difference": ours_f1 - other_f1,
-        })
+        rows.append(
+            {
+                "label": code,
+                "support": left[code]["support"],
+                "ours_f1": ours_f1,
+                "other_f1": other_f1,
+                "difference": ours_f1 - other_f1,
+            }
+        )
     rows.sort(key=lambda row: row["difference"])
     return rows
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__,
-                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--report", type=Path, required=True)
     parser.add_argument("--ours", default="ours")
     parser.add_argument("--other", required=True)
@@ -53,13 +54,14 @@ def main(argv: list[str] | None = None) -> int:
     report = json.loads(args.report.read_text(encoding="utf-8"))
     rows = label_differences(report, args.ours, args.other, args.slice_name)
     behind, ahead = rows[: args.top], rows[-args.top :][::-1]
-    print(f"shared labels: {len(rows)}; macro F1 gap: "
-          f"{100 * sum(r['difference'] for r in rows) / len(rows):+.2f} pp")
+    print(f"shared labels: {len(rows)}; macro F1 gap: {100 * sum(r['difference'] for r in rows) / len(rows):+.2f} pp")
     print(f"| label | support | ours | {args.other} | difference (pp) |")
     print("|---|---:|---:|---:|---:|")
     for row in behind + ahead:
-        print(f"| {row['label']} | {row['support']} | {100 * row['ours_f1']:.2f} | "
-              f"{100 * row['other_f1']:.2f} | {100 * row['difference']:+.2f} |")
+        print(
+            f"| {row['label']} | {row['support']} | {100 * row['ours_f1']:.2f} | "
+            f"{100 * row['other_f1']:.2f} | {100 * row['difference']:+.2f} |"
+        )
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         with args.output.open("w", encoding="utf-8", newline="") as stream:

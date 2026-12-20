@@ -16,9 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 class DetectorTests(unittest.TestCase):
     def test_unicode_and_feature_options(self):
         self.assertEqual(encode(" ŻÓŁĆ "), encode("z\u0307o\u0301łc\u0301"))
-        self.assertNotEqual(
-            encode("hello world"), encode("hello world", word_features=True)
-        )
+        self.assertNotEqual(encode("hello world"), encode("hello world", word_features=True))
         self.assertEqual(
             encode("ZaÅ¼Ã³Å‚Ä‡", preprocessing="ticket_v2"),
             encode("Zażółć", preprocessing="ticket_v2"),
@@ -51,9 +49,7 @@ class DetectorTests(unittest.TestCase):
             # Inference is deterministic (no dropout or other training-mode state).
             self.assertEqual(detector.predict_details(texts[1]), detector.predict_details(texts[1]))
             self.assertEqual(detector.predict_details(texts[0])["language"], "und")
-            self.assertEqual(
-                detector.predict_ticket("123 !!!", allow_uncertain=True), "und"
-            )
+            self.assertEqual(detector.predict_ticket("123 !!!", allow_uncertain=True), "und")
             with self.assertRaises(ValueError):
                 detector.predict_many(texts, batch_size=0)
 
@@ -71,9 +67,7 @@ class DetectorTests(unittest.TestCase):
         self.assertEqual(normalize_ticket_text("Server01 down"), "down")
 
     def test_cleaning_preserves_description_language(self):
-        self.assertEqual(
-            normalize_ticket_text("Pomocy! https://example.com INC123"), "Pomocy!"
-        )
+        self.assertEqual(normalize_ticket_text("Pomocy! https://example.com INC123"), "Pomocy!")
         self.assertEqual(
             extract_ticket_text("English title", "请帮助我恢复账户访问权限谢谢您"),
             "请帮助我恢复账户访问权限谢谢您",
@@ -106,17 +100,12 @@ class DetectorTests(unittest.TestCase):
         if not (directory / "manifest.json").exists():
             self.skipTest("Prepare public corpora first")
         keys = {
-            split: {
-                text_key(row["text"])
-                for row in read_csv(directory / f"{split}_short.csv")
-            }
+            split: {text_key(row["text"]) for row in read_csv(directory / f"{split}_short.csv")}
             for split in ("train", "valid", "test")
         }
         for first, second in (("train", "valid"), ("train", "test"), ("valid", "test")):
             self.assertFalse(keys[first] & keys[second])
-        authored = {
-            text_key(row["text"]) for row in read_csv(ROOT / "data/synthetic.csv")
-        }
+        authored = {text_key(row["text"]) for row in read_csv(ROOT / "data/synthetic.csv")}
         self.assertFalse(keys["train"] & authored)
 
     def test_bundled_model_if_present(self):
